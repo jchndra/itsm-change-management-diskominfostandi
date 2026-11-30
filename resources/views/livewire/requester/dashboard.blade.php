@@ -380,7 +380,7 @@
                             <th class="px-5 py-3.5">Judul Perubahan</th>
                             <th class="px-5 py-3.5">Tanggal</th>
                             <th class="px-5 py-3.5">Status</th>
-                            <th class="px-5 py-3.5 text-center">Aksi</th>
+                            <th class="px-5 py-3.5">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -401,7 +401,7 @@
                                     <x-status-badge :status="$rfc->status" :tone="$rfc->displayStatusTone()" :label="$rfc->displayStatusLabel()" />
                                 </td>
                                 <td data-label="Aksi" class="whitespace-nowrap px-5 py-4">
-                                    <div class="flex items-center justify-center gap-1.5">
+                                    <div class="flex items-center justify-start gap-1.5">
                                         <a href="{{ route('change-requests.show', $rfc) }}" wire:navigate
                                             class="inline-flex items-center rounded-lg border border-blue-300 bg-white px-3.5 py-2 text-xs font-semibold text-blue-700 transition hover:border-blue-400 hover:bg-blue-50">
                                             Lihat Detail

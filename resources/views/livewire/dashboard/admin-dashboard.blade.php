@@ -297,7 +297,7 @@
                             <th scope="col" class="px-5 py-3 font-semibold">Kategori</th>
                             <th scope="col" class="px-5 py-3 font-semibold">Usia Tunggu</th>
                             <th scope="col" class="px-5 py-3 font-semibold">Status</th>
-                            <th scope="col" class="px-5 py-3 text-right font-semibold">Aksi</th>
+                            <th scope="col" class="px-5 py-3 font-semibold">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100/80">
