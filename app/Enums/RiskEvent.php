@@ -18,6 +18,11 @@ enum RiskEvent: string
     case SATISFACTION_SURVEY = 'R12';
 
     /**
+     * Risiko di luar Register Risiko Indikatif Tingkat Kota (bukan kode R).
+     */
+    case OTHER = 'lainnya';
+
+    /**
      * Kejadian risiko indikatif dari Register Risiko Indikatif Tingkat Kota (Lampiran B).
      */
     public function event(): string
@@ -35,15 +40,44 @@ enum RiskEvent: string
             self::FLOOD_DISRUPTION => 'Banjir mengganggu ruang server dan perangkat jaringan',
             self::NATIONAL_SERVICE_INTEGRATION => 'Pemanfaatan layanan digital nasional mempercepat keterpaduan layanan',
             self::SATISFACTION_SURVEY => 'Survei kepuasan digital berkala meningkatkan mutu layanan dan nilai P20',
+            self::OTHER => 'Risiko lain di luar Register Risiko Indikatif Tingkat Kota',
         };
     }
 
     /**
      * Label jadi untuk dropdown: "R01 — Kebijakan MR daerah ...".
+     * Opsi di luar register memakai label "...Lainnya" tanpa kode R.
      */
     public function optionLabel(): string
     {
+        if ($this === self::OTHER) {
+            return '...Lainnya';
+        }
+
         return "{$this->value} — {$this->event()}";
+    }
+
+    /**
+     * Apakah kejadian ini tercantum pada Register Risiko Indikatif Tingkat Kota.
+     */
+    public function isListedInRegister(): bool
+    {
+        return $this !== self::OTHER;
+    }
+
+    /**
+     * Urutan opsi dropdown: R01–R12 sesuai nomor, lalu "...Lainnya" selalu terakhir.
+     *
+     * @return array<int, self>
+     */
+    public static function selectable(): array
+    {
+        return collect(self::cases())
+            ->sortBy(fn (self $event): int => $event->isListedInRegister()
+                ? (int) substr($event->value, 1)
+                : PHP_INT_MAX)
+            ->values()
+            ->all();
     }
 
     /**
@@ -53,7 +87,7 @@ enum RiskEvent: string
      */
     public static function options(): array
     {
-        return collect(self::cases())
+        return collect(self::selectable())
             ->mapWithKeys(fn (self $event): array => [$event->value => $event->optionLabel()])
             ->all();
     }

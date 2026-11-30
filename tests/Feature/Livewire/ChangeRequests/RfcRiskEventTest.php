@@ -56,13 +56,105 @@ it('menyimpan kejadian risiko terpilih saat membuat RFC dan menampilkannya di de
         ->assertSee($rfc->risk_event->optionLabel())
         ->assertSee(asset('images/register-risiko-indikatif.png'), false);
 });
-it('menampilkan semua 12 kejadian risiko register pada form create', function () {
+it('menampilkan semua kejadian risiko register pada form create', function () {
     $html = Livewire::test(CreateChangeRequest::class)->html();
 
     foreach (RiskEvent::cases() as $riskEvent) {
         expect($html)->toContain('value="'.$riskEvent->value.'"')
             ->and($html)->toContain($riskEvent->optionLabel());
     }
+});
+
+/**
+ * Mengambil nilai opsi dari dropdown Register Risiko saja.
+ *
+ * @return list<string>
+ */
+function riskEventSelectValues(string $html): array
+{
+    preg_match('/<select[^>]*id="risk_event"[^>]*>.*?<\/select>/s', $html, $select);
+    preg_match_all('/<option value="([^"]*)"[^>]*>/', $select[0] ?? '', $options);
+
+    return array_values($options[1]);
+}
+
+/**
+ * @return list<string>
+ */
+function expectedRiskEventOptionValues(): array
+{
+    return array_merge(
+        [''],
+        array_map(fn (RiskEvent $event): string => $event->value, RiskEvent::selectable()),
+    );
+}
+
+it('mengurutkan opsi register risiko R01 sampai R12 lalu ...Lainnya paling akhir pada form create', function () {
+    $html = Livewire::test(CreateChangeRequest::class)->html();
+    $values = riskEventSelectValues($html);
+
+    expect($values)->toBe(expectedRiskEventOptionValues())
+        ->and($values[1])->toBe(RiskEvent::POLICY_NOT_ADAPTED->value)
+        ->and(end($values))->toBe(RiskEvent::OTHER->value)
+        ->and($html)->toContain('>...Lainnya</option>')
+        ->and($html)->not->toContain('R13');
+});
+
+it('mengurutkan opsi register risiko R01 sampai R12 lalu ...Lainnya paling akhir pada form edit', function () {
+    $rfc = ChangeRequest::factory()->create([
+        'submitted_by_id' => $this->pemohon->id,
+        'created_by_id' => $this->pemohon->id,
+        'status' => RfcStatus::DRAFT->value,
+    ]);
+
+    $html = Livewire::test(EditChangeRequest::class, ['rfc' => $rfc])->html();
+    $values = riskEventSelectValues($html);
+
+    expect($values)->toBe(expectedRiskEventOptionValues())
+        ->and(end($values))->toBe(RiskEvent::OTHER->value)
+        ->and($html)->toContain('>...Lainnya</option>');
+});
+
+it('menyimpan pilihan ...Lainnya, menampilkannya di detail tanpa tautan Lampiran B, dan tetap dapat diekspor', function () {
+    Livewire::test(CreateChangeRequest::class)
+        ->set('title', 'Modernisasi Portal Layanan Publik')
+        ->set('application_id', (string) $this->application->id)
+        ->set('change_type', 'normal')
+        ->set('description', 'Portal layanan publik dimodernisasi agar lebih mudah diakses warga.')
+        ->set('risk_event', RiskEvent::OTHER->value)
+        ->set('reason_for_change', 'Risiko di luar register tetap perlu dicatat pada pengajuan RFC.')
+        ->set('legal_basis', 'Kebijakan pengelolaan risiko layanan digital daerah.')
+        ->set('change_risk', 'Risiko lain dapat mengganggu mutu layanan bila tidak diantisipasi.')
+        ->set('head_of_department_approved', true)
+        ->set('attachments', [UploadedFile::fake()->create('surat-persetujuan.pdf', 100, 'application/pdf')])
+        ->call('save', RfcStatus::TICKET_CREATED->value)
+        ->assertHasNoErrors();
+
+    $rfc = ChangeRequest::latest('id')->firstOrFail();
+
+    expect($rfc->risk_event)->toBe(RiskEvent::OTHER)
+        ->and($rfc->risk_event->optionLabel())->toBe('...Lainnya')
+        ->and($rfc->risk_event->value)->toBe('lainnya');
+
+    Livewire::test(ShowChangeRequest::class, ['rfc' => $rfc->fresh()])
+        ->assertSee('Register Risiko')
+        ->assertSee('...Lainnya')
+        ->assertDontSee('Lihat Lampiran B');
+
+    $cm = User::factory()->create();
+    $cm->assignRole('Change Manager');
+
+    $rfc->update(['status' => RfcStatus::CLOSED->value]);
+
+    $this->actingAs($cm)
+        ->get(route('change-requests.result-pdf', $rfc))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf');
+
+    $this->actingAs($cm)
+        ->get(route('change-requests.export', ['format' => 'csv']))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
 });
 
 it('mengizinkan register risiko kosong saat menyimpan RFC', function () {

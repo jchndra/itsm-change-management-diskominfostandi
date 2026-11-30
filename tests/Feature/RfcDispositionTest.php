@@ -135,6 +135,22 @@ it('menolak Pemohon, Admin, dan Tim Rilis di halaman disposisi serta mengizinkan
         ->assertOk();
 });
 
+it('menyembunyikan peran anggota pada pilihan penerima disposisi', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(
+        dispositionUser(['Tim Rilis'], ['name' => 'Tim Rilis Aplikasi']),
+        ['role_title' => 'DevOps Engineer'],
+    );
+    $rfc = dispositionRfc($requester);
+
+    $this->actingAs($manager)
+        ->get(route('disposition.assign', $rfc))
+        ->assertOk()
+        ->assertSee($member->name)
+        ->assertDontSee('DevOps Engineer');
+});
+
 it('mengalihkan tamu ke login dari halaman disposisi', function () {
     $requester = dispositionUser(['Pemohon']);
     $rfc = dispositionRfc($requester);

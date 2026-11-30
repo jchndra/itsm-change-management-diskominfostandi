@@ -8,7 +8,7 @@ use App\Http\Controllers\RfcResultPdfController;
 use App\Livewire\Admin\ReleaseTeamAccounts;
 use App\Livewire\Admin\Users;
 use App\Livewire\Auth\Login;
-use App\Livewire\Auth\Register;
+// use App\Livewire\Auth\Register; // Registrasi mandiri ditutup; komponen tetap disimpan untuk dipakai ulang.
 use App\Livewire\Calendar\ReleaseCalendar;
 use App\Livewire\ChangeRequests\AssessRisk;
 use App\Livewire\ChangeRequests\CloseRfc;
@@ -53,7 +53,13 @@ Route::get('/', function () {
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', Login::class)->name('login');
-    Route::get('/register', Register::class)->name('register');
+
+    // Registrasi mandiri ditutup: akun Pemohon dibuat oleh admin.
+    // Komponen App\Livewire\Auth\Register beserta view dan validasinya tetap disimpan
+    // dan bisa diaktifkan kembali dengan mengembalikan rute bernama "register" di bawah.
+    Route::get('/register', fn () => abort(404));
+
+    // Route::get('/register', Register::class)->name('register');
 });
 
 Route::middleware('auth')->group(function () {

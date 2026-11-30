@@ -274,7 +274,7 @@
                             @error('risk_event') aria-invalid="true" aria-describedby="risk-event-error" @enderror
                             class="{{ $inputBase }} {{ $errors->has('risk_event') ? 'border-rose-400' : 'border-slate-300' }}">
                             <option value="">-- Pilih Register Risiko --</option>
-                            @foreach (\App\Enums\RiskEvent::cases() as $riskEvent)
+                            @foreach (\App\Enums\RiskEvent::selectable() as $riskEvent)
                                 <option value="{{ $riskEvent->value }}">{{ $riskEvent->optionLabel() }}</option>
                             @endforeach
                         </select>

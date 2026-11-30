@@ -238,9 +238,8 @@
                                     @foreach ($eligibleMembers as $member)
                                         <label class="block cursor-pointer" wire:key="member-{{ $member->id }}">
                                             <input type="radio" wire:model.live="selectedMemberId" value="{{ $member->id }}" class="peer sr-only">
-                                            <div class="rounded-xl border border-slate-200 bg-white p-4 transition hover:border-indigo-300 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:ring-2 peer-checked:ring-indigo-200">
+                                            <div class="flex min-h-14 items-center rounded-xl border border-slate-200 bg-white p-4 transition hover:border-indigo-300 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:ring-2 peer-checked:ring-indigo-200">
                                                 <p class="text-sm font-semibold text-slate-800">{{ $member->name }}</p>
-                                                <p class="mt-0.5 text-xs text-slate-500">{{ filled($member->role_title) ? $member->role_title : 'Tim Rilis' }}</p>
                                             </div>
                                         </label>
                                     @endforeach

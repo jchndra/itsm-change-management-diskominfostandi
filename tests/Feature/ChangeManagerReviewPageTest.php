@@ -182,6 +182,26 @@ it('menampilkan error validasi ketika setujui tanpa penerima disposisi', functio
         ->and($fresh->decisions()->count())->toBe(0);
 });
 
+it('menyembunyikan tulisan peran pada kartu penerima disposisi dan tetap menampilkan nama anggota', function () {
+    $manager = cmReviewPageUser(['Change Manager']);
+    $rfc = cmReviewPageRfc(cmReviewPageUser(['Pemohon']));
+    $member = cmReviewPageMember(
+        cmReviewPageUser(['Tim Rilis'], ['name' => 'Tim Rilis Aplikasi']),
+        ['role_title' => 'DevOps Engineer'],
+    );
+
+    $this->actingAs($manager);
+
+    $component = ($this->fillEvaluation)(Livewire::test(ReviewByChangeManager::class, ['rfc' => $rfc]));
+
+    $component
+        ->set('decisionStatus', DecisionStatus::APPROVED->value)
+        ->assertSee($member->name)
+        ->assertDontSee('DevOps Engineer')
+        ->assertDontSee('System Administrator')
+        ->assertDontSee('Data Center Engineer');
+});
+
 it('menautkan daftar RFC ke halaman tinjauan untuk status ticket created', function () {
     $manager = cmReviewPageUser(['Change Manager']);
     $rfc = cmReviewPageRfc(cmReviewPageUser(['Pemohon']), ['title' => 'RFC Tinjauan Tautan']);
