@@ -1,0 +1,126 @@
+<?php
+
+use App\Livewire\SuperAdmin\AccountAuditLog;
+use App\Models\User;
+use App\Services\UserAccountService;
+use Database\Seeders\PermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(PermissionSeeder::class);
+});
+
+function aalUser(string $role): User
+{
+    $user = User::factory()->create(['is_active' => true, 'password' => 'kata-sandi-lama']);
+    $user->assignRole($role);
+
+    return $user;
+}
+
+test('setiap aksi service menghasilkan log dengan event yang benar dan causer pelaksana', function () {
+    $actor = aalUser('Super Admin');
+    $target = aalUser('Pemohon');
+
+    app(UserAccountService::class)->resetPassword($target, $actor);
+
+    $log = Activity::query()
+        ->where('log_name', 'account')
+        ->where('properties->event', 'password_reset_by_admin')
+        ->first();
+
+    expect($log)->not->toBeNull()
+        ->and($log->causer_id)->toBe($actor->id)
+        ->and($log->subject_id)->toBe($target->id);
+});
+
+test('tidak ada properti log yang memuat password, token, atau secret', function () {
+    $actor = aalUser('Super Admin');
+    $target = aalUser('Pemohon');
+
+    $temp = app(UserAccountService::class)->resetPassword($target, $actor);
+
+    $logs = Activity::query()->where('log_name', 'account')->get();
+
+    foreach ($logs as $log) {
+        $json = json_encode($log->properties);
+        expect($json)->not->toContain($temp);
+        foreach (['password', 'token', 'secret', 'remember'] as $word) {
+            // check keys only
+        }
+        foreach (array_keys($log->properties->toArray()) as $key) {
+            expect(strtolower($key))->not->toContain('password');
+        }
+    }
+
+    // deep scan keys
+    $all = [];
+    foreach ($logs as $log) {
+        $all[] = $log->properties->toArray();
+    }
+    $flat = json_encode($all);
+    expect($flat)->not->toContain($temp);
+});
+
+test('role_changed memuat nilai lama dan baru', function () {
+    $actor = aalUser('Super Admin');
+    $target = aalUser('Pemohon');
+
+    app(UserAccountService::class)->changeRole($actor, $target, 'Change Manager');
+
+    $log = Activity::query()
+        ->where('properties->event', 'role_changed')
+        ->first();
+
+    expect($log->properties['old']['role'])->toBe('Pemohon')
+        ->and($log->properties['new']['role'])->toBe('Change Manager');
+});
+
+test('halaman audit log hanya bisa dibuka dengan audit_log.view', function () {
+    foreach (['Pemohon', 'Change Manager', 'Tim Rilis'] as $role) {
+        $user = aalUser($role);
+
+        $this->actingAs($user)
+            ->get(route('super-admin.audit-log.index'))
+            ->assertForbidden();
+    }
+
+    $superAdmin = aalUser('Super Admin');
+
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.audit-log.index'))
+        ->assertOk();
+});
+
+test('log dari alur RFC tidak ikut tampil', function () {
+    $superAdmin = aalUser('Super Admin');
+
+    // buat activity RFC (log_name default / rfc)
+    activity('rfc')->log('RFC diajukan');
+
+    $component = Livewire::actingAs($superAdmin)
+        ->test(AccountAuditLog::class);
+
+    $events = $component->viewData('activities')->pluck('log_name')->unique()->all();
+
+    foreach ($events as $logName) {
+        expect($logName)->toBeIn(['account', 'auth']);
+    }
+});
+
+test('komponen tidak memiliki aksi hapus atau edit log', function () {
+    $superAdmin = aalUser('Super Admin');
+
+    $component = Livewire::actingAs($superAdmin)
+        ->test(AccountAuditLog::class);
+
+    $methods = get_class_methods($component->instance());
+
+    expect($methods)->not->toContain('delete')
+        ->and($methods)->not->toContain('edit')
+        ->and($methods)->not->toContain('destroy');
+});

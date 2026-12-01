@@ -9,6 +9,7 @@ use App\Models\ChangeRequest;
 use App\Models\ReleaseTask;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
+use App\Support\ActivityPropertySanitizer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -169,11 +170,11 @@ class UserAccountService
             activity('account')
                 ->performedOn($target)
                 ->causedBy($actor)
-                ->withProperties([
+                ->withProperties(ActivityPropertySanitizer::sanitize([
                     'event' => 'role_changed',
                     'old' => ['role' => $oldRole],
                     'new' => ['role' => $role],
-                ])
+                ]))
                 ->log("{$actor->name} mengubah role {$target->name} dari {$oldRole} menjadi {$role}.");
 
             return $target->fresh();
@@ -202,11 +203,11 @@ class UserAccountService
                 activity('account')
                     ->performedOn($target)
                     ->causedBy($actor)
-                    ->withProperties([
+                    ->withProperties(ActivityPropertySanitizer::sanitize([
                         'event' => 'account_updated',
                         'old' => $old,
                         'new' => $new,
-                    ])
+                    ]))
                     ->log("{$actor->name} memperbarui akun pengguna {$target->name}.");
             }
 

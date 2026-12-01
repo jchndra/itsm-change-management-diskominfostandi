@@ -45,6 +45,34 @@ test('halaman Change Manager tidak memuat kelas theme-sky', function () {
         ->assertDontSee('theme-sky', false);
 });
 
+test('halaman Kelola Pengguna memuat kelas theme-sky', function () {
+    $superAdmin = themeUser('Super Admin');
+
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.users.index'))
+        ->assertOk()
+        ->assertSee('theme-sky', false);
+});
+
+test('halaman Detail Akun memuat kelas theme-sky', function () {
+    $superAdmin = themeUser('Super Admin');
+    $target = themeUser('Pemohon');
+
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.users.show', $target))
+        ->assertOk()
+        ->assertSee('theme-sky', false);
+});
+
+test('halaman Audit Log memuat kelas theme-sky', function () {
+    $superAdmin = themeUser('Super Admin');
+
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.audit-log.index'))
+        ->assertOk()
+        ->assertSee('theme-sky', false);
+});
+
 test('halaman Tim Rilis tidak memuat kelas theme-sky', function () {
     $member = themeUser('Tim Rilis');
 

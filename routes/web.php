@@ -30,8 +30,10 @@ use App\Livewire\Disposition\Index as DispositionIndex;
 use App\Livewire\Notifications;
 use App\Livewire\Profile;
 use App\Livewire\Requester\Dashboard;
+use App\Livewire\SuperAdmin\AccountAuditLog;
 use App\Livewire\SuperAdmin\ReleaseTeamAccounts;
 use App\Livewire\SuperAdmin\Roles;
+use App\Livewire\SuperAdmin\UserDetail;
 use App\Livewire\SuperAdmin\Users;
 use App\Services\DashboardRedirector;
 use Illuminate\Http\JsonResponse;
@@ -96,6 +98,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/super-admin/users', Users::class)
         ->middleware('can:users.manage')
         ->name('super-admin.users.index');
+
+    Route::get('/super-admin/users/{user}', UserDetail::class)
+        ->middleware('can:users.manage')
+        ->name('super-admin.users.show');
+
+    Route::get('/super-admin/audit-log', AccountAuditLog::class)
+        ->middleware('can:audit_log.view')
+        ->name('super-admin.audit-log.index');
 
     Route::get('/super-admin/roles', Roles::class)
         ->middleware('can:roles.manage')

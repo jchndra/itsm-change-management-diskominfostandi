@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="theme-sky space-y-6">
     <x-ui.page-header eyebrow="Manajemen Admin" title="Kelola Pengguna"
         description="Atur akses akun, reset kata sandi sementara, dan aktifkan atau nonaktifkan pengguna."
         icon-tone="navy">

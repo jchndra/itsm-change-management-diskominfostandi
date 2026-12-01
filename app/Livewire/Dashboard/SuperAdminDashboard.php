@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Dashboard;
 
-use App\Services\AccountOverviewService;
+use App\Services\SuperAdminMetricsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -24,7 +24,7 @@ class SuperAdminDashboard extends Component
         return view('livewire.dashboard.super-admin-dashboard', [
             'user' => $user,
             'now' => now()->locale('id'),
-            'overview' => app(AccountOverviewService::class)->overview(),
+            'overview' => app(SuperAdminMetricsService::class)->overview(),
         ])->title('Ringkasan Akun');
     }
 }
