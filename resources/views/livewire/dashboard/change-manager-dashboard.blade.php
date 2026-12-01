@@ -41,70 +41,412 @@
             </div>
         </div>
 
-        <div class="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <x-dashboard.stat-card label="Menunggu Review" :value="$overview['pending_review']"
-                :percent="$metricPercent($overview['pending_review'])" hint="Perlu penilaian risiko dan keputusan"
-                tone="blue">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9 5.25h6M9 5.25V3.75h6v1.5M9 5.25H6.75A1.5 1.5 0 0 0 5.25 6.75v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V6.75a1.5 1.5 0 0 0-1.5-1.5H15M8.25 12l2.25 2.25 5.25-5.25" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+        <div
+    x-data="{
+        paused: false,
+        currentPosition: 2,
+        totalCards: 6,
+        stopLoop: null,
 
-            <x-dashboard.stat-card label="Disetujui" :value="$overview['approved']"
-                :percent="$metricPercent($overview['approved'])" hint="Siap memulai implementasi" tone="emerald">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+        destroy() {
+            if (this.stopLoop) this.stopLoop();
+        },
 
-            <x-dashboard.stat-card label="Sedang Dikerjakan" :value="$overview['in_progress']"
-                :percent="$metricPercent($overview['in_progress'])" hint="Implementasi sedang berjalan"
-                tone="indigo">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+        scroll(direction) {
+            if (this.pushBy) this.pushBy(direction);
+        },
 
-            <x-dashboard.stat-card label="Menunggu Evaluasi" :value="$overview['waiting_evaluation']"
-                :percent="$metricPercent($overview['waiting_evaluation'])" hint="Perlu evaluasi dan penutupan"
-                tone="amber">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M12 8.25v3.75l2.25 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+        init() {
+            this.$nextTick(() => {
+                const track = this.$refs.track;
+                const viewport = this.$refs.viewport;
+                const group = this.$refs.firstGroup;
+                const cards = Array.from(track.querySelectorAll('[data-focus-card]'));
 
-            <x-dashboard.stat-card label="Ditutup" :value="$overview['closed']"
-                :percent="$metricPercent($overview['closed'])" hint="RFC telah ditutup" tone="slate">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 0h10.5A2.25 2.25 0 0 1 19.5 12.75v6A2.25 2.25 0 0 1 17.25 21H6.75a2.25 2.25 0 0 1-2.25-2.25v-6a2.25 2.25 0 0 1 2.25-2.25Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+                if (!group || cards.length === 0) return;
 
-            <x-dashboard.stat-card label="Ditolak" :value="$overview['rejected']"
-                :percent="$metricPercent($overview['rejected'])" hint="RFC ditolak" tone="rose">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9.75 9.75l4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                cards.forEach(card => {
+                    card.style.transformOrigin = 'center center';
+                    card.style.position = 'relative';
+                    card.style.willChange = 'transform';
+                });
+                const reduceMotion = window.matchMedia(
+                    '(prefers-reduced-motion: reduce)'
+                ).matches;
+                const dpr = window.devicePixelRatio || 1;
+                const MAX_SCALE = 1.2;
+
+                let loop = 0;
+                let pitch = 0;
+                let cardWidth = 280;
+                let offset = 0;
+                let pending = 0;
+                let raf = 0;
+                let ready = false;
+                let motionStart = 0;
+                let motionFrom = 0;
+                let motionDistance = 0;
+                const motionDuration = 1150;
+                let holdUntil = 0;
+                let isMoving = false;
+                let hasStarted = false;
+                let pauseStarted = 0;
+
+                const applied = new Array(cards.length).fill(-1);
+
+                const measure = () => {
+                    const viewWidth = viewport.clientWidth;
+                    const gap = parseFloat(
+                        window.getComputedStyle(group).columnGap
+                    ) || 0;
+                    const desktop = window.matchMedia(
+                        '(min-width: 768px)'
+                    ).matches;
+
+                    cardWidth = desktop
+                        ? Math.max(0, (viewWidth - gap * 2) / 3)
+                        : 280;
+
+                    cards.forEach(card => {
+                        card.style.width = `${cardWidth}px`;
+                        card.style.flex = `0 0 ${cardWidth}px`;
+                    });
+
+                    loop = group.offsetWidth;
+                    pitch = loop / (cards.length / 2);
+
+                    if (!ready && loop > 0) {
+                        offset = pitch + cardWidth / 2 - viewWidth / 2;
+                        ready = true;
+                    }
+
+                    applied.fill(-1);
+                };
+
+                const tick = (time) => {
+                    if (loop > 0) {
+                        const isPaused = this.paused || reduceMotion;
+
+                        if (!hasStarted) {
+                            holdUntil = time + 1400;
+                            hasStarted = true;
+                        }
+
+                        if (isPaused) {
+                            if (!pauseStarted) pauseStarted = time;
+                        } else {
+                            if (pauseStarted) {
+                                const pausedFor = time - pauseStarted;
+
+                                if (isMoving) motionStart += pausedFor;
+                                holdUntil += pausedFor;
+                                pauseStarted = 0;
+                            }
+
+                            if (!isMoving && time >= holdUntil) {
+                                let distance = pitch;
+
+                                if (pending !== 0) {
+                                    const direction = Math.sign(pending);
+                                    distance = direction * pitch;
+                                    pending -= distance;
+                                }
+
+                                motionFrom = offset;
+                                motionDistance = distance;
+                                motionStart = time;
+                                isMoving = true;
+                            }
+                        }
+
+                        if (isMoving && !isPaused) {
+                            const progress = Math.min(
+                                1,
+                                (time - motionStart) / motionDuration
+                            );
+
+                            const eased = 1 - Math.pow(1 - progress, 3);
+
+                            offset = motionFrom + motionDistance * eased;
+
+                            if (progress >= 1) {
+                                offset = motionFrom + motionDistance;
+                                isMoving = false;
+                                holdUntil = time + 1400;
+                            }
+                        }
+
+                        offset = ((offset % loop) + loop) % loop;
+
+                        const x = Math.round(offset * dpr) / dpr;
+                        track.style.transform = `translate3d(${-x}px, 0, 0)`;
+
+                        const viewportRect = viewport.getBoundingClientRect();
+                        const center = viewportRect.left + viewportRect.width / 2;
+
+                        let focusedIndex = -1;
+                        let focusedDistance = Infinity;
+
+                        for (let i = 0; i < cards.length; i++) {
+                            const rect = cards[i].getBoundingClientRect();
+                            const cardCenter = rect.left + rect.width / 2;
+                            const dist = Math.abs(cardCenter - center);
+
+                            if (dist < focusedDistance) {
+                                focusedDistance = dist;
+                                focusedIndex = i;
+                            }
+
+                            const t = Math.max(0, 1 - dist / pitch);
+                            const e = Math.pow(t, 0.7);
+                            const key = Math.round(e * 1000);
+
+                            if (key === applied[i]) continue;
+                            applied[i] = key;
+
+                            cards[i].style.transform =
+                                `scale(${(1 + (MAX_SCALE - 1) * e).toFixed(4)})`;
+
+                            cards[i].style.setProperty('--glow', e.toFixed(3));
+                            cards[i].style.zIndex = e > 0.5 ? 10 : 1;
+                        }
+
+                        if (focusedIndex >= 0) {
+                            const position = focusedIndex % this.totalCards + 1;
+
+                            if (this.currentPosition !== position) {
+                                this.currentPosition = position;
+                            }
+                        }
+                    }
+
+                    raf = requestAnimationFrame(tick);
+                };
+
+                measure();
+
+                const observer = new ResizeObserver(measure);
+                observer.observe(viewport);
+
+                this.pushBy = (direction) => {
+                    if (!ready || pitch <= 0) return;
+
+                    pending = 0;
+                    motionFrom = offset;
+                    motionDistance = Math.sign(direction) * pitch;
+                    motionStart = performance.now();
+                    isMoving = true;
+                    holdUntil = 0;
+                };
+
+                this.stopLoop = () => {
+                    cancelAnimationFrame(raf);
+                    observer.disconnect();
+                };
+
+                raf = requestAnimationFrame(tick);
+            });
+        }
+    }"
+    class="relative w-full"
+>
+    <div
+        x-ref="viewport"
+        class="overflow-hidden px-1 py-5"
+        x-on:mouseenter="paused = true"
+        x-on:mouseleave="paused = false"
+        x-on:focusin="paused = true"
+        x-on:focusout="$nextTick(() => { if (!$el.contains(document.activeElement)) paused = false })"
+    >
+        <div
+            x-ref="track"
+            class="flex w-max items-center will-change-transform"
+        >
+            @foreach ([0, 1] as $copy)
+                <div x-ref="{{ $copy === 0 ? 'firstGroup' : 'secondGroup' }}"
+                    class="flex shrink-0 items-center gap-12 pr-12"
+                    @if ($copy === 1) aria-hidden="true" @endif>
+            <a href="{{ route('change-requests.index', ['status' => 'ticket_created']) }}#daftar-rfc"
+    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm transition-colors hover:border-blue-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M9 5.25h6M9 5.25V3.75h6v1.5M9 5.25H6.75A1.5 1.5 0 0 0 5.25 6.75v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V6.75a1.5 1.5 0 0 0-1.5-1.5H15M8.25 12l2.25 2.25 5.25-5.25" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu Review</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['pending_review'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">Perlu penilaian risiko dan keputusan</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+<a href="{{ route('change-requests.index', ['status' => 'approved']) }}#daftar-rfc"
+    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm transition-colors hover:border-emerald-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Disetujui</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['approved'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">Siap memulai implementasi</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+<a href="{{ route('change-requests.index', ['status' => 'in_progress']) }}#daftar-rfc"
+    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 shadow-sm transition-colors hover:border-indigo-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Sedang Dikerjakan</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['in_progress'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">Implementasi sedang berjalan</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+<a href="{{ route('change-requests.index', ['statuses' => 'implemented,failed']) }}#daftar-rfc"
+    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm transition-colors hover:border-amber-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M12 8.25v3.75l2.25 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu Evaluasi</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['waiting_evaluation'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">Perlu evaluasi dan penutupan</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+<a href="{{ route('change-requests.index', ['status' => 'closed']) }}#daftar-rfc"
+    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm transition-colors hover:border-slate-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 0h10.5A2.25 2.25 0 0 1 19.5 12.75v6A2.25 2.25 0 0 1 17.25 21H6.75a2.25 2.25 0 0 1-2.25-2.25v-6a2.25 2.25 0 0 1 2.25-2.25Z" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Ditutup</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['closed'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">RFC telah ditutup</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+<a href="{{ route('change-requests.index', ['status' => 'rejected']) }}#daftar-rfc"
+    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm transition-colors hover:border-rose-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M9.75 9.75l4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Ditolak</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['rejected'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">RFC ditolak</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+                </div>
+            @endforeach
+                </div>
+    </div>
+
+            <div class="mt-1 space-y-3 px-1">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-xs text-slate-500">
+                    Posisi kartu:
+                    <span x-text="currentPosition">1</span>
+                    dari
+                    <span x-text="totalCards">6</span>
+                </p>
+
+                <p class="text-base font-semibold tabular-nums text-slate-800"
+                    x-text="currentPosition + ' / ' + totalCards">
+                    1 / 6
+                </p>
+            </div>
+
+            <div class="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div class="h-full rounded-full bg-blue-500 transition-[width] duration-150"
+                    :style="'width: ' + ((currentPosition / totalCards) * 100) + '%'">
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-3">
+                <button type="button" x-on:click.stop="scroll(-1)"
+                    aria-label="Geser ke kiri"
+                    class="relative z-20 grid h-12 w-12 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="m15 18-6-6 6-6" />
                     </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+                </button>
+
+                <p class="text-center text-xs text-slate-500">
+                    Geser untuk menjelajahi status
+                </p>
+
+                <button type="button" x-on:click.stop="scroll(1)"
+                    aria-label="Geser ke kanan"
+                    class="relative z-20 grid h-12 w-12 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="m9 18 6-6-6-6" />
+                    </svg>
+                </button>
+            </div>
         </div>
+</div>
     </section>
 
     {{-- Grafik --}}

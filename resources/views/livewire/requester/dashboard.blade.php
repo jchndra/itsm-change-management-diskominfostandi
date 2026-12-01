@@ -115,7 +115,7 @@
         $cards = [
             [
                 'label' => \App\Enums\RfcStatus::groupLabel('draft'),
-                'url' => route('change-requests.index'),
+                'url' => route('change-requests.index', ['grup' => 'draft']) . '#daftar-rfc',
                 'value' => $stats['draft'],
                 'hint' => 'RFC dalam draft',
                 'wrapper' => 'border-slate-200 bg-slate-50/70 hover:border-slate-300',
@@ -125,7 +125,7 @@
             ],
             [
                 'label' => \App\Enums\RfcStatus::groupLabel('in_process'),
-                'url' => route('change-requests.index'),
+                'url' => route('change-requests.index', ['grup' => 'in_process']) . '#daftar-rfc',
                 'value' => $stats['in_process'],
                 'hint' => 'Menunggu tindak lanjut',
                 'wrapper' => 'border-blue-200 bg-blue-50/70 hover:border-blue-300',
@@ -135,7 +135,7 @@
             ],
             [
                 'label' => \App\Enums\RfcStatus::groupLabel('needs_revision'),
-                'url' => route('change-requests.index'),
+                'url' => route('change-requests.index', ['grup' => 'needs_revision']) . '#daftar-rfc',
                 'value' => $stats['needs_revision'],
                 'hint' => 'Perlu diperbaiki pemohon',
                 'wrapper' => 'border-amber-200 bg-amber-50/70 hover:border-amber-300',
@@ -145,7 +145,7 @@
             ],
             [
                 'label' => \App\Enums\RfcStatus::groupLabel('approved'),
-                'url' => route('change-requests.index'),
+                'url' => route('change-requests.index', ['grup' => 'approved']) . '#daftar-rfc',
                 'value' => $stats['approved'],
                 'hint' => 'Telah disetujui',
                 'wrapper' => 'border-emerald-200 bg-emerald-50/70 hover:border-emerald-300',
@@ -155,7 +155,7 @@
             ],
             [
                 'label' => \App\Enums\RfcStatus::groupLabel('not_successful'),
-                'url' => route('change-requests.index', ['grup' => 'not_successful']),
+                'url' => route('change-requests.index', ['grup' => 'not_successful']) . '#daftar-rfc',
                 'value' => $stats['not_successful'],
                 'hint' => 'Pelaksanaan belum berhasil',
                 'wrapper' => 'border-amber-200 bg-amber-50/70 hover:border-amber-300',
@@ -165,7 +165,7 @@
             ],
             [
                 'label' => 'Ditolak',
-                'url' => route('change-requests.index'),
+                'url' => route('change-requests.index', ['grup' => 'rejected']) . '#daftar-rfc',
                 'value' => $stats['rejected'],
                 'hint' => 'Ditolak',
                 'wrapper' => 'border-rose-200 bg-rose-50/70 hover:border-rose-300',
@@ -176,29 +176,281 @@
         ];
     @endphp
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        @foreach ($cards as $card)
-            <a href="{{ $card['url'] }}" wire:navigate
-                class="group flex h-full min-h-[112px] items-center gap-4 rounded-2xl border p-5 shadow-sm transition {{ $card['wrapper'] }}">
-                <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl {{ $card['icon'] }}">
-                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="{{ $card['path'] }}" />
-                    </svg>
-                </span>
 
-                <div class="min-w-0 flex-1">
-                    <p class="whitespace-nowrap text-sm font-semibold text-slate-700">{{ $card['label'] }}</p>
-                    <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $card['value'] }}</p>
-                    <p class="mt-1.5 text-[11px] text-slate-500">{{ $card['hint'] }}</p>
+    <div
+        class="dashboard-rise dashboard-rise-1 relative"
+        x-data="{
+            paused: false,
+            currentPosition: 2,
+            totalCards: {{ count($cards) }},
+            pushBy: null,
+            stopLoop: null,
+
+            destroy() {
+                if (this.stopLoop) this.stopLoop();
+            },
+
+            scroll(direction) {
+                if (this.pushBy) this.pushBy(direction);
+            },
+
+            start() {
+                const viewport = this.$refs.viewport;
+                const track = this.$refs.track;
+                const group = this.$refs.firstGroup;
+                const cards = Array.from(track.querySelectorAll('[data-focus-card]'));
+                if (cards.length === 0) return;
+
+                const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const dpr = window.devicePixelRatio || 1;
+                const SPEED = 45;
+                const MAX_SCALE = 1.2;
+
+                let loop = 0, pitch = 0, cardW = 0, viewW = 0;
+                let offset = 0, pending = 0, velocity = 1;
+                let last = 0, raf = 0, ready = false;
+                const applied = new Array(cards.length).fill(-1);
+                let motionStart = 0, motionFrom = 0, motionDistance = 0;
+                let motionDuration = 1150, holdUntil = 0;
+                let isMoving = false, hasStarted = false, pauseStarted = 0;
+
+                const measure = () => {
+                    viewW = viewport.clientWidth;
+
+                    const gap = parseFloat(window.getComputedStyle(group).columnGap) || 0;
+                    const desktop = window.matchMedia('(min-width: 768px)').matches;
+
+                    cardW = desktop
+                        ? Math.max(0, (viewW - gap * 2) / 3)
+                        : 280;
+
+                    cards.forEach(card => {
+                        card.style.width = `${cardW}px`;
+                    });
+
+                    loop = group.offsetWidth;
+                    pitch = loop / (cards.length / 2);
+
+                    if (!ready && loop > 0) {
+                        offset = pitch + cardW / 2 - viewW / 2;
+                        ready = true;
+                    }
+                };
+
+                const tick = (time) => {
+                    if (!last) last = time;
+                    last = time;
+
+                    if (loop > 0) {
+                        const isPaused = this.paused || reduceMotion;
+
+                        if (!hasStarted) {
+                            holdUntil = time + 1400;
+                            hasStarted = true;
+                        }
+
+                        if (isPaused) {
+                            if (!pauseStarted) pauseStarted = time;
+                        } else {
+                            if (pauseStarted) {
+                                const pausedFor = time - pauseStarted;
+
+                                if (isMoving) motionStart += pausedFor;
+                                holdUntil += pausedFor;
+                                pauseStarted = 0;
+                            }
+
+                            if (!isMoving && time >= holdUntil) {
+                                let distance = pitch;
+
+                                if (pending !== 0) {
+                                    const direction = Math.sign(pending);
+                                    distance = direction * pitch;
+                                    pending -= distance;
+                                }
+
+                                motionFrom = offset;
+                                motionDistance = distance;
+                                motionStart = time;
+                                isMoving = true;
+                            }
+                        }
+
+                        if (isMoving && !isPaused) {
+                            const progress = Math.min(
+                                1,
+                                (time - motionStart) / motionDuration
+                            );
+
+                            const eased = 1 - Math.pow(1 - progress, 3);
+
+                            offset = motionFrom + motionDistance * eased;
+
+                            if (progress >= 1) {
+                                offset = motionFrom + motionDistance;
+                                isMoving = false;
+                                holdUntil = time + 1400;
+                            }
+                        }
+
+                        offset = ((offset % loop) + loop) % loop;
+
+                        const x = Math.round(offset * dpr) / dpr;
+                        track.style.transform = `translate3d(${-x}px, 0, 0)`;
+
+                        const viewportRect = viewport.getBoundingClientRect();
+                        const center = viewportRect.left + viewportRect.width / 2;
+
+                        let focusedIndex = -1;
+                        let focusedDistance = Infinity;
+
+                        for (let i = 0; i < cards.length; i++) {
+                            const rect = cards[i].getBoundingClientRect();
+                            const cardCenter = rect.left + rect.width / 2;
+                            const dist = Math.abs(cardCenter - center);
+
+                            if (dist < focusedDistance) {
+                                focusedDistance = dist;
+                                focusedIndex = i;
+                            }
+
+                            const t = Math.max(0, 1 - dist / pitch);
+                            const e = Math.pow(t, 0.7);
+                            const key = Math.round(e * 1000);
+
+                            if (key === applied[i]) continue;
+                            applied[i] = key;
+
+                            cards[i].style.transform =
+                                `scale(${(1 + (MAX_SCALE - 1) * e).toFixed(4)})`;
+
+                            cards[i].style.setProperty('--glow', e.toFixed(3));
+                            cards[i].style.zIndex = e > 0.5 ? 10 : 1;
+                        }
+
+                        if (focusedIndex >= 0) {
+                            const position = focusedIndex % this.totalCards + 1;
+
+                            if (this.currentPosition !== position) {
+                                this.currentPosition = position;
+                            }
+                        }
+                    }
+
+                    raf = requestAnimationFrame(tick);
+                };
+
+                measure();
+
+                const observer = new ResizeObserver(measure);
+                observer.observe(viewport);
+
+                this.pushBy = (direction) => {
+                    pending += direction * pitch;
+                    holdUntil = 0;
+                };
+
+                this.stopLoop = () => {
+                    cancelAnimationFrame(raf);
+                    observer.disconnect();
+                };
+
+                raf = requestAnimationFrame(tick);
+            }
+        }"
+        x-init="start()"
+
+    >
+        <div class="mb-3">
+            <p class="text-sm font-bold text-slate-800">Ringkasan RFC Saya</p>
+            <p class="text-[11px] text-slate-500">Pilih status untuk melihat daftar RFC</p>
+        </div>
+
+        <div x-ref="viewport"
+            class="relative overflow-hidden pb-10 pt-6"
+            x-on:mouseenter="paused = true"
+            x-on:mouseleave="paused = false">
+            <div x-ref="track" class="flex w-max will-change-transform">
+                @foreach ([0, 1] as $copy)
+                    <div x-ref="{{ $copy === 0 ? 'firstGroup' : 'secondGroup' }}"
+                        class="flex shrink-0 gap-12 pr-12"
+                        @if ($copy === 1) aria-hidden="true" @endif>
+                        @foreach ($cards as $card)
+                            <a href="{{ $card['url'] }}" wire:navigate data-focus-card
+                                @if ($copy === 1) tabindex="-1" @endif
+                                class="group relative flex min-h-[112px] w-[280px] shrink-0 items-center gap-4 rounded-2xl border p-5 shadow-sm will-change-transform {{ $card['wrapper'] }}">
+                                <span aria-hidden="true"
+                                    class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+
+                                <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl {{ $card['icon'] }}">
+                                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                            d="{{ $card['path'] }}" />
+                                    </svg>
+                                </span>
+
+                                <div class="min-w-0 flex-1">
+                                    <p class="whitespace-nowrap text-sm font-semibold text-slate-700">{{ $card['label'] }}</p>
+                                    <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $card['value'] }}</p>
+                                    <p class="mt-1.5 text-[11px] text-slate-500">{{ $card['hint'] }}</p>
+                                </div>
+
+                                <svg class="h-4 w-4 shrink-0 {{ $card['chevron'] }}" fill="none" stroke="currentColor"
+                                    viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+                                </svg>
+                            </a>
+                        @endforeach
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="mt-1 space-y-3 px-1">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-xs text-slate-500">
+                    Posisi kartu:
+                    <span x-text="currentPosition">1</span>
+                    dari
+                    <span x-text="totalCards">{{ count($cards) }}</span>
+                </p>
+
+                <p class="text-base font-semibold tabular-nums text-slate-800"
+                    x-text="currentPosition + ' / ' + totalCards">
+                    1 / 6
+                </p>
+            </div>
+
+            <div class="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div class="h-full rounded-full bg-blue-500 transition-[width] duration-150"
+                    :style="'width: ' + ((currentPosition / totalCards) * 100) + '%'">
                 </div>
+            </div>
 
-                <svg class="h-4 w-4 shrink-0 {{ $card['chevron'] }} transition group-hover:translate-x-0.5" fill="none"
-                    stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
-                </svg>
-            </a>
-        @endforeach
+            <div class="flex items-center justify-between gap-3">
+                <button type="button" x-on:click="scroll(-1)"
+                    aria-label="Geser ke kiri"
+                    class="relative z-20 grid h-12 w-12 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="m15 18-6-6 6-6" />
+                    </svg>
+                </button>
+
+                <p class="text-center text-xs text-slate-500">
+                    Geser untuk menjelajahi status
+                </p>
+
+                <button type="button" x-on:click="scroll(1)"
+                    aria-label="Geser ke kanan"
+                    class="relative z-20 grid h-12 w-12 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="m9 18 6-6-6-6" />
+                    </svg>
+                </button>
+            </div>
+        </div>
     </div>
 
     {{-- Banner ajakan mengajukan RFC --}}

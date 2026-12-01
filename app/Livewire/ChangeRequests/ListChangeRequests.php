@@ -27,6 +27,8 @@ class ListChangeRequests extends Component
 
     public string $statusGroupFilter = '';
 
+    public array $statusSetFilter = [];
+
     public string $categoryFilter = '';
 
     public string $applicationFilter = '';
@@ -98,12 +100,39 @@ class ListChangeRequests extends Component
             'search',
             'statusFilter',
             'statusGroupFilter',
+            'statusSetFilter',
             'categoryFilter',
             'applicationFilter',
             'opdFilter',
             'dateFrom',
             'dateTo',
         );
+
+        $this->resetPage();
+    }
+
+    public function clearFilter(string $property): void
+    {
+        $allowedProperties = [
+            'statusGroupFilter',
+            'statusFilter',
+            'statusSetFilter',
+            'categoryFilter',
+            'applicationFilter',
+            'opdFilter',
+            'dateFrom',
+            'dateTo',
+        ];
+
+        if (! in_array($property, $allowedProperties, true)) {
+            return;
+        }
+
+        $this->{$property} = $property === 'statusSetFilter' ? [] : '';
+
+        if ($property === 'statusFilter') {
+            $this->queueFilter = '';
+        }
 
         $this->resetPage();
     }
@@ -136,6 +165,30 @@ class ListChangeRequests extends Component
         $this->authorize('viewAny', ChangeRequest::class);
 
         $this->search = (string) request()->query('q', '');
+
+        $allowedStatuses = array_map(
+            fn (RfcStatus $status): string => $status->value,
+            RfcStatus::cases()
+        );
+
+        $status = (string) request()->query('status', '');
+
+        if (in_array($status, $allowedStatuses, true)) {
+            $this->statusFilter = $status;
+        }
+
+        $statuses = request()->query('statuses', '');
+
+        if (is_string($statuses) && $statuses !== '') {
+            $this->statusSetFilter = array_values(array_unique(array_filter(
+                array_map('trim', explode(',', $statuses)),
+                fn (string $value): bool => in_array($value, $allowedStatuses, true)
+            )));
+        }
+
+        if ($this->statusFilter !== '' || $this->statusSetFilter !== []) {
+            $this->statusGroupFilter = '';
+        }
 
         $group = (string) request()->query('grup', '');
 
@@ -346,8 +399,9 @@ class ListChangeRequests extends Component
                     }
                 });
             })
-            ->when($this->statusFilter !== '', fn (Builder $q) => $q->where('status', $this->statusFilter))
-            ->when($this->statusGroupFilter !== '', fn (Builder $q) => $q->inStatusGroup($this->statusGroupFilter))
+            ->when($this->statusFilter !== '' && $this->statusSetFilter === [], fn (Builder $q) => $q->where('status', $this->statusFilter))
+            ->when($this->statusSetFilter !== [], fn (Builder $q) => $q->whereIn('status', $this->statusSetFilter))
+            ->when($this->statusFilter === '' && $this->statusSetFilter === [] && $this->statusGroupFilter !== '', fn (Builder $q) => $q->inStatusGroup($this->statusGroupFilter))
             ->when($this->categoryFilter !== '', fn (Builder $q) => $q->where('change_type', $this->categoryFilter))
             ->when($this->applicationFilter !== '', fn (Builder $q) => $q->where('application_id', $this->applicationFilter))
             ->when($includeOpdFilter && $this->opdFilter !== '', fn (Builder $q) => $q->whereHas(

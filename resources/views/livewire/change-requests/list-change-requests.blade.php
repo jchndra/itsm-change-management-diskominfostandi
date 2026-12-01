@@ -56,6 +56,15 @@
             filled($statusFilter)
                 ? ['property' => 'statusFilter', 'label' => 'Status', 'value' => $statuses->get($statusFilter, $statusFilter)]
                 : null,
+            ! empty($statusSetFilter)
+                ? [
+                    'property' => 'statusSetFilter',
+                    'label' => 'Status',
+                    'value' => collect($statusSetFilter)
+                        ->map(fn ($status) => $statuses->get($status, $status))
+                        ->implode(', '),
+                ]
+                : null,
             filled($categoryFilter)
                 ? ['property' => 'categoryFilter', 'label' => 'Jenis', 'value' => $changeTypes[$categoryFilter] ?? $categoryFilter]
                 : null,
@@ -651,7 +660,7 @@
                     </button>
 
                     @foreach ($filterChips as $chip)
-                        <button type="button" wire:click="$set('{{ $chip['property'] }}', '')"
+                        <button type="button" wire:click="clearFilter('{{ $chip['property'] }}')"
                             wire:key="filter-chip-{{ $chip['property'] }}"
                             class="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-blue-800 shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
                             title="Hapus filter {{ $chip['label'] }}">
