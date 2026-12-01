@@ -24,8 +24,6 @@ test('halaman login menampilkan elemen akses yang tersedia tanpa fitur yang tida
         ->assertOk()
         ->assertSee('Selamat datang')
         ->assertSee('Ingat saya')
-        ->assertSee('Daftar sebagai Pemohon')
-        ->assertSee(route('register'), false)
         ->assertDontSee('Lupa kata sandi');
 });
 

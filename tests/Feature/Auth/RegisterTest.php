@@ -30,6 +30,15 @@ function validRegistrationFields(Opd $opd, array $overrides = []): array
     ], $overrides);
 }
 
+test('registrasi mandiri dinonaktifkan', function () {
+    $this->get('/login')
+        ->assertOk()
+        ->assertDontSee('Belum punya akun')
+        ->assertDontSee('Daftar sebagai Pemohon');
+
+    $this->get('/register')->assertNotFound();
+});
+
 test('halaman registrasi dapat dibuka tamu dan hanya menampilkan OPD aktif', function () {
     $activeOpd = Opd::factory()->create(['name' => 'Dinas Aktif Contoh']);
     Opd::factory()->create(['name' => 'Dinas Nonaktif Contoh', 'is_active' => false]);
@@ -52,7 +61,7 @@ test('halaman registrasi dapat dibuka tamu dan hanya menampilkan OPD aktif', fun
         ->assertOk()
         ->assertSee(route('register'), false)
         ->assertSee('Daftar sebagai Pemohon');
-});
+})->skip('Registrasi mandiri dinonaktifkan; akun dibuat admin');
 
 test('registrasi membuat akun Pemohon aktif dan langsung login', function () {
     $opd = Opd::factory()->create();
@@ -79,7 +88,7 @@ test('registrasi membuat akun Pemohon aktif dan langsung login', function () {
         ->and(Hash::check('secret123', $user->password))->toBeTrue();
 
     $this->assertAuthenticatedAs($user);
-});
+})->skip('Registrasi mandiri dinonaktifkan; akun dibuat admin');
 
 test('registrasi menolak NIP yang sudah terdaftar', function () {
     $opd = Opd::factory()->create();
@@ -100,7 +109,7 @@ test('registrasi menolak NIP yang sudah terdaftar', function () {
         ->assertHasErrors(['nip' => 'unique']);
 
     expect(User::query()->where('email', $fields['email'])->exists())->toBeFalse();
-});
+})->skip('Registrasi mandiri dinonaktifkan; akun dibuat admin');
 
 test('registrasi menolak email yang sudah terdaftar', function () {
     $opd = Opd::factory()->create();
@@ -119,7 +128,7 @@ test('registrasi menolak email yang sudah terdaftar', function () {
         ->assertHasErrors(['email' => 'unique']);
 
     expect(User::count())->toBe(1);
-});
+})->skip('Registrasi mandiri dinonaktifkan; akun dibuat admin');
 
 test('registrasi menolak OPD yang tidak aktif', function () {
     $opd = Opd::factory()->create(['is_active' => false]);
@@ -137,7 +146,7 @@ test('registrasi menolak OPD yang tidak aktif', function () {
         ->assertHasErrors(['opd_id' => 'exists']);
 
     expect(User::query()->where('email', $fields['email'])->exists())->toBeFalse();
-});
+})->skip('Registrasi mandiri dinonaktifkan; akun dibuat admin');
 
 test('registrasi menolak data wajib yang kosong', function () {
     Livewire::test(Register::class)
@@ -152,7 +161,7 @@ test('registrasi menolak data wajib yang kosong', function () {
         ]);
 
     expect(User::count())->toBe(0);
-});
+})->skip('Registrasi mandiri dinonaktifkan; akun dibuat admin');
 
 test('registrasi menolak konfirmasi kata sandi yang tidak cocok', function () {
     $opd = Opd::factory()->create();
@@ -170,7 +179,7 @@ test('registrasi menolak konfirmasi kata sandi yang tidak cocok', function () {
         ->assertHasErrors(['password' => 'confirmed']);
 
     expect(User::query()->where('email', $fields['email'])->exists())->toBeFalse();
-});
+})->skip('Registrasi mandiri dinonaktifkan; akun dibuat admin');
 
 test('registrasi dibatasi setelah terlalu banyak percobaan', function () {
     $opd = Opd::factory()->create();
@@ -192,4 +201,4 @@ test('registrasi dibatasi setelah terlalu banyak percobaan', function () {
         ->assertHasErrors(['email']);
 
     expect(User::query()->where('email', $fields['email'])->exists())->toBeFalse();
-});
+})->skip('Registrasi mandiri dinonaktifkan; akun dibuat admin');

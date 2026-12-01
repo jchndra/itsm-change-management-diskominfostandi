@@ -67,7 +67,7 @@
                         <th scope="col" class="px-5 py-3 font-semibold">Peran</th>
                         <th scope="col" class="px-5 py-3 font-semibold">Akun Tertaut</th>
                         <th scope="col" class="px-5 py-3 font-semibold">Status</th>
-                        <th scope="col" class="px-5 py-3 text-right font-semibold">Aksi</th>
+                        <th scope="col" class="px-5 py-3 font-semibold">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">

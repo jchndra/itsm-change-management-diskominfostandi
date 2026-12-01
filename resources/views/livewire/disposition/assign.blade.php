@@ -195,7 +195,7 @@
                         <option value="">— Pilih anggota Tim Rilis —</option>
                         @foreach ($eligibleMembers as $member)
                             <option value="{{ $member->id }}">
-                                {{ $member->name }} — {{ $member->role_title }} ({{ $member->user?->email }})
+                                {{ $member->name }} ({{ $member->user?->email }})
                             </option>
                         @endforeach
                     </select>

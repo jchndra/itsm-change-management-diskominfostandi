@@ -432,14 +432,16 @@
                         @if ($rfc->risk_event instanceof \App\Enums\RiskEvent)
                             <x-ui.fact label="Register Risiko">
                                 {{ $rfc->risk_event->optionLabel() }}
-                                <button type="button"
-                                    data-viewer-url="{{ asset('images/register-risiko-indikatif.png') }}"
-                                    data-viewer-title="Lampiran B — Register Risiko Indikatif Tingkat Kota"
-                                    data-viewer-type="image"
-                                    @click="openAttachmentViewer($el.dataset.viewerUrl, '', $el.dataset.viewerTitle, $el.dataset.viewerType)"
-                                    class="mt-1 block text-left text-xs font-semibold text-blue-700 underline-offset-2 hover:underline">
-                                    Lihat Lampiran B — Register Risiko Indikatif Tingkat Kota &nearr;
-                                </button>
+                                @if ($rfc->risk_event->isListedInRegister())
+                                    <button type="button"
+                                        data-viewer-url="{{ asset('images/register-risiko-indikatif.png') }}"
+                                        data-viewer-title="Lampiran B — Register Risiko Indikatif Tingkat Kota"
+                                        data-viewer-type="image"
+                                        @click="openAttachmentViewer($el.dataset.viewerUrl, '', $el.dataset.viewerTitle, $el.dataset.viewerType)"
+                                        class="mt-1 block text-left text-xs font-semibold text-blue-700 underline-offset-2 hover:underline">
+                                        Lihat Lampiran B — Register Risiko Indikatif Tingkat Kota &nearr;
+                                    </button>
+                                @endif
                             </x-ui.fact>
                         @endif
 

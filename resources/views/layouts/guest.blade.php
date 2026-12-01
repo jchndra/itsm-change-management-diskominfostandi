@@ -111,16 +111,19 @@
         <main class="relative z-0 flex min-h-screen min-w-0 flex-col bg-[#f7faff]">
             <div
                 class="mx-auto flex w-full flex-1 flex-col px-4 py-5 sm:px-8 sm:py-8 lg:px-12 lg:py-9 xl:px-16 xl:py-10">
-                <header class="flex min-h-8 items-center justify-end">
-                    <p class="text-right text-[13px] text-slate-500 sm:text-sm">
-                        {{ $isRegisterPage ? 'Sudah punya akun?' : 'Belum punya akun?' }}
-                        <a href="{{ $isRegisterPage ? route('login') : route('register') }}" wire:navigate
-                            class="ml-1 rounded-sm font-semibold text-[#1746d1] underline-offset-4 transition hover:text-[#123ab0] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1746d1] focus-visible:ring-offset-4">
-                            {{ $isRegisterPage ? 'Masuk di sini' : 'Daftar sebagai Pemohon' }}
-                            <span aria-hidden="true" class="ml-0.5">&rarr;</span>
-                        </a>
-                    </p>
-                </header>
+                {{-- Registrasi mandiri ditutup; header ini hanya tampil bila rute register aktif kembali. --}}
+                @if (Route::has('register'))
+                    <header class="flex min-h-8 items-center justify-end">
+                        <p class="text-right text-[13px] text-slate-500 sm:text-sm">
+                            {{ $isRegisterPage ? 'Sudah punya akun?' : 'Belum punya akun?' }}
+                            <a href="{{ $isRegisterPage ? route('login') : route('register') }}" wire:navigate
+                                class="ml-1 rounded-sm font-semibold text-[#1746d1] underline-offset-4 transition hover:text-[#123ab0] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1746d1] focus-visible:ring-offset-4">
+                                {{ $isRegisterPage ? 'Masuk di sini' : 'Daftar sebagai Pemohon' }}
+                                <span aria-hidden="true" class="ml-0.5">&rarr;</span>
+                            </a>
+                        </p>
+                    </header>
+                @endif
 
                 <div class="flex flex-1 items-start justify-center py-7 sm:py-9 lg:py-8">
                     <div class="w-full">

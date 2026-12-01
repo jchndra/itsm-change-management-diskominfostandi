@@ -471,8 +471,13 @@
                 <div class="flex h-[72px] items-center gap-3 px-4 sm:px-6 lg:px-8">
                     <button type="button" x-ref="sidebarOpenButton"
                         x-on:click="sidebarOpen = true; $nextTick(() => $refs.sidebarCloseButton?.focus())"
-                        class="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 lg:hidden"
-                        aria-label="Buka menu" aria-controls="app-sidebar" :aria-expanded="sidebarOpen">
+                        class="grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors transition-shadow duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 lg:hidden"
+                        :class="sidebarOpen
+                            ? 'bg-blue-500 text-white shadow-sm ring-1 ring-blue-300/60 hover:bg-blue-600'
+                            : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-200 hover:text-slate-700'"
+                        :aria-label="sidebarOpen ? 'Tutup menu' : 'Buka menu'"
+                        :aria-expanded="sidebarOpen" aria-controls="app-sidebar"
+                        aria-label="Buka menu" aria-expanded="false">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5" />
@@ -484,9 +489,13 @@
                         <button type="button" x-on:click="toggleSidebar()"
                             x-on:mouseenter="showTip = true" x-on:mouseleave="showTip = false"
                             x-on:focus="showTip = true" x-on:blur="showTip = false"
-                            class="grid h-10 w-10 place-items-center rounded-xl bg-blue-500 text-white shadow-sm transition hover:bg-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+                            class="grid h-10 w-10 place-items-center rounded-xl transition-colors transition-shadow duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+                            :class="sidebarCompact
+                                ? 'bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-200 hover:text-slate-700'
+                                : 'bg-blue-500 text-white shadow-sm shadow-blue-500/30 ring-1 ring-blue-300/60 hover:bg-blue-600'"
                             :aria-label="sidebarCollapsed ? 'Perluas sidebar' : 'Lipat sidebar'"
-                            :aria-expanded="!sidebarCollapsed" aria-controls="app-sidebar">
+                            :aria-expanded="!sidebarCollapsed" aria-controls="app-sidebar"
+                            aria-label="Lipat sidebar" aria-expanded="true">
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5" />

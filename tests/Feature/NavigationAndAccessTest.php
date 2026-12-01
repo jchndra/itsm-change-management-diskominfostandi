@@ -60,6 +60,20 @@ test('pemohon melihat panah kembali ke dashboard pemohon pada detail RFC', funct
     );
 });
 
+test('tombol hamburger header merender atribut aksesibilitas', function () {
+    $pemohon = makeUserWithRole('Pemohon');
+
+    $html = $this->actingAs($pemohon)
+        ->get(route('requester.dashboard'))
+        ->assertOk()
+        ->getContent();
+
+    expect($html)
+        ->toContain('aria-label="Buka menu"')
+        ->toContain('aria-expanded="false"')
+        ->toContain('aria-controls="app-sidebar"');
+});
+
 test('rute root mengarahkan pemohon ke dashboard pemohon', function () {
     $pemohon = makeUserWithRole('Pemohon');
 
