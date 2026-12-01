@@ -127,223 +127,74 @@
     {{-- Kartu statistik --}}
     @if ($roleView === 'pemohon')
         <div
-            class="dashboard-rise dashboard-rise-1 relative"
-            x-data="{
-                paused: false,
-                autoScrollInterval: null,
-                focusFrame: null,
+            class="dashboard-rise dashboard-rise-1 grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+            <x-dashboard.stat-card label="RFC Saya" :value="$stats['my_rfc']" hint="Total usulan yang Anda ajukan"
+                tone="blue">
+                <x-slot:icon>
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                            d="M14 3v4a1 1 0 0 0 1 1h4M6 3h8l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                            d="M9 12h6M9 16h4" />
+                    </svg>
+                </x-slot:icon>
+            </x-dashboard.stat-card>
 
-                updateFocus() {
-                    const track = this.$refs.track;
-                    if (!track) return;
+            <x-dashboard.stat-card :label="\App\Enums\RfcStatus::groupLabel('in_process')" :value="$stats['in_process']"
+                hint="Sedang diproses oleh tim" tone="indigo">
+                <x-slot:icon>
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                            d="M12 8.25v3.75l2.25 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                </x-slot:icon>
+            </x-dashboard.stat-card>
 
-                    const center = track.getBoundingClientRect().left + track.clientWidth / 2;
-                    let closest = null;
-                    let closestDistance = Infinity;
-                    const cards = track.querySelectorAll('[data-focus-card]');
-                    
-                    cards.forEach((card) => {
-                        const rect = card.getBoundingClientRect();
-                        const distance = Math.abs(center - (rect.left + rect.width / 2));
-                        if (distance < closestDistance) {
-                            closestDistance = distance;
-                            closest = card;
-                        }
-                    });
+            <x-dashboard.stat-card :label="\App\Enums\RfcStatus::groupLabel('needs_revision')"
+                :value="$stats['needs_revision']" hint="Menunggu perbaikan dari Anda" tone="amber">
+                <x-slot:icon>
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                            d="M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z" />
+                    </svg>
+                </x-slot:icon>
+            </x-dashboard.stat-card>
 
-                    cards.forEach((card) => {
-                        const focused = card === closest;
-                        card.style.setProperty('--card-scale', focused ? 1.25 : 1);
-                        card.style.zIndex = focused ? 10 : 1;
-                        card.classList.toggle('is-center', focused);
-                    });
-                },
+            <x-dashboard.stat-card :label="\App\Enums\RfcStatus::groupLabel('approved')" :value="$stats['approved']"
+                hint="Disetujui untuk dilaksanakan" tone="emerald">
+                <x-slot:icon>
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                            d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                </x-slot:icon>
+            </x-dashboard.stat-card>
 
-                scheduleFocusUpdate() {
-                    cancelAnimationFrame(this.focusFrame);
-
-                    this.focusFrame = requestAnimationFrame(() => {
-                        this.updateFocus();
-                    });
-                },
-                
-                scroll(direction) {
-                    const track = this.$refs.track;
-                    if (!track) return;
-
-                    track.scrollBy({
-                        left: direction * 260,
-                        behavior: 'smooth'
-                    });
-                }
-            }"
-            x-init="
-                $nextTick(() => {
-                    updateFocus();
-                    setTimeout(() => updateFocus(), 150);
-                });
-
-                autoScrollInterval = setInterval(() => {
-                    const track = $refs.track;
-
-                    if (!paused && track && track.scrollWidth > track.clientWidth) {
-                        if (track.scrollLeft + track.clientWidth >= track.scrollWidth - 2) {
-                            track.scrollTo({
-                                left: 0,
-                                behavior: 'smooth'
-                            });
-                        } else {
-                            track.scrollLeft += 0.65;
-                        }
-
-                        updateFocus();
-                    }
-                }, 16);
-
-                return () => {
-                    clearInterval(autoScrollInterval);
-                    cancelAnimationFrame(focusFrame);
-                };
-            "
-            x-on:mouseenter="paused = true"
-            x-on:mouseleave="paused = false"
-            x-on:focusin="paused = true"
-            x-on:focusout="paused = false"
-        >
-            {{-- Judul carousel dan tombol navigasi --}}
-            <div class="mb-3 flex items-center justify-between gap-3">
-                <div>
-                    <p class="text-sm font-bold text-slate-800">
-                    Ringkasan RFC Saya
-                    </p>
-                    <p class="text-[11px] text-slate-500">
-                    Pilih status untuk melihat daftar RFC
-                    </p>
-                </div>
-
-                <div class="flex shrink-0 items-center gap-1.5">
-                    <button
-                        type="button"
-                        x-on:click="scroll(-1)"
-                        aria-label="Geser ke kiri"
-                        class="grid h-8 w-8 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-100"
-                    >
-                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 18-6-6 6-6" />
+            <button type="button" wire:click="$set('statusGroupFilter', 'not_successful')"
+                class="block h-full rounded-2xl text-left transition focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-200 {{ $statusGroupFilter === 'not_successful' ? 'ring-2 ring-amber-400' : '' }}"
+                title="Tampilkan hanya RFC Belum Berhasil" aria-pressed="{{ $statusGroupFilter === 'not_successful' ? 'true' : 'false' }}">
+                <x-dashboard.stat-card :label="\App\Enums\RfcStatus::groupLabel('not_successful')"
+                    :value="$stats['not_successful']" hint="Pelaksanaan belum berhasil" tone="amber"
+                    class="h-full">
+                    <x-slot:icon>
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
                         </svg>
-                    </button>
-                    <button
-                        type="button"
-                        x-on:click="scroll(1)"
-                        aria-label="Geser ke kanan"
-                        class="grid h-8 w-8 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-100"
-                    >
-                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 6 6 6-6 6" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
+                    </x-slot:icon>
+                </x-dashboard.stat-card>
+            </button>
 
-            {{-- Jalur carousel --}}
-            <div
-                x-ref="track"
-                x-on:scroll.passive="updateFocus()"
-                class="flex items-center gap-8 overflow-x-auto py-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                style="scrollbar-width: none; padding-left: max(0px, calc((100% - 230px) / 2)); padding-right: max(0px, calc((100% - 230px) / 2));"
-            >
-                <button
-                    type="button"
-                    data-focus-card
-                    wire:click="$set('statusFilter', ''); $set('statusGroupFilter', '')"
-                    class="dashboard-focus-card w-[230px] shrink-0 rounded-2xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-100"
-                >
-                    <x-dashboard.stat-card
-                        label="RFC Saya"
-                        :value="$stats['my_rfc']"
-                        hint="Total usulan yang Anda ajukan"
-                        tone="blue"
-                        class="h-full"
-                    />
-                </button>
-
-                <button
-                    type="button"
-                    data-focus-card
-                    wire:click="$set('statusGroupFilter', 'in_process')"
-                    class="dashboard-focus-card w-[230px] shrink-0 rounded-2xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-100"
-                >
-                    <x-dashboard.stat-card
-                        :label="\App\Enums\RfcStatus::groupLabel('in_process')"
-                        :value="$stats['in_process']"
-                        hint="Sedang diproses oleh tim"
-                        tone="indigo"
-                        class="h-full"
-                    />
-                </button>
-
-                <button
-                    type="button"
-                    data-focus-card
-                    wire:click="$set('statusGroupFilter', 'needs_revision')"
-                    class="dashboard-focus-card w-[230px] shrink-0 rounded-2xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-100"
-                >
-                    <x-dashboard.stat-card
-                        :label="\App\Enums\RfcStatus::groupLabel('needs_revision')"
-                        :value="$stats['needs_revision']"
-                        hint="Menunggu perbaikan dari Anda"
-                        tone="amber"
-                        class="h-full"
-                    />
-                </button>
-
-                <button
-                    type="button"
-                    data-focus-card
-                    wire:click="$set('statusGroupFilter', 'approved')"
-                    class="dashboard-focus-card w-[230px] shrink-0 rounded-2xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-100"
-                >
-                    <x-dashboard.stat-card
-                        :label="\App\Enums\RfcStatus::groupLabel('approved')"
-                        :value="$stats['approved']"
-                        hint="Disetujui untuk dilaksanakan"
-                        tone="emerald"
-                        class="h-full"
-                    />
-                </button>
-
-                <button
-                    type="button"
-                    data-focus-card
-                    wire:click="$set('statusGroupFilter', 'not_successful')"
-                    class="dashboard-focus-card w-[230px] shrink-0 rounded-2xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-100"
-                >
-                    <x-dashboard.stat-card
-                        :label="\App\Enums\RfcStatus::groupLabel('not_successful')"
-                        :value="$stats['not_successful']"
-                        hint="Pelaksanaan belum berhasil"
-                        tone="amber"
-                        class="h-full"
-                    />
-                </button>
-
-                <button
-                    type="button"
-                    data-focus-card
-                    wire:click="$set('statusGroupFilter', 'rejected')"
-                    class="dashboard-focus-card w-[230px] shrink-0 rounded-2xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-100"
-                >
-                    <x-dashboard.stat-card
-                        :label="\App\Enums\RfcStatus::groupLabel('rejected')"
-                        :value="$stats['rejected']"
-                        hint="Ditolak"
-                        tone="rose"
-                        class="h-full"
-                    />
-                </button>
-            </div>
+            <x-dashboard.stat-card :label="\App\Enums\RfcStatus::groupLabel('rejected')" :value="$stats['rejected']"
+                hint="Ditolak" tone="rose">
+                <x-slot:icon>
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                            d="M9.75 9.75l4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                </x-slot:icon>
+            </x-dashboard.stat-card>
         </div>
-
     @elseif ($roleView === 'admin')
         <div
             class="dashboard-rise dashboard-rise-1 grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
@@ -660,7 +511,7 @@
                     </button>
 
                     @foreach ($filterChips as $chip)
-                        <button type="button" wire:click="clearFilter('{{ $chip['property'] }}')"
+                        <button type="button" wire:click="$set('{{ $chip['property'] }}', '')"
                             wire:key="filter-chip-{{ $chip['property'] }}"
                             class="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-blue-800 shadow-sm transition hover:border-blue-300 hover:bg-blue-50"
                             title="Hapus filter {{ $chip['label'] }}">
@@ -793,7 +644,7 @@
                         <th scope="col" class="px-5 py-3.5 font-semibold">Pemohon</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Tanggal</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Status</th>
-                        <th scope="col" class="px-5 py-3.5 font-semibold">Aksi</th>
+                        <th scope="col" class="px-5 py-3.5 text-left font-semibold">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100/80">
@@ -874,7 +725,7 @@
                                 @endif
                             </td>
                             <td data-label="Aksi" class="whitespace-nowrap px-5 py-4 align-top">
-                                <div class="flex flex-wrap items-center justify-start gap-2">
+                                <div class="flex flex-wrap items-center justify-start gap-2 md:justify-end">
                                     <a href="{{ route('change-requests.show', $rfc) }}"
                                         class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-blue-300 hover:text-blue-700">
                                         Detail
