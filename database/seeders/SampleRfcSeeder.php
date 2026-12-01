@@ -36,13 +36,12 @@ class SampleRfcSeeder extends Seeder
         }
 
         $pemohon = User::query()->where('email', 'pemohon@example.com')->first();
-        $admin = User::query()->where('email', 'admin@example.com')->first();
         $changeManager = User::query()->where('email', 'cm@example.com')->first()
             ?? User::query()->where('email', 'changemanager@example.com')->first();
 
-        if ($pemohon === null || $admin === null || $changeManager === null) {
+        if ($pemohon === null || $changeManager === null) {
             throw new RuntimeException(
-                'Prasyarat akun belum lengkap: pemohon@example.com, admin@example.com, dan cm@example.com wajib tersedia.'
+                'Prasyarat akun belum lengkap: pemohon@example.com dan cm@example.com wajib tersedia.'
             );
         }
 
@@ -106,7 +105,7 @@ class SampleRfcSeeder extends Seeder
                 'head_of_department_approved' => true,
                 'head_of_department_approved_at' => $ticketCreatedAt->copy()->subDays(2),
                 'ticket_created_at' => $ticketCreatedAt,
-                'ticket_created_by_id' => $admin->id,
+                'ticket_created_by_id' => $changeManager->id,
                 'priority' => $definition['priority']->value,
                 'category' => $definition['category']->value,
                 'rejection_note' => $definition['rejection_note'] ?? null,
@@ -115,7 +114,7 @@ class SampleRfcSeeder extends Seeder
                 'closure_notes' => $definition['closure_notes'] ?? null,
             ]);
 
-            $this->recordTransition($rfc, RfcStatus::SUBMITTED, RfcStatus::TICKET_CREATED, $admin, $ticketCreatedAt);
+            $this->recordTransition($rfc, RfcStatus::SUBMITTED, RfcStatus::TICKET_CREATED, $changeManager, $ticketCreatedAt);
 
             $approvedAt = $definition['approved_at'] ?? null;
 

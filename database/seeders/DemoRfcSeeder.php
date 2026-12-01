@@ -46,8 +46,6 @@ class DemoRfcSeeder extends Seeder
 {
     private User $pemohon;
 
-    private User $admin;
-
     private User $changeManager;
 
     /** @var Collection<int, Application> */
@@ -80,7 +78,7 @@ class DemoRfcSeeder extends Seeder
         $this->seedLateInProgress();
         $this->seedInProgress();
         $this->seedApproved();
-        $this->seedReturnedToAdmin();
+        $this->seedReturnedToVerifier();
         $this->seedUnderReviewWithRisk();
         $this->seedNeedsRevision();
         $this->seedRejected();
@@ -428,7 +426,7 @@ class DemoRfcSeeder extends Seeder
         $this->logTransition($rfc, $this->pemohon, RfcStatus::DRAFT, RfcStatus::SUBMITTED, $submittedAt);
 
         $cancellationNote = 'Perubahan dibatalkan karena kegiatan redesain portal akan digabung ke dalam pengadaan tahun anggaran berikutnya.';
-        $this->logTransition($rfc, $this->admin, RfcStatus::SUBMITTED, RfcStatus::CANCELLED, $cancelledAt, $cancellationNote);
+        $this->logTransition($rfc, $this->changeManager, RfcStatus::SUBMITTED, RfcStatus::CANCELLED, $cancelledAt, $cancellationNote);
     }
 
     private function seedLateInProgress(): void
@@ -574,13 +572,13 @@ class DemoRfcSeeder extends Seeder
         ], $this->at(12, 14, 6));
     }
 
-    private function seedReturnedToAdmin(): void
+    private function seedReturnedToVerifier(): void
     {
         $createdAt = $this->at(12, 8, 0);
 
         $rfc = $this->createRfc(
             'Penambahan Kolom NIK pada Formulir Layanan',
-            RfcStatus::RETURNED_TO_ADMIN,
+            RfcStatus::RETURNED_TO_VERIFIER,
             $createdAt,
             [
                 'reason_for_change' => 'Formulir layanan belum memuat NIK sehingga verifikasi pemohon dilakukan manual.',
@@ -595,7 +593,7 @@ class DemoRfcSeeder extends Seeder
 
         $returnNote = 'Kelengkapan dokumen belum memadai: rancangan formulir belum mencantumkan persetujuan penggunaan data pribadi. Mohon dilengkapi sebelum diteruskan ke Change Manager.';
 
-        $this->recordDecision($rfc, RfcStatus::TICKET_CREATED, RfcStatus::RETURNED_TO_ADMIN, DecisionStatus::RETURNED_TO_ADMIN, $this->at(10, 10, 0), $returnNote);
+        $this->recordDecision($rfc, RfcStatus::TICKET_CREATED, RfcStatus::RETURNED_TO_VERIFIER, DecisionStatus::RETURNED_TO_VERIFIER, $this->at(10, 10, 0), $returnNote);
     }
 
     private function seedUnderReviewWithRisk(): void
@@ -642,7 +640,7 @@ class DemoRfcSeeder extends Seeder
 
         $this->recordDraft($rfc, $createdAt);
         $this->logTransition($rfc, $this->pemohon, RfcStatus::DRAFT, RfcStatus::SUBMITTED, $submittedAt);
-        $this->logTransition($rfc, $this->admin, RfcStatus::SUBMITTED, RfcStatus::NEEDS_REVISION, $revisionAt, $revisionNote);
+        $this->logTransition($rfc, $this->changeManager, RfcStatus::SUBMITTED, RfcStatus::NEEDS_REVISION, $revisionAt, $revisionNote);
     }
 
     private function seedRejected(): void
@@ -776,7 +774,7 @@ class DemoRfcSeeder extends Seeder
         Carbon $at,
         TicketPriority $priority,
         ServiceCategory $category,
-        string $adminNote,
+        string $verificationNote,
     ): void {
         $ticketNumber = TicketNumberGenerator::generate();
 
@@ -784,19 +782,19 @@ class DemoRfcSeeder extends Seeder
             'ticket_number' => $ticketNumber,
             'priority' => $priority->value,
             'category' => $category->value,
-            'admin_note' => $adminNote,
+            'verification_note' => $verificationNote,
             'ticket_created_at' => $at,
-            'ticket_created_by_id' => $this->admin->id,
+            'ticket_created_by_id' => $this->changeManager->id,
         ]);
 
-        $this->logTransition($rfc, $this->admin, RfcStatus::DRAFT, RfcStatus::TICKET_CREATED, $at);
+        $this->logTransition($rfc, $this->changeManager, RfcStatus::DRAFT, RfcStatus::TICKET_CREATED, $at);
 
-        $this->logActivity($this->admin, $rfc, "Tiket Change {$ticketNumber} dibuat dan diteruskan ke Change Manager.", [
+        $this->logActivity($this->changeManager, $rfc, "Tiket Change {$ticketNumber} dibuat dan diteruskan ke Change Manager.", [
             'event' => 'ticket_created',
             'ticket_number' => $ticketNumber,
             'priority' => $priority->value,
             'category' => $category->value,
-            'admin_note' => $adminNote,
+            'verification_note' => $verificationNote,
             'checklist' => [
                 'Kelengkapan dokumen' => true,
                 'Dasar hukum' => true,
@@ -1029,9 +1027,6 @@ class DemoRfcSeeder extends Seeder
     {
         $this->pemohon = User::role('Pemohon')->where('is_active', true)->orderBy('id')->first()
             ?? throw new RuntimeException('Akun Pemohon aktif tidak ditemukan.');
-
-        $this->admin = User::role('Admin')->where('is_active', true)->orderBy('id')->first()
-            ?? throw new RuntimeException('Akun Admin aktif tidak ditemukan.');
 
         $this->changeManager = User::role('Change Manager')->where('is_active', true)->orderBy('id')->first()
             ?? throw new RuntimeException('Akun Change Manager aktif tidak ditemukan.');

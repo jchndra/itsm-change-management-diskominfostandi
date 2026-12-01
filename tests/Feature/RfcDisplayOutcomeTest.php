@@ -227,7 +227,7 @@ test('statistik kartu memperhitungkan hasil closed dan widget menahan RFC failed
         ->assertSee('Belum Berhasil');
 
     $admin = User::factory()->create(['name' => 'Admin Hasil']);
-    $admin->assignRole('Admin');
+    $admin->assignRole('Change Manager');
 
     Livewire::actingAs($admin)
         ->test(ListChangeRequests::class)

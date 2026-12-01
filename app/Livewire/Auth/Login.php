@@ -41,7 +41,7 @@ class Login extends Component
             RateLimiter::hit($throttleKey);
 
             activity('auth')
-                ->withProperties(['email' => $this->email, 'ip' => request()->ip()])
+                ->withProperties(['event' => 'login_failed', 'email' => $this->email, 'ip' => request()->ip()])
                 ->log('Login gagal: Kredensial tidak valid');
 
             throw ValidationException::withMessages([
@@ -57,7 +57,7 @@ class Login extends Component
 
             activity('auth')
                 ->causedBy($user)
-                ->withProperties(['ip' => request()->ip()])
+                ->withProperties(['event' => 'login_denied_inactive', 'ip' => request()->ip()])
                 ->log('Login ditolak: Akun tidak aktif');
 
             throw ValidationException::withMessages([
@@ -69,9 +69,14 @@ class Login extends Component
         RateLimiter::clear($throttleKey);
         session()->regenerate();
 
+        $user->forceFill([
+            'last_login_at' => now(),
+            'last_login_ip' => request()->ip(),
+        ])->save();
+
         activity('auth')
             ->causedBy($user)
-            ->withProperties(['ip' => request()->ip()])
+            ->withProperties(['event' => 'login_success', 'ip' => request()->ip()])
             ->log('Login berhasil');
 
         /** @var User $user */

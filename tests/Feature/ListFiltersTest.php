@@ -44,7 +44,7 @@ it('menampilkan pesan flash global sebagai toast', function () {
 });
 
 it('memfilter daftar RFC berdasarkan pencarian, status, jenis, aplikasi, unit kerja, dan tanggal', function () {
-    $admin = penggunaFilter('Admin');
+    $admin = penggunaFilter('Change Manager');
 
     $opdSatu = Opd::factory()->create(['name' => 'Dinas Pendidikan']);
     $opdDua = Opd::factory()->create(['name' => 'Dinas Kesehatan']);
@@ -129,7 +129,7 @@ it('memfilter daftar RFC berdasarkan pencarian, status, jenis, aplikasi, unit ke
 });
 
 it('menampilkan label status yang unik pada filter daftar RFC', function () {
-    $admin = penggunaFilter('Admin');
+    $admin = penggunaFilter('Change Manager');
 
     $this->actingAs($admin);
 
@@ -138,12 +138,12 @@ it('menampilkan label status yang unik pada filter daftar RFC', function () {
         ->viewData('statuses');
 
     expect($statuses[RfcStatus::TICKET_CREATED->value])->toBe('Sedang Ditinjau')
-        ->and($statuses[RfcStatus::RETURNED_TO_ADMIN->value])->toBe('Dikembalikan ke Admin')
+        ->and($statuses[RfcStatus::RETURNED_TO_VERIFIER->value])->toBe('Dikembalikan ke Verifikator')
         ->and($statuses->values()->unique()->count())->toBe(count(RfcStatus::cases()));
 });
 
 it('mencari draft menggunakan identitas tampilan Draft #<id>', function () {
-    $admin = penggunaFilter('Admin');
+    $admin = penggunaFilter('Change Manager');
     $pemohon = penggunaFilter('Pemohon');
 
     $draft = ChangeRequest::factory()->create([
@@ -171,7 +171,7 @@ it('mencari draft menggunakan identitas tampilan Draft #<id>', function () {
 });
 
 it('memfilter daftar RFC berdasarkan grup status dan menghapusnya lewat chip', function () {
-    $admin = penggunaFilter('Admin');
+    $admin = penggunaFilter('Change Manager');
     $pemohon = penggunaFilter('Pemohon');
 
     $failed = ChangeRequest::factory()->create([
@@ -240,7 +240,7 @@ it('memfilter daftar RFC berdasarkan grup status dan menghapusnya lewat chip', f
 });
 
 it('menerima grup status lewat query string dan menolak nilai yang tidak dikenal', function () {
-    $admin = penggunaFilter('Admin');
+    $admin = penggunaFilter('Change Manager');
 
     $this->actingAs($admin);
 

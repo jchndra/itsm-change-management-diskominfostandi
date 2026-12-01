@@ -51,7 +51,7 @@
         $canCreateRfc = $currentUser?->can('rfc.create') ?? false;
         $canReviewCompleteness = $currentUser?->can('rfc.review_completeness') ?? false;
         $canViewDisposition = $currentUser?->can('viewDisposition') ?? false;
-        $canViewAdminDashboard = $currentUser?->can('viewAdminDashboard') ?? false;
+        $canViewSuperAdminDashboard = $currentUser?->can('viewSuperAdminDashboard') ?? false;
         $canViewChangeManagerDashboard = $currentUser?->can('viewChangeManagerDashboard') ?? false;
         $isTicketQueueActive = request()->routeIs('change-requests.index')
             && request()->query('queue') === 'incoming';
@@ -184,22 +184,21 @@
                         Profil
                     </x-sidebar-link>
                 @else
-                @if ($isStaff)
-                    @if ($canViewAdminDashboard)
-                        <x-sidebar-link :href="route('admin.dashboard')" :active="request()->routeIs('admin.dashboard')">
+                    @if ($canViewSuperAdminDashboard)
+                        <x-sidebar-link :href="route('super-admin.dashboard')" :active="request()->routeIs('super-admin.dashboard')">
                             <x-slot:icon>
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                         d="M4 5.25A1.25 1.25 0 0 1 5.25 4h4.5A1.25 1.25 0 0 1 11 5.25v4.5A1.25 1.25 0 0 1 9.75 11h-4.5A1.25 1.25 0 0 1 4 9.75v-4.5Zm9 0A1.25 1.25 0 0 1 14.25 4h4.5A1.25 1.25 0 0 1 20 5.25v4.5A1.25 1.25 0 0 1 18.75 11h-4.5A1.25 1.25 0 0 1 13 9.75v-4.5Zm-9 9A1.25 1.25 0 0 1 5.25 13h4.5A1.25 1.25 0 0 1 11 14.25v4.5A1.25 1.25 0 0 1 9.75 20h-4.5A1.25 1.25 0 0 1 4 18.75v-4.5Zm9 0A1.25 1.25 0 0 1 14.25 13h4.5A1.25 1.25 0 0 1 20 14.25v4.5A1.25 1.25 0 0 1 18.75 20h-4.5A1.25 1.25 0 0 1 13 18.75v-4.5Z" />
                                 </svg>
                             </x-slot:icon>
-                            Dashboard Admin
+                            Ringkasan Akun
                         </x-sidebar-link>
                     @endif
 
                     @if ($canManageReleaseTeam || $canManageUsers)
                         <x-sidebar-group id="administration" label="Administrasi"
-                            :active="request()->routeIs(['admin.release-team-accounts.*', 'admin.users.*'])">
+                            :active="request()->routeIs(['super-admin.release-team-accounts.*', 'super-admin.users.*', 'super-admin.roles.*'])">
                             <x-slot:icon>
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -208,7 +207,7 @@
                             </x-slot:icon>
 
                             @if ($canManageReleaseTeam)
-                                <x-sidebar-link nested :href="route('admin.release-team-accounts.index')" :active="request()->routeIs('admin.release-team-accounts.*')">
+                                <x-sidebar-link nested :href="route('super-admin.release-team-accounts.index')" :active="request()->routeIs('super-admin.release-team-accounts.*')">
                                     <x-slot:icon>
                                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -220,7 +219,7 @@
                             @endif
 
                             @if ($canManageUsers)
-                                <x-sidebar-link nested :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
+                                <x-sidebar-link nested :href="route('super-admin.users.index')" :active="request()->routeIs('super-admin.users.*')">
                                     <x-slot:icon>
                                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -229,10 +228,21 @@
                                     </x-slot:icon>
                                     Kelola Pengguna
                                 </x-sidebar-link>
+
+                                <x-sidebar-link nested :href="route('super-admin.roles.index')" :active="request()->routeIs('super-admin.roles.*')">
+                                    <x-slot:icon>
+                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                        </svg>
+                                    </x-slot:icon>
+                                    Kelola Role
+                                </x-sidebar-link>
                             @endif
                         </x-sidebar-group>
                     @endif
 
+                @if ($isStaff)
                     @if ($canViewChangeManagerDashboard)
                         <x-sidebar-link :href="route('change-manager.dashboard')" :active="request()->routeIs('change-manager.dashboard')">
                             <x-slot:icon>
@@ -300,7 +310,7 @@
                             Disposisi RFC
                         </x-sidebar-link>
                     @endif
-                @else
+                @elseif (! $canViewSuperAdminDashboard)
                     <x-sidebar-link :href="route('requester.dashboard')" :active="$isDashboardActive">
                         <x-slot:icon>
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -340,7 +350,7 @@
                     </x-sidebar-link>
                 @endif
 
-                @unless ($isStaff)
+                @unless ($isStaff || $canViewSuperAdminDashboard)
                     <x-sidebar-link :href="route('change-requests.index')" :active="request()->routeIs('change-requests.*') && !request()->routeIs('change-requests.create') && !request()->routeIs('change-requests.deletions.*')">
                         <x-slot:icon>
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -354,6 +364,7 @@
                     </x-sidebar-link>
                 @endunless
 
+                @unless ($canViewSuperAdminDashboard)
                 <x-sidebar-link :href="route('change-requests.deletions.index')" :active="request()->routeIs('change-requests.deletions.*')">
                     <x-slot:icon>
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -363,6 +374,7 @@
                     </x-slot:icon>
                     Riwayat Penghapusan
                 </x-sidebar-link>
+                @endunless
 
                 <x-sidebar-link :href="route('profile.show')" :active="request()->routeIs('profile.*')">
                     <x-slot:icon>

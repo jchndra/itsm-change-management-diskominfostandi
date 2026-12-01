@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\RfcStatus;
-use App\Livewire\Admin\ReleaseTeamAccounts;
+use App\Livewire\SuperAdmin\ReleaseTeamAccounts;
 use App\Models\ChangeRequest;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use Spatie\Permission\PermissionRegistrar;
 
 uses(RefreshDatabase::class);
 
@@ -65,7 +64,7 @@ it('memberikan Super Admin permission eksplisit tanpa bypass global', function (
     $pemohon = releaseTeamPermissionUser(['Pemohon']);
 
     expect($superAdmin->hasPermissionTo('release_team.manage'))->toBeTrue()
-        ->and($superAdmin->hasPermissionTo('rfc.view_all'))->toBeTrue()
+        ->and($superAdmin->hasPermissionTo('rfc.view_all'))->toBeFalse()
         ->and($pemohon->hasPermissionTo('release_team.manage'))->toBeFalse()
         ->and(Gate::forUser($superAdmin)->allows('ability-yang-tidak-didefinisikan'))->toBeFalse();
 
@@ -74,12 +73,7 @@ it('memberikan Super Admin permission eksplisit tanpa bypass global', function (
         'status' => RfcStatus::APPROVED->value,
     ]);
 
-    expect($superAdmin->can('view', $rfc))->toBeTrue();
-
-    Role::findByName('Super Admin')->revokePermissionTo('rfc.view_all');
-    app(PermissionRegistrar::class)->forgetCachedPermissions();
-
-    expect($superAdmin->fresh()->can('view', $rfc))->toBeFalse();
+    expect($superAdmin->can('view', $rfc))->toBeFalse();
 });
 
 it('mengarahkan Tim Rilis ke dashboard Tim Rilis', function () {
@@ -107,7 +101,7 @@ it('menampilkan menu pengelolaan akun hanya bagi pengguna dengan permission', fu
         ->get(route('notifications.index'))
         ->assertOk()
         ->assertSee('Akun Tim Rilis')
-        ->assertSee(route('admin.release-team-accounts.index'));
+        ->assertSee(route('super-admin.release-team-accounts.index'));
 
     $this->actingAs($changeManager)
         ->get(route('notifications.index'))
@@ -127,14 +121,13 @@ it('menolak halaman akun Tim Rilis bagi pengguna tanpa permission pengelolaan', 
     $user = releaseTeamPermissionUser([$role]);
 
     $this->actingAs($user)
-        ->get(route('admin.release-team-accounts.index'))
+        ->get(route('super-admin.release-team-accounts.index'))
         ->assertForbidden();
 
     Livewire::actingAs($user)
         ->test(ReleaseTeamAccounts::class)
         ->assertForbidden();
 })->with([
-    'admin' => ['Admin'],
     'change manager' => ['Change Manager'],
     'pemohon' => ['Pemohon'],
     'tim rilis' => ['Tim Rilis'],

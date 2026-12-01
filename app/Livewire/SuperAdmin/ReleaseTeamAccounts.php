@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Livewire\Admin;
+namespace App\Livewire\SuperAdmin;
 
 use App\Exceptions\ReleaseTeamAccountException;
 use App\Models\ReleaseTeamMember;
@@ -107,7 +107,7 @@ class ReleaseTeamAccounts extends Component
             ? null
             : ReleaseTeamMember::query()->with('user')->find($this->selectedMemberId);
 
-        return view('livewire.admin.release-team-accounts', [
+        return view('livewire.super-admin.release-team-accounts', [
             'members' => $members,
             'selectedMember' => $selectedMember,
             'availableUsers' => $this->availableUsers($selectedMember),
@@ -136,7 +136,7 @@ class ReleaseTeamAccounts extends Component
             ->where('is_active', true)
             ->whereKeyNot($actor->id)
             ->whereDoesntHave('roles', function (Builder $query): void {
-                $query->whereIn('name', ['Admin', 'Change Manager', 'Super Admin']);
+                $query->whereIn('name', ['Change Manager', 'Super Admin']);
             })
             ->whereDoesntHave('releaseTeamMember')
             ->orderBy('name')

@@ -36,7 +36,7 @@ it('mempertahankan nomor resmi setelah transisi status dan soft delete', functio
     $owner->assignRole('Pemohon');
 
     $admin = User::factory()->create();
-    $admin->assignRole('Admin');
+    $admin->assignRole('Change Manager');
 
     $rfc = ChangeRequest::factory()->create([
         'submitted_by_id' => $owner->id,

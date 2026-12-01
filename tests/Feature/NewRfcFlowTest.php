@@ -45,7 +45,10 @@ beforeEach(function () {
     $this->secondCm->assignRole('Change Manager');
 
     $this->admin = User::factory()->create(['name' => 'Admin Alur Baru']);
-    $this->admin->assignRole('Admin');
+    $this->admin->assignRole('Change Manager');
+
+    $this->superAdmin = User::factory()->create(['name' => 'Super Admin Alur Baru']);
+    $this->superAdmin->assignRole('Super Admin');
 
     $this->application = Application::factory()->create();
 
@@ -133,7 +136,7 @@ test('pengajuan baru langsung masuk ke Change Manager, memakai satu nomor RFC, d
     }
 
     Notification::assertSentToTimes($this->owner, RfcStatusChangedNotification::class, 1);
-    Notification::assertNotSentTo($this->admin, ChangeManagerReviewNotification::class);
+    Notification::assertNotSentTo($this->superAdmin, ChangeManagerReviewNotification::class);
 });
 
 test('pengiriman revisi langsung kembali ke Change Manager dan memberi tahu seluruh Change Manager', function () {
@@ -323,7 +326,7 @@ test('perintah forward legacy mendukung dry-run, aktor sistem, dan idempotensi',
     $submitted = newFlowRfc($this->owner, RfcStatus::SUBMITTED, [
         'rfc_number' => 'RFC-'.date('Y').'-0801',
     ]);
-    $returned = newFlowRfc($this->owner, RfcStatus::RETURNED_TO_ADMIN, [
+    $returned = newFlowRfc($this->owner, RfcStatus::RETURNED_TO_VERIFIER, [
         'rfc_number' => 'RFC-'.date('Y').'-0802',
     ]);
     $alreadyForwarded = newFlowRfc($this->owner, RfcStatus::TICKET_CREATED, [
@@ -337,7 +340,7 @@ test('perintah forward legacy mendukung dry-run, aktor sistem, dan idempotensi',
     $this->artisan('rfc:forward-legacy', ['--dry-run' => true])->assertExitCode(0);
 
     expect($submitted->fresh()->status)->toBe(RfcStatus::SUBMITTED->value)
-        ->and($returned->fresh()->status)->toBe(RfcStatus::RETURNED_TO_ADMIN->value)
+        ->and($returned->fresh()->status)->toBe(RfcStatus::RETURNED_TO_VERIFIER->value)
         ->and($forwardedActivities())->toHaveCount(0);
 
     $this->artisan('rfc:forward-legacy')->assertExitCode(0);
@@ -376,7 +379,7 @@ test('tiket kosong tidak dirender sebagai strip pada daftar dan halaman review',
         'ticket_number' => 'CHG-'.date('Y').'-0099',
         'priority' => 'high',
         'category' => 'application',
-        'admin_note' => 'Catatan tiket lama untuk Change Manager.',
+        'verification_note' => 'Catatan tiket lama untuk Change Manager.',
     ]);
 
     Livewire::actingAs($this->admin)

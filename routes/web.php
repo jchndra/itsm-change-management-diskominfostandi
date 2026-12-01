@@ -5,8 +5,6 @@ use App\Http\Controllers\ImplementationEvidenceController;
 use App\Http\Controllers\RfcDocumentController;
 use App\Http\Controllers\RfcExportController;
 use App\Http\Controllers\RfcResultPdfController;
-use App\Livewire\Admin\ReleaseTeamAccounts;
-use App\Livewire\Admin\Users;
 use App\Livewire\Auth\Login;
 // use App\Livewire\Auth\Register; // Registrasi mandiri ditutup; komponen tetap disimpan untuk dipakai ulang.
 use App\Livewire\Calendar\ReleaseCalendar;
@@ -24,14 +22,17 @@ use App\Livewire\ChangeRequests\ReviewByChangeManager;
 use App\Livewire\ChangeRequests\ReviewCompleteness;
 use App\Livewire\ChangeRequests\ShowChangeRequest;
 use App\Livewire\ChangeRequests\ShowDeletedChangeRequest;
-use App\Livewire\Dashboard\AdminDashboard;
 use App\Livewire\Dashboard\ChangeManagerDashboard;
 use App\Livewire\Dashboard\ReleaseTeamDashboard;
+use App\Livewire\Dashboard\SuperAdminDashboard;
 use App\Livewire\Disposition\Assign as AssignDisposition;
 use App\Livewire\Disposition\Index as DispositionIndex;
 use App\Livewire\Notifications;
 use App\Livewire\Profile;
 use App\Livewire\Requester\Dashboard;
+use App\Livewire\SuperAdmin\ReleaseTeamAccounts;
+use App\Livewire\SuperAdmin\Roles;
+use App\Livewire\SuperAdmin\Users;
 use App\Services\DashboardRedirector;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,10 +72,10 @@ Route::middleware('auth')->group(function () {
         return redirect()->route('login');
     })->name('logout');
 
-    // Dashboard staf
-    Route::get('/admin/dashboard', AdminDashboard::class)
-        ->middleware('can:viewAdminDashboard')
-        ->name('admin.dashboard');
+    // Dashboard Super Admin
+    Route::get('/super-admin/dashboard', SuperAdminDashboard::class)
+        ->middleware('can:viewSuperAdminDashboard')
+        ->name('super-admin.dashboard');
 
     Route::get('/change-manager/dashboard', ChangeManagerDashboard::class)
         ->middleware('can:viewChangeManagerDashboard')
@@ -88,13 +89,17 @@ Route::middleware('auth')->group(function () {
         ->middleware(RoleMiddleware::class.':Tim Rilis|Change Manager')
         ->name('release-calendar.index');
 
-    Route::get('/admin/release-team-accounts', ReleaseTeamAccounts::class)
-        ->middleware('can:viewAny,App\Models\ReleaseTeamMember')
-        ->name('admin.release-team-accounts.index');
+    Route::get('/super-admin/release-team-accounts', ReleaseTeamAccounts::class)
+        ->middleware('can:release_team.manage')
+        ->name('super-admin.release-team-accounts.index');
 
-    Route::get('/admin/users', Users::class)
+    Route::get('/super-admin/users', Users::class)
         ->middleware('can:users.manage')
-        ->name('admin.users.index');
+        ->name('super-admin.users.index');
+
+    Route::get('/super-admin/roles', Roles::class)
+        ->middleware('can:roles.manage')
+        ->name('super-admin.roles.index');
 
     // Rute Dasbor Pemohon (Dikeluarkan dari prefix agar URL lebih bersih)
     Route::get('/requester/dashboard', Dashboard::class)->name('requester.dashboard');
@@ -157,7 +162,7 @@ Route::middleware('auth')->group(function () {
             ->name('cm-review');
         Route::get('/{rfc}', ShowChangeRequest::class)->name('show'); // <-- SEKARANG MENGARAH KE KOMPONEN BARU
 
-        // Rute Verifikasi Admin
+        // Rute Verifikasi Kelengkapan oleh Change Manager
         Route::get('/{rfc}/review', ReviewCompleteness::class)
             ->middleware('can:rfc.review_completeness')
             ->name('review');

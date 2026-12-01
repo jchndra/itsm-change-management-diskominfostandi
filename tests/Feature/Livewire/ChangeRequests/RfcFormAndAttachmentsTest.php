@@ -44,7 +44,7 @@ beforeEach(function () {
     $this->pemohonLain->assignRole('Pemohon');
 
     $this->admin = User::factory()->create();
-    $this->admin->assignRole('Admin');
+    $this->admin->assignRole('Change Manager');
 
     $this->application = Application::factory()->create();
 

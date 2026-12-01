@@ -62,7 +62,7 @@
             'bar' => 'from-indigo-500 to-violet-400',
             'hex' => '#6366f1',
         ],
-        'returned_to_admin' => [
+        'returned_to_verifier' => [
             'dot' => 'bg-indigo-400',
             'bar' => 'from-indigo-400 to-blue-300',
             'hex' => '#818cf8',

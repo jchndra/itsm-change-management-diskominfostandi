@@ -196,7 +196,7 @@ it('mengirim notifikasi revisi estimasi ke pemohon dan change manager aktif', fu
     $changeManager->assignRole('Change Manager');
 
     $admin = User::factory()->create(['is_active' => true]);
-    $admin->assignRole('Admin');
+    $admin->assignRole('Super Admin');
 
     [$user, $rfc, $task] = releaseTaskProgressSetup([], [
         'submitted_by_id' => $pemohon->id,

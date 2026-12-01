@@ -200,38 +200,7 @@ class ListChangeRequests extends Component
 
         // 1. Tampilan staf: seluruh RFC hanya untuk pengguna dengan izin view_all.
         if ($user->can('rfc.view_all')) {
-            // Tampilan Dashboard Admin / Frontdesk (prioritas Admin murni)
-            if ($user->hasRole('Admin') && ! $user->hasRole('Change Manager')) {
-                $stats = [
-                    'incoming' => ChangeRequest::whereIn('status', [
-                        RfcStatus::SUBMITTED->value,
-                        RfcStatus::RETURNED_TO_ADMIN->value,
-                    ])->count(),
-                    'needs_revision' => ChangeRequest::whereIn('status', RfcStatus::valuesForGroup('needs_revision'))->count(),
-                    'forwarded' => ChangeRequest::where(function (Builder $q): void {
-                        $q->whereIn('status', [RfcStatus::TICKET_CREATED->value])
-                            ->orWhere(fn (Builder $approved) => $approved->inStatusGroup('approved'));
-                    })->count(),
-                    'not_successful' => ChangeRequest::inStatusGroup('not_successful')->count(),
-                    'rejected' => ChangeRequest::inStatusGroup('rejected')->count(),
-                ];
-
-                $rfcs = $this->orderFilteredRfcs($this->applyFilters(ChangeRequest::query()->with([
-                    'riskAssessment',
-                    'application',
-                    'implementation',
-                    'submittedBy.opd',
-                ])))->paginate(10);
-
-                return view('livewire.change-requests.list-change-requests', [
-                    'roleView' => 'admin',
-                    'stats' => $stats,
-                    'rfcs' => $rfcs,
-                    'notifications' => $user->unreadNotifications()->take(5)->get(),
-                ] + $filterOptions);
-            }
-
-            // Tampilan Dashboard Change Manager / Super Admin
+            // Tampilan Dashboard Change Manager
             $stats = [
                 'total' => ChangeRequest::count(),
                 'pending_approval' => ChangeRequest::whereIn('status', [
@@ -326,7 +295,7 @@ class ListChangeRequests extends Component
         return $query
             ->when($this->queueFilter === 'incoming', fn (Builder $q) => $q->whereIn('status', [
                 RfcStatus::SUBMITTED->value,
-                RfcStatus::RETURNED_TO_ADMIN->value,
+                RfcStatus::RETURNED_TO_VERIFIER->value,
             ]))
             ->when($this->search !== '', function (Builder $query) use ($includeTicketNumber): void {
                 $draftId = ChangeRequest::draftIdFromSearch($this->search);

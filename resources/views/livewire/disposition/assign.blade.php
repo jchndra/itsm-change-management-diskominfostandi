@@ -6,7 +6,7 @@
         $decisionLabels = [
             \App\Enums\DecisionStatus::APPROVED->value => 'Disetujui',
             \App\Enums\DecisionStatus::REJECTED->value => 'Ditolak',
-            \App\Enums\DecisionStatus::RETURNED_TO_ADMIN->value => 'Dikembalikan ke Admin',
+            \App\Enums\DecisionStatus::RETURNED_TO_VERIFIER->value => 'Dikembalikan ke Admin',
         ];
     @endphp
 

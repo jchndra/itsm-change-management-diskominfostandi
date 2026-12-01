@@ -147,7 +147,7 @@ it('menyediakan label Indonesia untuk hasil implementasi dan tindak lanjut', fun
 it('mengizinkan implement hanya untuk Tim Rilis yang ditugaskan pada approved dan in_progress', function () {
     $cm = foundationUser('Change Manager');
     $pemohon = foundationUser('Pemohon');
-    $admin = foundationUser('Admin');
+    $admin = foundationUser('Change Manager');
     $superAdmin = foundationUser('Super Admin');
     $otherTeam = foundationUser('Tim Rilis');
     ReleaseTeamMember::factory()->create([
@@ -176,7 +176,7 @@ it('mengizinkan implement hanya untuk Tim Rilis yang ditugaskan pada approved da
         RfcStatus::SUBMITTED,
         RfcStatus::NEEDS_REVISION,
         RfcStatus::TICKET_CREATED,
-        RfcStatus::RETURNED_TO_ADMIN,
+        RfcStatus::RETURNED_TO_VERIFIER,
         RfcStatus::IMPLEMENTED,
         RfcStatus::FAILED,
         RfcStatus::CLOSED,
@@ -201,7 +201,7 @@ it('mengizinkan implement hanya untuk Tim Rilis yang ditugaskan pada approved da
 it('mengizinkan evaluasi hanya setelah implementasi ada dan belum dievaluasi', function () {
     $cm = foundationUser('Change Manager');
     $pemohon = foundationUser('Pemohon');
-    $admin = foundationUser('Admin');
+    $admin = foundationUser('Super Admin');
 
     foreach ([RfcStatus::IMPLEMENTED, RfcStatus::FAILED] as $status) {
         $rfc = foundationRfc($status);
@@ -229,7 +229,7 @@ it('mengizinkan evaluasi hanya setelah implementasi ada dan belum dievaluasi', f
 it('mengizinkan penutupan hanya setelah implementasi dievaluasi', function () {
     $cm = foundationUser('Change Manager');
     $pemohon = foundationUser('Pemohon');
-    $admin = foundationUser('Admin');
+    $admin = foundationUser('Super Admin');
 
     foreach ([RfcStatus::IMPLEMENTED, RfcStatus::FAILED] as $status) {
         $rfc = foundationRfc($status);
@@ -256,7 +256,7 @@ it('mengizinkan penutupan hanya setelah implementasi dievaluasi', function () {
 
 it('mengizinkan viewEvidence untuk staf yang dapat melihat semua RFC', function () {
     $cm = foundationUser('Change Manager');
-    $admin = foundationUser('Admin');
+    $admin = foundationUser('Change Manager');
     $pemohon = foundationUser('Pemohon');
 
     foreach ([RfcStatus::APPROVED, RfcStatus::IMPLEMENTED, RfcStatus::CLOSED] as $status) {
@@ -272,7 +272,7 @@ it('mengizinkan viewEvidence untuk staf yang dapat melihat semua RFC', function 
 
 it('menolak seluruh ability implementasi, evaluasi, penutupan, dan bukti untuk RFC terhapus', function () {
     $cm = foundationUser('Change Manager');
-    $admin = foundationUser('Admin');
+    $admin = foundationUser('Change Manager');
     $pemohon = foundationUser('Pemohon');
 
     $evaluated = foundationRfc(RfcStatus::IMPLEMENTED);

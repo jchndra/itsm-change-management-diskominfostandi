@@ -36,6 +36,31 @@ class PermissionSeeder extends Seeder
         'release_team.manage',
     ];
 
+    /**
+     * Permission yang hanya boleh dimiliki Super Admin sebagai pengelola akun
+     * dan role. Permission ini tidak dapat diberikan ke role lain.
+     *
+     * @var array<int, string>
+     */
+    public const RESERVED_PERMISSIONS = [
+        'users.manage',
+        'roles.manage',
+    ];
+
+    /**
+     * Permission teknis Super Admin. Super Admin tidak memiliki permission
+     * RFC karena verifikasi dan keputusan sepenuhnya milik Change Manager.
+     *
+     * @var array<int, string>
+     */
+    private const SUPER_ADMIN_PERMISSIONS = [
+        'users.manage',
+        'roles.manage',
+        'master_data.manage',
+        'audit_log.view',
+        'release_team.manage',
+    ];
+
     public function run(): void
     {
         // Reset cache permission
@@ -52,18 +77,12 @@ class PermissionSeeder extends Seeder
             'rfc.view_own',
         ]);
 
-        // 2. Role Admin / Frontdesk (Diskominfostandi)
-        $adminRole = Role::findOrCreate('Admin', 'web');
-        $adminRole->syncPermissions([
-            'rfc.view_all',
-            'rfc.review_completeness',
-            'users.manage',
-        ]);
-
-        // 3. Role Change Manager
+        // 2. Role Change Manager
+        // Change Manager menjalankan verifikasi kelengkapan sekaligus keputusan.
         $cmRole = Role::findOrCreate('Change Manager', 'web');
         $cmRole->syncPermissions([
             'rfc.view_all',
+            'rfc.review_completeness',
             'rfc.assess_risk',
             'rfc.record_decision',
             'rfc.assign_release',
@@ -71,19 +90,16 @@ class PermissionSeeder extends Seeder
             'rfc.close',
         ]);
 
-        // 4. Role Tim Rilis
-        // Eksekusi belum diaktifkan pada Tahap A. Permission disiapkan agar
-        // policy dan tahap berikutnya dapat memakai kontrak akses yang sama.
+        // 3. Role Tim Rilis
         $releaseTeamRole = Role::findOrCreate('Tim Rilis', 'web');
         $releaseTeamRole->syncPermissions([
             'rfc.view_assigned',
             'rfc.record_execution',
         ]);
 
-        // 5. Role Super Admin
-        // Akses teknis diberikan secara eksplisit. Tidak ada lagi Gate::before
-        // yang memberikan seluruh ability tanpa permission.
+        // 4. Role Super Admin
+        // Satu-satunya role yang mengelola akun dan role pengguna.
         $superAdminRole = Role::findOrCreate('Super Admin', 'web');
-        $superAdminRole->syncPermissions(self::PERMISSIONS);
+        $superAdminRole->syncPermissions(self::SUPER_ADMIN_PERMISSIONS);
     }
 }

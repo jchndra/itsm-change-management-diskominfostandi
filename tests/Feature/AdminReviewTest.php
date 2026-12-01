@@ -20,13 +20,13 @@ function makeReturnedToAdminRfc(): ChangeRequest
 
     return ChangeRequest::factory()->create([
         'submitted_by_id' => $pemohon->id,
-        'status' => RfcStatus::RETURNED_TO_ADMIN->value,
+        'status' => RfcStatus::RETURNED_TO_VERIFIER->value,
     ]);
 }
 
-test('admin dapat membuat tiket dari rfc returned_to_admin', function () {
+test('admin dapat membuat tiket dari rfc RETURNED_TO_VERIFIER', function () {
     $admin = User::factory()->create();
-    $admin->assignRole('Admin');
+    $admin->assignRole('Change Manager');
 
     $rfc = makeReturnedToAdminRfc();
 
@@ -46,9 +46,9 @@ test('admin dapat membuat tiket dari rfc returned_to_admin', function () {
         ->and($rfc->fresh()->ticket_number)->toStartWith('CHG-');
 });
 
-test('admin dapat mengembalikan rfc returned_to_admin ke needs_revision', function () {
+test('admin dapat mengembalikan rfc RETURNED_TO_VERIFIER ke needs_revision', function () {
     $admin = User::factory()->create();
-    $admin->assignRole('Admin');
+    $admin->assignRole('Change Manager');
 
     $rfc = makeReturnedToAdminRfc();
 
@@ -64,9 +64,9 @@ test('admin dapat mengembalikan rfc returned_to_admin ke needs_revision', functi
     expect($rfc->fresh()->rejection_note)->toBe('Dokumen pendukung belum lengkap.');
 });
 
-test('admin dapat menolak rfc returned_to_admin', function () {
+test('admin dapat menolak rfc RETURNED_TO_VERIFIER', function () {
     $admin = User::factory()->create();
-    $admin->assignRole('Admin');
+    $admin->assignRole('Change Manager');
 
     $rfc = makeReturnedToAdminRfc();
 

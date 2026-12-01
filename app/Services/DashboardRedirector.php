@@ -11,12 +11,12 @@ class DashboardRedirector
      */
     public function routeNameFor(User $user): string
     {
-        if ($user->can('viewChangeManagerDashboard')) {
-            return 'change-manager.dashboard';
+        if ($user->can('viewSuperAdminDashboard')) {
+            return 'super-admin.dashboard';
         }
 
-        if ($user->can('viewAdminDashboard')) {
-            return 'admin.dashboard';
+        if ($user->can('viewChangeManagerDashboard')) {
+            return 'change-manager.dashboard';
         }
 
         if ($user->isStaff()) {

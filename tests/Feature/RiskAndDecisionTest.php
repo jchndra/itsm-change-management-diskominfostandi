@@ -186,7 +186,7 @@ test('keputusan ditolak jika analisis risiko belum ada', function () {
 
 test('keputusan lama dengan authority tampil untuk staf dan identitas pejabat disembunyikan dari pemohon', function () {
     $admin = User::factory()->create();
-    $admin->assignRole('Admin');
+    $admin->assignRole('Change Manager');
 
     $pemohon = User::factory()->create();
     $pemohon->assignRole('Pemohon');
@@ -268,9 +268,9 @@ test('keputusan baru tanpa authority dapat dirender untuk staf dan pemohon', fun
         ->assertDontSee('Pengendali Perubahan IT');
 });
 
-test('admin dan pemohon mendapat 403 di halaman keputusan', function () {
+test('super admin dan pemohon mendapat 403 di halaman keputusan', function () {
     $admin = User::factory()->create();
-    $admin->assignRole('Admin');
+    $admin->assignRole('Super Admin');
 
     $pemohon = User::factory()->create();
     $pemohon->assignRole('Pemohon');

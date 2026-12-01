@@ -22,9 +22,9 @@ class UserSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'name' => 'Admin Frontdesk',
-                'email' => 'admin@paraf.local',
-                'password' => Hash::make(env('SEEDER_ADMIN_PASSWORD', 'Password123!')),
+                'name' => 'Super Admin',
+                'email' => 'superadmin@paraf.local',
+                'password' => Hash::make(env('SEEDER_SUPER_ADMIN_PASSWORD', 'Password123!')),
                 'is_active' => true,
             ],
             [

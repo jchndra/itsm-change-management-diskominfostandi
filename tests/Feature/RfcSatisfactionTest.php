@@ -36,8 +36,8 @@ beforeEach(function () {
     $this->cmNonaktif = User::factory()->create(['name' => 'Change Manager Nonaktif', 'is_active' => false]);
     $this->cmNonaktif->assignRole('Change Manager');
 
-    $this->admin = User::factory()->create(['name' => 'Admin Penilai']);
-    $this->admin->assignRole('Admin');
+    $this->admin = User::factory()->create(['name' => 'Super Admin Penilai']);
+    $this->admin->assignRole('Super Admin');
 
     $this->timRilis = User::factory()->create(['name' => 'Tim Rilis Penilai']);
     $this->timRilis->assignRole('Tim Rilis');
@@ -218,7 +218,7 @@ it('menolak pengiriman penilaian kedua untuk RFC yang sama', function () {
     expect(Gate::forUser($this->pemohon)->allows('rate', $rfc->fresh()))->toBeFalse();
 });
 
-it('mengizinkan Change Manager dan Admin melihat penilaian tetapi tidak mengirim', function () {
+it('mengizinkan Change Manager melihat penilaian tetapi tidak mengirim, dan menolak Super Admin', function () {
     $rfc = ($this->makeRfc)(RfcStatus::CLOSED->value);
     $rfc->satisfaction()->create([
         'user_id' => $this->pemohon->id,
@@ -226,7 +226,7 @@ it('mengizinkan Change Manager dan Admin melihat penilaian tetapi tidak mengirim
         'comment' => 'Sudah cukup baik.',
     ]);
 
-    foreach ([$this->cmAktif, $this->admin] as $staff) {
+    foreach ([$this->cmAktif, $this->cmAktifKedua] as $staff) {
         expect(Gate::forUser($staff)->allows('viewSatisfaction', $rfc))->toBeTrue()
             ->and(Gate::forUser($staff)->allows('rate', $rfc))->toBeFalse();
 
@@ -238,6 +238,13 @@ it('mengizinkan Change Manager dan Admin melihat penilaian tetapi tidak mengirim
             ->assertSee('Sudah cukup baik.')
             ->assertDontSee('Beri Penilaian Layanan');
     }
+
+    expect(Gate::forUser($this->admin)->allows('viewSatisfaction', $rfc))->toBeFalse()
+        ->and(Gate::forUser($this->admin)->allows('rate', $rfc))->toBeFalse();
+
+    $this->actingAs($this->admin);
+
+    $this->get(route('change-requests.show', ['rfc' => $rfc->id]))->assertForbidden();
 });
 
 it('menyembunyikan penilaian dari Tim Rilis dan Pemohon lain', function () {

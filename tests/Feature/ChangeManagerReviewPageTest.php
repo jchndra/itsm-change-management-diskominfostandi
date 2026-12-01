@@ -86,7 +86,7 @@ it('menolak pengguna selain change manager', function () {
     $rfc = cmReviewPageRfc(cmReviewPageUser(['Pemohon']));
 
     foreach ([
-        cmReviewPageUser(['Admin']),
+        cmReviewPageUser(['Super Admin']),
         cmReviewPageUser(['Pemohon']),
         cmReviewPageUser(['Tim Rilis']),
     ] as $user) {

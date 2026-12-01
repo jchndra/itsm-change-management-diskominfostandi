@@ -245,7 +245,7 @@ it('menyembunyikan data internal selain keputusan dari HTML dan riwayat Tim Rili
         'title' => 'RFC Tugas Dengan Data Internal',
         'status' => RfcStatus::CLOSED->value,
         'ticket_number' => 'CHG-2026-7777',
-        'admin_note' => 'Catatan pemeriksaan Admin lama yang rahasia.',
+        'verification_note' => 'Catatan pemeriksaan Admin lama yang rahasia.',
         'closed_at' => now(),
         'closed_by_id' => $manager->id,
         'closure_notes' => 'Catatan penutupan internal rahasia.',
@@ -492,7 +492,7 @@ it('menolak eksekusi oleh Super Admin tanpa penugasan Tim Rilis', function () {
         'status' => RfcStatus::APPROVED->value,
     ]);
 
-    expect($superAdmin->hasPermissionTo('rfc.record_execution'))->toBeTrue()
+    expect($superAdmin->hasPermissionTo('rfc.record_execution'))->toBeFalse()
         ->and($superAdmin->can('recordExecution', $rfc))->toBeFalse();
 });
 
@@ -500,13 +500,13 @@ it('membatasi penugasan rilis hanya untuk Change Manager pada RFC yang disetujui
     $approved = ChangeRequest::factory()->create(['status' => RfcStatus::APPROVED->value]);
 
     $changeManager = releaseTeamPolicyUser(['Change Manager']);
-    $admin = releaseTeamPolicyUser(['Admin']);
+    $otherChangeManager = releaseTeamPolicyUser(['Change Manager']);
     $superAdmin = releaseTeamPolicyUser(['Super Admin']);
     $releaseTeam = releaseTeamPolicyUser(['Tim Rilis']);
     $pemohon = releaseTeamPolicyUser(['Pemohon']);
 
     expect($changeManager->can('assignRelease', $approved))->toBeTrue()
-        ->and($admin->can('assignRelease', $approved))->toBeFalse()
+        ->and($otherChangeManager->can('assignRelease', $approved))->toBeTrue()
         ->and($superAdmin->can('assignRelease', $approved))->toBeFalse()
         ->and($releaseTeam->can('assignRelease', $approved))->toBeFalse()
         ->and($pemohon->can('assignRelease', $approved))->toBeFalse();
@@ -537,7 +537,7 @@ it('menegakkan pemisahan tugas pada penilaian risiko tanpa pengecualian pemilik'
 
     expect($changeManager->can('assessRisk', $ownedByChangeManager))->toBeFalse()
         ->and($otherChangeManager->can('assessRisk', $ownedByChangeManager))->toBeTrue()
-        ->and($superAdmin->can('assessRisk', $ownedByChangeManager))->toBeTrue()
+        ->and($superAdmin->can('assessRisk', $ownedByChangeManager))->toBeFalse()
         ->and($superAdmin->can('assessRisk', $ownedBySuperAdmin))->toBeFalse();
 });
 
@@ -570,9 +570,10 @@ it('tidak membiarkan Super Admin melewati aturan hapus dan transisi status', fun
     expect($ticketCreated->fresh()->status)->toBe(RfcStatus::TICKET_CREATED->value);
 });
 
-it('mempertahankan fungsi baca dan pemulihan Super Admin', function () {
+it('mempertahankan fungsi baca dan pemulihan hanya untuk Change Manager', function () {
     $owner = releaseTeamPolicyUser(['Pemohon']);
     $superAdmin = releaseTeamPolicyUser(['Super Admin']);
+    $changeManager = releaseTeamPolicyUser(['Change Manager']);
 
     $draft = ChangeRequest::factory()->create([
         'submitted_by_id' => $owner->id,
@@ -583,10 +584,12 @@ it('mempertahankan fungsi baca dan pemulihan Super Admin', function () {
 
     $trashed = ChangeRequest::withTrashed()->findOrFail($draft->id);
 
-    expect($superAdmin->can('view', $trashed))->toBeTrue()
-        ->and($superAdmin->can('restore', $trashed))->toBeTrue();
+    expect($superAdmin->can('view', $trashed))->toBeFalse()
+        ->and($superAdmin->can('restore', $trashed))->toBeFalse()
+        ->and($changeManager->can('view', $trashed))->toBeTrue()
+        ->and($changeManager->can('restore', $trashed))->toBeTrue();
 
-    RfcDeletionService::restore($trashed, $superAdmin);
+    RfcDeletionService::restore($trashed, $changeManager);
 
     $this->assertNotSoftDeleted('change_requests', ['id' => $draft->id]);
 

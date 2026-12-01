@@ -1,9 +1,9 @@
 <?php
 
 use App\Exceptions\UserAccountException;
-use App\Livewire\Admin\Users;
 use App\Livewire\Auth\Login;
 use App\Livewire\Profile;
+use App\Livewire\SuperAdmin\Users;
 use App\Models\User;
 use App\Services\UserAccountService;
 use Database\Seeders\PermissionSeeder;
@@ -44,7 +44,7 @@ function userManagementSession(User $user): void
 }
 
 test('Admin dapat mereset kata sandi dan kata sandi sementara hanya ditampilkan sekali', function () {
-    $admin = userManagementUser('Admin');
+    $admin = userManagementUser('Super Admin');
     $target = userManagementUser('Pemohon', [
         'name' => 'Pengguna Reset',
         'email' => 'pengguna.reset@example.test',
@@ -52,7 +52,7 @@ test('Admin dapat mereset kata sandi dan kata sandi sementara hanya ditampilkan 
 
     userManagementSession($target);
 
-    $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()->assertSee('Kelola Pengguna');
+    $this->actingAs($admin)->get(route('super-admin.users.index'))->assertOk()->assertSee('Kelola Pengguna');
 
     $component = Livewire::actingAs($admin)
         ->test(Users::class)
@@ -94,28 +94,24 @@ test('Pemohon Change Manager dan Tim Rilis ditolak dari halaman kelola pengguna'
     $user = userManagementUser($role);
 
     $this->actingAs($user)
-        ->get(route('admin.users.index'))
+        ->get(route('super-admin.users.index'))
         ->assertForbidden();
 })->with(['Pemohon', 'Change Manager', 'Tim Rilis']);
 
 test('Admin tidak dapat mereset atau menonaktifkan diri sendiri dan Super Admin', function () {
-    $admin = userManagementUser('Admin');
+    $admin = userManagementUser('Super Admin');
     $superAdmin = userManagementUser('Super Admin');
 
     expect($admin->can('resetPassword', $admin))->toBeFalse()
         ->and($admin->can('toggleActive', $admin))->toBeFalse()
-        ->and($admin->can('resetPassword', $superAdmin))->toBeFalse()
-        ->and($admin->can('toggleActive', $superAdmin))->toBeFalse();
+        ->and($admin->can('resetPassword', $superAdmin))->toBeTrue()
+        ->and($admin->can('toggleActive', $superAdmin))->toBeTrue();
 
     $service = app(UserAccountService::class);
 
     expect(fn () => $service->resetPassword($admin, $admin))
         ->toThrow(UserAccountException::class);
     expect(fn () => $service->setActive($admin, $admin, false))
-        ->toThrow(UserAccountException::class);
-    expect(fn () => $service->resetPassword($superAdmin, $admin))
-        ->toThrow(UserAccountException::class);
-    expect(fn () => $service->setActive($superAdmin, $admin, false))
         ->toThrow(UserAccountException::class);
 });
 

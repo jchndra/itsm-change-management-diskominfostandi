@@ -1037,7 +1037,7 @@
                     $officerPriority = $priority?->label() ?? (string) $rfc->priority;
                 }
 
-                $officerAdminNote = $isStaff ? ($rfc->admin_note ?? null) : null;
+                $officerAdminNote = $isStaff ? ($rfc->verification_note ?? null) : null;
                 $officerSubmittedChangeType = $isStaff && filled($rfc->change_type)
                     ? ($submittedChangeType ?: (string) $rfc->change_type)
                     : null;
@@ -1174,19 +1174,19 @@
                                                     \App\Enums\DecisionStatus::APPROVED->value => 'bg-emerald-50 border-emerald-100',
                                                     \App\Enums\DecisionStatus::REJECTED->value => 'bg-rose-50 border-rose-100',
                                                     \App\Enums\DecisionStatus::REVISION_REQUIRED->value,
-                                                    \App\Enums\DecisionStatus::RETURNED_TO_ADMIN->value => 'bg-amber-50 border-amber-100',
+                                                    \App\Enums\DecisionStatus::RETURNED_TO_VERIFIER->value => 'bg-amber-50 border-amber-100',
                                                     default => 'bg-slate-50 border-slate-200',
                                                 };
                                                 $decisionBadge = match ($decision->decision_status) {
                                                     \App\Enums\DecisionStatus::APPROVED->value => 'bg-emerald-200 text-emerald-800',
                                                     \App\Enums\DecisionStatus::REJECTED->value => 'bg-rose-200 text-rose-800',
                                                     \App\Enums\DecisionStatus::REVISION_REQUIRED->value,
-                                                    \App\Enums\DecisionStatus::RETURNED_TO_ADMIN->value => 'bg-amber-200 text-amber-800',
+                                                    \App\Enums\DecisionStatus::RETURNED_TO_VERIFIER->value => 'bg-amber-200 text-amber-800',
                                                     default => 'bg-slate-200 text-slate-700',
                                                 };
-                                                // Status lama "returned_to_admin" hanya ada pada data
+                                                // Status lama "RETURNED_TO_VERIFIER" hanya ada pada data
                                                 // historis; labelnya dibuat netral di halaman detail.
-                                                $decisionLabel = $decision->decision_status === \App\Enums\DecisionStatus::RETURNED_TO_ADMIN->value
+                                                $decisionLabel = $decision->decision_status === \App\Enums\DecisionStatus::RETURNED_TO_VERIFIER->value
                                                     ? 'Dikembalikan untuk pemeriksaan'
                                                     : \App\Enums\DecisionStatus::labelFor($decision->decision_status);
                                             @endphp

@@ -23,8 +23,8 @@ beforeEach(function () {
     $this->pemohon = User::factory()->create(['name' => 'Pemohon Emergency']);
     $this->pemohon->assignRole('Pemohon');
 
-    $this->admin = User::factory()->create(['name' => 'Admin Emergency']);
-    $this->admin->assignRole('Admin');
+    $this->admin = User::factory()->create(['name' => 'Super Admin Emergency']);
+    $this->admin->assignRole('Super Admin');
 
     $this->makeRfc = function (array $attributes = []): ChangeRequest {
         return ChangeRequest::factory()->create(array_merge([
@@ -197,7 +197,7 @@ it('menampilkan usulan dan klasifikasi terpisah untuk staf tanpa membocorkannya 
         ->and($ownerRiskEvent['note'])->toBeNull();
 });
 
-it('menolak Admin dan Pemohon serta analisis di luar status ticket created', function () {
+it('menolak Super Admin dan Pemohon serta analisis di luar status ticket created', function () {
     $rfc = ($this->makeRfc)();
 
     $this->actingAs($this->admin)

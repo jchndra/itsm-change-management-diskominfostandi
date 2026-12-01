@@ -1,7 +1,7 @@
 <?php
 
 use App\Exceptions\ReleaseTeamAccountException;
-use App\Livewire\Admin\ReleaseTeamAccounts;
+use App\Livewire\SuperAdmin\ReleaseTeamAccounts;
 use App\Models\ReleaseTask;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
@@ -69,7 +69,7 @@ it('menautkan akun lewat halaman pengelolaan Tim Rilis', function () {
     $target = releaseTeamLinkUser();
 
     $this->actingAs($actor)
-        ->get(route('admin.release-team-accounts.index'))
+        ->get(route('super-admin.release-team-accounts.index'))
         ->assertOk()
         ->assertSee('Akun Tim Rilis')
         ->assertSee($member->name);
@@ -94,7 +94,7 @@ it('menampilkan hanya akun yang memenuhi syarat pada pilihan penautan', function
     $actor = releaseTeamLinkUser(['Super Admin']);
     $member = releaseTeamLinkMember();
     $eligible = releaseTeamLinkUser();
-    $admin = releaseTeamLinkUser(['Admin']);
+    $admin = releaseTeamLinkUser(['Change Manager']);
     $manager = releaseTeamLinkUser(['Change Manager']);
     $otherSuperAdmin = releaseTeamLinkUser(['Super Admin']);
     $inactive = releaseTeamLinkUser(attributes: ['is_active' => false]);
@@ -117,7 +117,7 @@ it('menampilkan hanya akun yang memenuhi syarat pada pilihan penautan', function
         });
 });
 
-it('menolak akun Admin, Change Manager, dan Super Admin lain sebagai target', function (string $role) {
+it('menolak akun Change Manager dan Super Admin lain sebagai target', function (string $role) {
     $actor = releaseTeamLinkUser(['Super Admin']);
     $member = releaseTeamLinkMember();
     $target = releaseTeamLinkUser([$role]);
@@ -128,7 +128,6 @@ it('menolak akun Admin, Change Manager, dan Super Admin lain sebagai target', fu
     expect($member->fresh()->user_id)->toBeNull()
         ->and($target->fresh()->hasRole('Tim Rilis'))->toBeFalse();
 })->with([
-    'admin' => ['Admin'],
     'change manager' => ['Change Manager'],
     'super admin' => ['Super Admin'],
 ]);
@@ -187,7 +186,7 @@ it('menolak akun yang sudah tertaut ke anggota Tim Rilis lain', function () {
 it('menolak request Livewire yang memanipulasi target akun', function () {
     $actor = releaseTeamLinkUser(['Super Admin']);
     $member = releaseTeamLinkMember();
-    $admin = releaseTeamLinkUser(['Admin']);
+    $admin = releaseTeamLinkUser(['Change Manager']);
 
     Livewire::actingAs($actor)
         ->test(ReleaseTeamAccounts::class)
@@ -253,7 +252,7 @@ it('menolak penautan oleh pengguna tanpa permission pengelolaan', function () {
     $target = releaseTeamLinkUser();
 
     $this->actingAs($actor)
-        ->get(route('admin.release-team-accounts.index'))
+        ->get(route('super-admin.release-team-accounts.index'))
         ->assertForbidden();
 
     expect(fn () => app(ReleaseTeamAccountLinker::class)->link($member, $target, $actor))

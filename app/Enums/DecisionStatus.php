@@ -7,7 +7,7 @@ enum DecisionStatus: string
     case APPROVED = 'approved';
     case REJECTED = 'rejected';
     case REVISION_REQUIRED = 'revision_required';
-    case RETURNED_TO_ADMIN = 'returned_to_admin';
+    case RETURNED_TO_VERIFIER = 'returned_to_verifier';
 
     public function label(): string
     {
@@ -15,7 +15,7 @@ enum DecisionStatus: string
             self::APPROVED => 'Disetujui',
             self::REJECTED => 'Ditolak',
             self::REVISION_REQUIRED => 'Revisi',
-            self::RETURNED_TO_ADMIN => 'Dikembalikan ke Admin',
+            self::RETURNED_TO_VERIFIER => 'Dikembalikan ke Verifikator',
         };
     }
 
@@ -28,8 +28,8 @@ enum DecisionStatus: string
     }
 
     /**
-     * Pilihan untuk alur baru. returned_to_admin hanya dipertahankan untuk
-     * membaca data lama dan tidak boleh dipilih lagi.
+     * Pilihan untuk alur baru. Status RETURNED_TO_VERIFIER hanya dipertahankan
+     * untuk membaca data lama dan tidak boleh dipilih lagi.
      *
      * @return array<int, self>
      */
@@ -56,7 +56,7 @@ enum DecisionStatus: string
             'approved' => self::APPROVED->label(),
             'rejected' => self::REJECTED->label(),
             'revision_required', 'needs_revision', 'revision_requested' => self::REVISION_REQUIRED->label(),
-            'returned_to_admin' => self::RETURNED_TO_ADMIN->label(),
+            'returned_to_verifier' => self::RETURNED_TO_VERIFIER->label(),
             default => $value ? ucfirst(str_replace('_', ' ', $value)) : 'Tidak ada keputusan',
         };
     }

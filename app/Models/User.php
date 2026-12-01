@@ -6,13 +6,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    use HasFactory, HasRoles, Notifiable;
+    use HasFactory, HasRoles, Notifiable, SoftDeletes;
 
     protected $fillable = [
         'opd_id',
@@ -24,6 +25,11 @@ class User extends Authenticatable
         'phone_number',
         'is_active',
         'must_change_password',
+        'last_login_at',
+        'last_login_ip',
+        'created_by_id',
+        'deactivated_at',
+        'deactivation_reason',
     ];
 
     protected $hidden = [
@@ -38,11 +44,13 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
+            'last_login_at' => 'datetime',
+            'deactivated_at' => 'datetime',
         ];
     }
 
     /**
-     * Staf adalah pengguna yang boleh melihat seluruh RFC (Admin, Change Manager, Super Admin).
+     * Staf adalah pengguna yang boleh melihat seluruh RFC (Change Manager).
      */
     public function isStaff(): bool
     {
@@ -55,6 +63,11 @@ class User extends Authenticatable
     public function isReleaseTeam(): bool
     {
         return $this->hasRole('Tim Rilis');
+    }
+
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_id');
     }
 
     public function opd(): BelongsTo

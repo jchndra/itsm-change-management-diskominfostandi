@@ -3,8 +3,8 @@
 use App\Enums\RfcStatus;
 use App\Livewire\ChangeRequests\ListChangeRequests;
 use App\Livewire\ChangeRequests\ShowChangeRequest;
-use App\Livewire\Dashboard\AdminDashboard;
 use App\Livewire\Dashboard\ChangeManagerDashboard;
+use App\Livewire\Dashboard\SuperAdminDashboard;
 use App\Livewire\Requester\Dashboard as RequesterDashboard;
 use App\Models\ChangeRequest;
 use App\Models\ReleaseTask;
@@ -68,7 +68,7 @@ function rfcPresentationImplementation(ChangeRequest $rfc, User $recorder, ?Carb
 
 it('memakai komponen kategori di daftar RFC dan dashboard tanpa menambah kolom', function () {
     $requester = rfcPresentationUser('Pemohon');
-    $admin = rfcPresentationUser('Admin');
+    $admin = rfcPresentationUser('Change Manager');
 
     $normalRfc = ChangeRequest::factory()->create([
         'submitted_by_id' => $requester->id,
@@ -107,16 +107,13 @@ it('memakai komponen kategori di daftar RFC dan dashboard tanpa menambah kolom',
 
     expect(substr_count($requesterHtml, '<th'))->toBe(6);
 
-    $this->actingAs($admin);
+    $superAdmin = rfcPresentationUser('Super Admin');
 
-    $adminHtml = Livewire::test(AdminDashboard::class)
-        ->assertSee('Kategori')
-        ->assertSee('Belum dikategorikan')
-        ->assertDontSee('Tidak tercatat')
-        ->assertSeeHtml('data-category="uncategorized"')
-        ->html();
+    $this->actingAs($superAdmin);
 
-    expect(substr_count($adminHtml, 'Kategori</th>'))->toBe(1);
+    Livewire::test(SuperAdminDashboard::class)
+        ->assertDontSee('Kategori')
+        ->assertDontSee('Belum dikategorikan');
 
     $manager = rfcPresentationUser('Change Manager');
     $managerRfc = ChangeRequest::factory()->create([
@@ -384,8 +381,8 @@ it('mengembalikan posisi RFC sesuai status dan sub-tahap', function () {
     $cases = [
         [RfcStatus::DRAFT, 'Pemohon', 'belum diajukan'],
         [RfcStatus::NEEDS_REVISION, 'Pemohon', 'revisi'],
-        [RfcStatus::SUBMITTED, 'Admin', 'pemeriksaan'],
-        [RfcStatus::RETURNED_TO_ADMIN, 'Admin', 'pemeriksaan'],
+        [RfcStatus::SUBMITTED, 'Change Manager', 'pemeriksaan'],
+        [RfcStatus::RETURNED_TO_VERIFIER, 'Change Manager', 'pemeriksaan'],
         [RfcStatus::IN_PROGRESS, 'Tim Rilis', 'pelaksanaan'],
     ];
 
@@ -470,12 +467,13 @@ it('mengembalikan posisi RFC sesuai status dan sub-tahap', function () {
     $this->actingAs($requester);
 
     Livewire::test(ShowChangeRequest::class, ['rfc' => $legacyWaitingRfc->fresh()])
-        ->assertSee('Menunggu pemeriksaan');
+        ->assertSee('Menunggu: Change Manager');
 
     $this->actingAs($manager);
 
     Livewire::test(ShowChangeRequest::class, ['rfc' => $legacyWaitingRfc->fresh()])
-        ->assertSee('Menunggu pemeriksaan');
+        ->assertSee('Change Manager')
+        ->assertSee('pemeriksaan');
 });
 
 it('menyembunyikan sub-tahap dari Pemohon dan tidak menampilkan nama orang', function () {
@@ -515,7 +513,7 @@ it('menyembunyikan sub-tahap dari Pemohon dan tidak menampilkan nama orang', fun
 
 it('menampilkan RFC lama tanpa kategori, target, atau analisis tanpa error dan tanpa tanda minus', function () {
     $requester = rfcPresentationUser('Pemohon');
-    $admin = rfcPresentationUser('Admin');
+    $admin = rfcPresentationUser('Change Manager');
 
     $rfc = ChangeRequest::factory()->create([
         'submitted_by_id' => $requester->id,

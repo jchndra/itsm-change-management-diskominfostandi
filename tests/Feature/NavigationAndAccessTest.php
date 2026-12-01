@@ -29,7 +29,7 @@ function makeUserWithRole(string $role): User
 }
 
 test('admin melihat panah kembali ke daftar RFC pada detail RFC', function () {
-    $admin = makeUserWithRole('Admin');
+    $admin = makeUserWithRole('Change Manager');
     $rfc = ChangeRequest::factory()->create();
 
     $this->actingAs($admin);
@@ -82,13 +82,13 @@ test('rute root mengarahkan pemohon ke dashboard pemohon', function () {
         ->assertRedirect(route('requester.dashboard'));
 });
 
-test('rute root mengarahkan admin dan change manager ke dashboard sesuai izin', function () {
-    $admin = makeUserWithRole('Admin');
+test('rute root mengarahkan super admin dan change manager ke dashboard sesuai izin', function () {
+    $admin = makeUserWithRole('Super Admin');
     $manager = makeUserWithRole('Change Manager');
 
     $this->actingAs($admin)
         ->get('/')
-        ->assertRedirect(route('admin.dashboard'));
+        ->assertRedirect(route('super-admin.dashboard'));
 
     $this->actingAs($manager)
         ->get('/')
@@ -96,7 +96,7 @@ test('rute root mengarahkan admin dan change manager ke dashboard sesuai izin', 
 });
 
 test('admin tanpa rfc.create mendapat 403 di halaman create RFC', function () {
-    $admin = makeUserWithRole('Admin');
+    $admin = makeUserWithRole('Change Manager');
 
     $this->actingAs($admin)
         ->get(route('change-requests.create'))
@@ -148,7 +148,7 @@ test('RFC yang diajukan lewat komponen create memakai nomor berurutan dari gener
 
 test('pengguna tanpa izin implement mendapat 403 di halaman implementasi', function () {
     $pemohon = makeUserWithRole('Pemohon');
-    $admin = makeUserWithRole('Admin');
+    $admin = makeUserWithRole('Change Manager');
     $rfc = ChangeRequest::factory()->create([
         'submitted_by_id' => $pemohon->id,
         'status' => RfcStatus::APPROVED->value,

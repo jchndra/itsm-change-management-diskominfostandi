@@ -7,7 +7,9 @@
 * Pemohon: mendaftar sendiri lewat halaman register (NIP dan data pegawai, tanpa dibuatkan akun); membuat dan merevisi RFC; melihat notifikasi dan perkembangan RFC dari awal sampai akhir; mengunduh dua template PDF di dashboard (surat persetujuan untuk dicetak, ditandatangani, dipindai, dan diunggah ke form; buku panduan matriks risiko); memberi penilaian kepuasan bintang 1-5 setelah RFC selesai (bintang 5 tanpa komentar, bintang 1-4 wajib komentar).
 * Change Manager: menerima RFC langsung setelah diajukan; analisis risiko; keputusan; disposisi ke Tim Rilis; mereview hasil Tim Rilis; menutup RFC; mengunduh PDF hasil RFC; melihat notifikasi dari awal sampai akhir.
 * Tim Rilis (role baru): hanya melihat RFC yang ditugaskan (dashboard "Tugas Saya"); mengisi analisis risiko wajib (estimasi kegiatan dan rencana mulai, rencana kegiatan, rencana perubahan, mekanisme rollback) sebelum memulai; memulai pengerjaan; memperbarui rencana perubahan selama pelaksanaan; memperbarui informasi estimasi dengan alasan; tombol Setuju atau Reject (masuk review CM); catatan keterlambatan.
-* Admin dan Super Admin: tidak ada dalam desain akhir. Dipensiunkan paling akhir (tahap 7), JANGAN dihapus lebih dulu.
+* Super Admin: tetap ada sebagai **pengelola akun dan role**, berada di luar alur RFC. Super Admin tidak memiliki satu pun izin `rfc.*` sehingga tidak dapat membuka daftar, detail, keputusan, disposisi, atau dokumen RFC.
+* Admin: role peninggalan yang **sudah dihapus** dari aplikasi lewat migration `2026_11_30_000000_remove_admin_role_and_legacy_artifacts` (pengguna Admin dipindahkan ke Super Admin, `admin_note` menjadi `verification_note`, status `returned_to_admin` menjadi `returned_to_verifier`). Tidak ada role Admin di production.
+* Role yang dipakai: Pemohon, Change Manager, Tim Rilis, dan Super Admin.
 * CAB dan ECAB adalah proses rapat, bukan role login.
 
 ## Alur target
@@ -45,11 +47,42 @@ Pemohon register -> membuat RFC (satu nomor RFC sejak diajukan) -> langsung ke a
 * Kartu "Belum Berhasil" dapat diklik untuk memfilter daftar RFC ke grup `not_successful`. Daftar RFC memiliki filter "Grup Status" eksplisit (dipasangkan dengan filter Status yang sudah ada), parameter query `?grup=not_successful`, dan ekspor Excel/CSV mengikuti filter grup lewat `status_group`.
 * Tugas Tim Rilis yang `cancelled` (dibatalkan karena penolakan) kini tampil di tab Riwayat dashboard Tim Rilis dengan label "Dibatalkan" dan waktu pembatalan (`updated_at`), bukan hilang dari daftar; tugas selesai/belum berhasil tetap diurutkan berdasarkan `executed_at` (COALESCE).
 
+## Aturan Super Admin (diringkas dari RENCANA-SUPERADMIN.md R1-R16)
+
+* R1: Super Admin tidak memiliki izin `rfc.*` dan tidak dapat mengakses isi RFC lewat rute mana pun.
+* R2: Tidak ada hard delete akun lewat UI. Hapus berarti soft delete.
+* R3: Aturan bisnis ditegakkan di `UserAccountService` di dalam `DB::transaction`; policy dan UI hanya lapisan tambahan.
+* R4: Setiap aksi akun dicatat di activity log. Password, token, dan secret tidak pernah masuk log, session, atau flash message.
+* R5: Aksi sensitif (hapus, ubah role, reset password, force logout, nonaktifkan) meminta konfirmasi password pelaksana.
+* R6: Pelaksana tidak boleh mengubah role, menonaktifkan, atau menghapus akunnya sendiri.
+* R7: Super Admin aktif terakhir tidak boleh dinonaktifkan atau dihapus.
+* R8: Role Super Admin tidak bisa diberikan lewat UI; akun Super Admin hanya dibuat lewat `paraf:create-superadmin`.
+* R9: Menonaktifkan atau menghapus akun menghapus semua sesinya dalam transaksi yang sama.
+* R10: Anggota Tim Rilis dengan tugas aktif (`pending`/`in_progress`) tidak boleh dinonaktifkan atau dihapus.
+* R11: Pemohon dengan RFC belum final hanya boleh dinonaktifkan, tidak boleh dihapus.
+* R12: Histori RFC, activity log, dan bukti tidak pernah dihapus.
+* R13: Tidak ada impersonation.
+* R14: Satu akun satu role (`syncRoles`). Role yang boleh diberikan lewat UI: Pemohon, Change Manager, Tim Rilis. Perubahan dari atau ke Tim Rilis hanya lewat alur akun Tim Rilis.
+* R15: Change Manager aktif terakhir tidak boleh dinonaktifkan, dihapus, atau diubah rolenya.
+* R16: Akun terhapus atau nonaktif tidak bisa login. Akun yang dipulihkan kembali nonaktif dan harus diaktifkan eksplisit.
+
+## Keputusan sementara Super Admin (menunggu konfirmasi mentor)
+
+* Role Admin: `users.manage` sudah dicabut dan role Admin dihapus (bukan lagi sekadar peninggalan).
+* 2FA Super Admin: tidak dikerjakan; tidak menambah paket.
+* Register Pemohon: tetap langsung aktif.
+* Email dan NIP akun terhapus: tetap terkunci; akun dipulihkan, bukan didaftar ulang.
+* Jumlah maksimal Super Admin: 3 (`config('account.max_super_admins')`).
+* Pembuatan akun: kata sandi sementara tampil sekali (bukan undangan email).
+* Cakupan tema Sky Blue/Cloudy White: hanya halaman Super Admin.
+* Batas tidak aktif sesi Super Admin: 30 menit (`config('account.super_admin_idle_minutes')`).
+* Ambang akun dorman: 60 hari (`config('account.dormant_days')`).
+
 ## Menunggu konfirmasi mentor
 
 1. Istilah "Rollback" pada hasil implementasi sudah diputuskan dihapus dari pilihan laporan baru; "Mekanisme rollback" tetap dipertahankan pada form analisis risiko sebagai rencana pemulihan teknis.
 2. CAB: perlu fitur di aplikasi (tanggal, peserta, hasil) atau cukup proses di luar aplikasi?
-3. Siapa yang membuat akun Tim Rilis dan menonaktifkan akun bermasalah?
+3. Siapa yang membuat akun Tim Rilis dan menonaktifkan akun bermasalah? **Sudah dijawab:** akun Tim Rilis dibuat dan dinonaktifkan oleh Super Admin (rencana T3).
 4. Dokumen asli kedua template PDF dari mentor (isi tidak boleh dikarang).
 5. PDF hasil RFC: boleh menambah pustaka PDF, atau cukup halaman cetak?
 Keputusan sementara: memakai dompdf; view `pdf/rfc-result.blade.php` dapat dipakai sebagai halaman cetak jika pustaka tidak disetujui mentor.

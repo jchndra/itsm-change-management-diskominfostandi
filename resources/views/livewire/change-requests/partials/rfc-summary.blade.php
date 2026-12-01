@@ -12,7 +12,7 @@
         || filled($rfc->priority)
         || filled($serviceCategory)
         || filled($rfc->category)
-        || filled($rfc->admin_note);
+        || filled($rfc->verification_note);
     $attachments = $rfc->relationLoaded('attachments') ? $rfc->attachments : $rfc->attachments()->get();
 @endphp
 
@@ -135,10 +135,10 @@
                     </div>
                 @endif
             </div>
-            @if (filled($rfc->admin_note))
+            @if (filled($rfc->verification_note))
                 <div class="text-xs">
                     <p class="font-semibold text-slate-500">Catatan Pemeriksaan Awal</p>
-                    <p class="mt-1 whitespace-pre-wrap leading-relaxed text-slate-700">{{ $rfc->admin_note }}</p>
+                    <p class="mt-1 whitespace-pre-wrap leading-relaxed text-slate-700">{{ $rfc->verification_note }}</p>
                 </div>
             @endif
         </div>

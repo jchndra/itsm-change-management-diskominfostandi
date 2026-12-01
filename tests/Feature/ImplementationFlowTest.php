@@ -463,7 +463,7 @@ test('validasi menolak lebih dari lima berkas bukti', function () {
 
 test('pemohon, admin, dan change manager mendapat 403 di halaman implementasi', function () {
     $requester = implementationUser('Pemohon');
-    $admin = implementationUser('Admin');
+    $admin = implementationUser('Change Manager');
     $cm = implementationUser('Change Manager');
     $rfc = implementationRfc(RfcStatus::APPROVED, $requester);
 
@@ -718,7 +718,7 @@ test('tombol catat implementasi hanya untuk Tim Rilis yang ditugaskan dan CM mem
     expect(Route::has('change-requests.upload-evidence'))->toBeFalse();
 
     $cm = implementationUser('Change Manager');
-    $admin = implementationUser('Admin');
+    $admin = implementationUser('Change Manager');
     $requester = implementationUser('Pemohon');
     $approved = implementationRfc(RfcStatus::APPROVED, $requester);
     $team = implementationReleaseTeamActor($approved);
@@ -1052,10 +1052,11 @@ test('RFC failed yang ditutup mencatat outcome unsuccessful', function () {
         ->and(data_get($activity->properties, 'implementation_result'))->toBe(ImplementationResult::FAILED->value);
 });
 
-test('Pemohon dan Admin mendapat 403 di halaman evaluasi dan penutupan serta tidak melihat tombol', function () {
+test('Pemohon dan Super Admin mendapat 403 di halaman evaluasi dan penutupan serta tidak melihat catatan internal', function () {
     $cm = implementationUser('Change Manager');
     $requester = implementationUser('Pemohon');
-    $admin = implementationUser('Admin');
+    $admin = implementationUser('Super Admin');
+    $staff = implementationUser('Change Manager');
 
     $pending = implementationRfc(RfcStatus::IMPLEMENTED, $requester);
     implementationRecordRow($pending, $cm);
@@ -1077,10 +1078,7 @@ test('Pemohon dan Admin mendapat 403 di halaman evaluasi dan penutupan serta tid
 
     $this->actingAs($admin);
 
-    Livewire::test(ShowChangeRequest::class, ['rfc' => $pending->fresh()])
-        ->assertOk()
-        ->assertDontSee('Catat Evaluasi')
-        ->assertDontSee('Tutup RFC');
+    $this->get(route('change-requests.show', $pending->fresh()))->assertForbidden();
 
     $closureNotes = 'Catatan penutupan internal yang hanya untuk staf.';
     $closed = app(RfcClosureService::class)->close($evaluated->fresh(), $cm, $closureNotes);
@@ -1095,7 +1093,7 @@ test('Pemohon dan Admin mendapat 403 di halaman evaluasi dan penutupan serta tid
         ->assertDontSee($evaluationNotes)
         ->assertDontSee($closureNotes);
 
-    $this->actingAs($admin);
+    $this->actingAs($staff);
 
     Livewire::test(ShowChangeRequest::class, ['rfc' => $closed])
         ->assertOk()

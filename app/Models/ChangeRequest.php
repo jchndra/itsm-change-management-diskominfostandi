@@ -44,7 +44,7 @@ class ChangeRequest extends Model
         'emergency_unconfirmed',
         'priority',
         'category',
-        'admin_note',
+        'verification_note',
         'ticket_created_at',
         'ticket_created_by_id',
         'rejection_note',
@@ -333,10 +333,10 @@ class ChangeRequest extends Model
                 'stage' => 'revisi',
                 'legacy' => false,
             ],
-            RfcStatus::SUBMITTED, RfcStatus::RETURNED_TO_ADMIN => [
-                'role' => 'Admin',
+            RfcStatus::SUBMITTED, RfcStatus::RETURNED_TO_VERIFIER => [
+                'role' => 'Change Manager',
                 'stage' => 'pemeriksaan',
-                'legacy' => true,
+                'legacy' => false,
             ],
             RfcStatus::TICKET_CREATED => [
                 'role' => 'Change Manager',

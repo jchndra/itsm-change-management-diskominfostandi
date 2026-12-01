@@ -31,8 +31,8 @@ beforeEach(function () {
     $this->cmKedua = User::factory()->create(['name' => 'CM Kedua Diskusi', 'is_active' => true]);
     $this->cmKedua->assignRole('Change Manager');
 
-    $this->admin = User::factory()->create(['name' => 'Admin Diskusi', 'is_active' => true]);
-    $this->admin->assignRole('Admin');
+    $this->admin = User::factory()->create(['name' => 'Super Admin Diskusi', 'is_active' => true]);
+    $this->admin->assignRole('Super Admin');
 
     $this->timRilis = User::factory()->create(['name' => 'Tim Rilis Diskusi', 'is_active' => true]);
     $this->timRilis->assignRole('Tim Rilis');
@@ -84,7 +84,7 @@ it('mengizinkan Pemohon pemilik, Change Manager, dan Tim Rilis tertugas menulis 
     expect($rfc->comments()->count())->toBe(4);
 });
 
-it('menolak Tim Rilis tak tertugas, Pemohon lain, Admin, dan tamu untuk menulis', function () {
+it('menolak Tim Rilis tak tertugas, Pemohon lain, Super Admin, dan tamu untuk menulis', function () {
     $rfc = ($this->makeRfc)();
     ($this->assignRelease)($rfc);
 
@@ -105,21 +105,18 @@ it('menolak Tim Rilis tak tertugas, Pemohon lain, Admin, dan tamu untuk menulis'
     expect($rfc->comments()->count())->toBe(0);
 });
 
-it('memberi Admin akses baca diskusi tanpa hak menulis', function () {
+it('menolak Super Admin membaca diskusi RFC', function () {
     $rfc = ($this->makeRfc)();
 
     app(RfcCommentService::class)->add($rfc, $this->pemohon, 'Komentar publik terlihat.');
 
-    expect(Gate::forUser($this->admin)->allows('view', $rfc))->toBeTrue()
+    expect(Gate::forUser($this->admin)->allows('view', $rfc))->toBeFalse()
         ->and(Gate::forUser($this->admin)->allows('comment', $rfc))->toBeFalse();
 
     $this->actingAs($this->admin);
 
     Livewire::test(Discussion::class, ['rfc' => $rfc->fresh()])
-        ->assertOk()
-        ->assertSee('Komentar publik terlihat.')
-        ->assertDontSee('Catatan internal (tidak terlihat Pemohon)')
-        ->assertSee('Hanya Pemohon, Change Manager, dan Tim Rilis yang ditugaskan yang dapat menulis komentar.');
+        ->assertForbidden();
 });
 
 it('menyembunyikan catatan internal dari Pemohon tetapi terlihat staf dan Tim Rilis', function () {
@@ -137,7 +134,7 @@ it('menyembunyikan catatan internal dari Pemohon tetapi terlihat staf dan Tim Ri
         ->assertDontSee($internalBody)
         ->assertSee('Belum ada komentar.');
 
-    foreach ([$this->cm, $this->timRilis, $this->admin] as $reader) {
+    foreach ([$this->cm, $this->timRilis] as $reader) {
         $this->actingAs($reader);
 
         Livewire::test(Discussion::class, ['rfc' => $rfc->fresh()])

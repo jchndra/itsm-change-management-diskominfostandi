@@ -44,7 +44,7 @@ test('pengguna dapat berhasil login dengan kredensial valid', function () {
     $this->assertAuthenticatedAs($user);
 });
 
-test('admin diarahkan ke dashboard admin setelah login', function () {
+test('super admin diarahkan ke dashboard Super Admin setelah login', function () {
     $this->seed(PermissionSeeder::class);
 
     $admin = User::factory()->create([
@@ -52,14 +52,14 @@ test('admin diarahkan ke dashboard admin setelah login', function () {
         'password' => bcrypt('secret123'),
         'is_active' => true,
     ]);
-    $admin->assignRole('Admin');
+    $admin->assignRole('Super Admin');
 
     Livewire::test(Login::class)
         ->set('email', 'admin@paraf.local')
         ->set('password', 'secret123')
         ->call('login')
         ->assertHasNoErrors()
-        ->assertRedirect('/admin/dashboard');
+        ->assertRedirect('/super-admin/dashboard');
 
     $this->assertAuthenticatedAs($admin);
 });
@@ -92,8 +92,8 @@ test('pengguna diarahkan ke dashboard sesuai izin setelah login', function (arra
 })->with([
     'pemohon' => [['Pemohon'], [], '/requester/dashboard'],
     'change manager' => [['Change Manager'], [], '/change-manager/dashboard'],
-    'super admin' => [['Super Admin'], [], '/change-manager/dashboard'],
-    'akun dua peran' => [['Admin', 'Change Manager'], [], '/change-manager/dashboard'],
+    'super admin' => [['Super Admin'], [], '/super-admin/dashboard'],
+    'akun dua peran' => [['Super Admin', 'Change Manager'], [], '/super-admin/dashboard'],
     'staf tanpa izin dashboard' => [[], ['rfc.view_all'], '/change-requests'],
 ]);
 

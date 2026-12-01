@@ -56,9 +56,9 @@ class ReleaseTeamAccountLinker
                     throw new ReleaseTeamAccountException('Akun yang dipilih tidak aktif.');
                 }
 
-                if ($lockedUser->hasAnyRole(['Admin', 'Change Manager', 'Super Admin'])) {
+                if ($lockedUser->hasAnyRole(['Change Manager', 'Super Admin'])) {
                     throw new ReleaseTeamAccountException(
-                        'Akun dengan role Admin, Change Manager, atau Super Admin tidak dapat ditautkan sebagai Tim Rilis.'
+                        'Akun dengan role Change Manager atau Super Admin tidak dapat ditautkan sebagai Tim Rilis.'
                     );
                 }
 

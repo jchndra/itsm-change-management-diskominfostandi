@@ -185,8 +185,8 @@ it('mengabaikan parameter bulan yang tidak valid dan kembali ke bulan berjalan',
         ->assertSee('November 2026');
 });
 
-it('menolak Admin dan Super Admin dengan 403', function () {
-    foreach (['Admin', 'Super Admin'] as $role) {
+it('menolak Pemohon dan Super Admin dengan 403', function () {
+    foreach (['Pemohon', 'Super Admin'] as $role) {
         $user = User::factory()->create(['is_active' => true]);
         $user->assignRole($role);
 

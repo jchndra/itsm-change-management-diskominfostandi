@@ -52,24 +52,24 @@ it('tetap menandai menu RFC Saya sebagai aktif pada detail RFC', function () {
         ->and(sidebarActiveLink($html, route('change-requests.deletions.index')))->toBeFalse();
 });
 
-it('hanya menandai menu Dashboard Admin aktif pada dashboard admin', function () {
+it('hanya menandai menu Ringkasan Akun aktif pada dashboard Super Admin', function () {
     $user = User::factory()->create();
-    $user->assignRole(['Admin', 'Change Manager']);
+    $user->assignRole('Super Admin');
 
     $html = $this->actingAs($user)
-        ->get(route('admin.dashboard'))
+        ->get(route('super-admin.dashboard'))
         ->assertOk()
         ->getContent();
 
     expect(substr_count($html, 'aria-current="page"'))->toBe(1)
-        ->and(sidebarActiveLink($html, route('admin.dashboard')))->toBeTrue()
+        ->and(sidebarActiveLink($html, route('super-admin.dashboard')))->toBeTrue()
         ->and(sidebarActiveLink($html, route('change-manager.dashboard')))->toBeFalse()
         ->and(sidebarActiveLink($html, route('change-requests.index')))->toBeFalse();
 });
 
 it('hanya menandai menu Dashboard Change Manager aktif pada dashboard change manager', function () {
     $user = User::factory()->create();
-    $user->assignRole(['Admin', 'Change Manager']);
+    $user->assignRole(['Change Manager', 'Change Manager']);
 
     $html = $this->actingAs($user)
         ->get(route('change-manager.dashboard'))
@@ -78,7 +78,7 @@ it('hanya menandai menu Dashboard Change Manager aktif pada dashboard change man
 
     expect(substr_count($html, 'aria-current="page"'))->toBe(1)
         ->and(sidebarActiveLink($html, route('change-manager.dashboard')))->toBeTrue()
-        ->and(sidebarActiveLink($html, route('admin.dashboard')))->toBeFalse()
+        ->and(sidebarActiveLink($html, route('super-admin.dashboard')))->toBeFalse()
         ->and(sidebarActiveLink($html, route('change-requests.index')))->toBeFalse();
 });
 
@@ -113,7 +113,7 @@ it('menandai menu Daftar RFC aktif pada detail RFC staf', function () {
 
 it('tidak menandai menu Buat Tiket Change maupun Daftar RFC pada antrean masuk', function () {
     $admin = User::factory()->create();
-    $admin->assignRole('Admin');
+    $admin->assignRole('Change Manager');
 
     $html = $this->actingAs($admin)
         ->get(route('change-requests.index', ['queue' => 'incoming']))

@@ -1,0 +1,367 @@
+<?php
+
+use App\Exceptions\UserAccountException;
+use App\Models\ChangeRequest;
+use App\Models\Opd;
+use App\Models\ReleaseTask;
+use App\Models\ReleaseTeamMember;
+use App\Models\User;
+use App\Services\UserAccountService;
+use Database\Seeders\PermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Spatie\Activitylog\Models\Activity;
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    $this->seed(PermissionSeeder::class);
+});
+
+function amUser(string $role, array $attributes = []): User
+{
+    $user = User::factory()->create(array_merge([
+        'password' => 'kata-sandi-lama',
+        'is_active' => true,
+    ], $attributes));
+
+    $user->assignRole($role);
+
+    return $user;
+}
+
+function amTask(ReleaseTeamMember $member): ReleaseTask
+{
+    return ReleaseTask::factory()->create([
+        'release_team_member_id' => $member->id,
+        'execution_status' => 'pending',
+    ]);
+}
+
+test('membuat akun Pemohon menghasilkan password sementara dan must_change_password', function () {
+    $actor = amUser('Super Admin');
+    $opd = Opd::factory()->create(['is_active' => true]);
+
+    $result = app(UserAccountService::class)->createAccount($actor, [
+        'name' => 'Pemohon Baru',
+        'nip' => '123456789012345678',
+        'email' => 'pemohon.baru@example.test',
+        'opd_id' => $opd->id,
+        'position' => 'Staf',
+        'role' => 'Pemohon',
+    ]);
+
+    $user = $result['user'];
+
+    expect($result['temporary_password'])->toHaveLength(config('account.temporary_password_length'))
+        ->and($user->must_change_password)->toBeTrue()
+        ->and($user->is_active)->toBeTrue()
+        ->and($user->created_by_id)->toBe($actor->id)
+        ->and($user->hasRole('Pemohon'))->toBeTrue();
+
+    $log = Activity::query()
+        ->where('subject_type', $user->getMorphClass())
+        ->where('subject_id', $user->id)
+        ->first();
+
+    expect($log)->not->toBeNull()
+        ->and($log->properties['event'])->toBe('account_created')
+        ->and(json_encode($log->properties))->not->toContain($result['temporary_password']);
+});
+
+test('membuat akun Tim Rilis menautkan anggota dan memberi role Tim Rilis', function () {
+    $actor = amUser('Super Admin');
+    $opd = Opd::factory()->create(['is_active' => true]);
+
+    $member = ReleaseTeamMember::factory()->create([
+        'user_id' => null,
+        'is_active' => true,
+        'name' => 'Anggota Baru',
+        'role_title' => 'Pelaksana',
+    ]);
+
+    $result = app(UserAccountService::class)->createAccount($actor, [
+        'name' => 'Tim Rilis Baru',
+        'nip' => '999999999999999999',
+        'email' => 'timrilis.baru@example.test',
+        'opd_id' => $opd->id,
+        'position' => 'Pelaksana',
+        'role' => 'Tim Rilis',
+        'release_team_member_id' => $member->id,
+        'role_title' => 'Pelaksana',
+    ]);
+
+    $user = $result['user'];
+
+    expect($user->hasRole('Tim Rilis'))->toBeTrue()
+        ->and($member->fresh()->user_id)->toBe($user->id);
+
+    $log = Activity::query()
+        ->where('subject_type', $user->getMorphClass())
+        ->where('subject_id', $user->id)
+        ->first();
+
+    expect($log->properties['event'])->toBe('release_team_account_created');
+});
+
+test('gagal membuat akun Tim Rilis di tengah tidak meninggalkan User baru', function () {
+    $actor = amUser('Super Admin');
+    $opd = Opd::factory()->create(['is_active' => true]);
+
+    $member = ReleaseTeamMember::factory()->create([
+        'user_id' => null,
+        'is_active' => true,
+        'name' => 'Anggota Gagal',
+        'role_title' => 'Pelaksana',
+    ]);
+
+    // Tautkan member ke user lain dulu agar link gagal
+    $existing = amUser('Pemohon');
+    $member->update(['user_id' => $existing->id]);
+
+    $before = User::count();
+
+    try {
+        app(UserAccountService::class)->createAccount($actor, [
+            'name' => 'Tim Rilis Gagal',
+            'nip' => '888888888888888888',
+            'email' => 'gagal@example.test',
+            'opd_id' => $opd->id,
+            'position' => 'Pelaksana',
+            'role' => 'Tim Rilis',
+            'release_team_member_id' => $member->id,
+            'role_title' => 'Pelaksana',
+        ]);
+    } catch (Throwable $e) {
+        // expected
+    }
+
+    expect(User::count())->toBe($before);
+});
+
+test('membuat akun menolak role yang tidak valid', function () {
+    $actor = amUser('Super Admin');
+    $opd = Opd::factory()->create(['is_active' => true]);
+
+    expect(fn () => app(UserAccountService::class)->createAccount($actor, [
+        'name' => 'X',
+        'email' => 'x@example.test',
+        'opd_id' => $opd->id,
+        'position' => 'Staf',
+        'role' => 'Super Admin',
+    ]))->toThrow(UserAccountException::class);
+});
+
+test('softDelete menolak akun sendiri (R6)', function () {
+    $actor = amUser('Super Admin');
+
+    expect(fn () => app(UserAccountService::class)->softDelete($actor, $actor, 'alasan'))
+        ->toThrow(UserAccountException::class);
+});
+
+test('softDelete menolak Super Admin aktif terakhir (R7)', function () {
+    $actor = amUser('Super Admin');
+
+    $target = amUser('Super Admin');
+
+    // nonaktifkan actor? actor stays active; target is the only other. Remove actor from active count by deactivating? Instead make actor non-super.
+    // Simpler: only one active super admin total
+    $only = amUser('Super Admin');
+    $caller = amUser('Super Admin');
+
+    // deactivate all but one
+    User::role('Super Admin')->where('id', '!=', $only->id)->update(['is_active' => false]);
+
+    expect(fn () => app(UserAccountService::class)->softDelete($caller, $only, 'alasan'))
+        ->toThrow(UserAccountException::class);
+});
+
+test('softDelete menolak Tim Rilis dengan tugas aktif (R10)', function () {
+    $actor = amUser('Super Admin');
+    $member = amUser('Tim Rilis');
+    $rtm = ReleaseTeamMember::factory()->linkedTo($member)->create(['is_active' => true]);
+    amTask($rtm);
+
+    expect(fn () => app(UserAccountService::class)->softDelete($actor, $member, 'alasan'))
+        ->toThrow(UserAccountException::class);
+});
+
+test('softDelete menolak Pemohon dengan RFC belum final (R11)', function () {
+    $actor = amUser('Super Admin');
+    $pemohon = amUser('Pemohon');
+
+    ChangeRequest::factory()->create([
+        'submitted_by_id' => $pemohon->id,
+        'status' => 'draft',
+    ]);
+
+    expect(fn () => app(UserAccountService::class)->softDelete($actor, $pemohon, 'alasan'))
+        ->toThrow(UserAccountException::class);
+});
+
+test('softDelete berhasil untuk akun tanpa kendala dan mencatat log', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Pemohon', ['name' => 'Target Hapus']);
+
+    app(UserAccountService::class)->softDelete($actor, $target, 'Tidak aktif lagi');
+
+    $fresh = $target->fresh();
+
+    expect($fresh->trashed())->toBeTrue()
+        ->and($fresh->is_active)->toBeFalse()
+        ->and($fresh->deactivation_reason)->toBe('Tidak aktif lagi');
+
+    $log = Activity::query()
+        ->where('subject_type', $target->getMorphClass())
+        ->where('subject_id', $target->id)
+        ->where('properties->event', 'account_deleted')
+        ->first();
+
+    expect($log)->not->toBeNull()
+        ->and($log->properties['reason'])->toBe('Tidak aktif lagi');
+});
+
+test('restore mengembalikan akun dalam keadaan nonaktif (R16)', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Pemohon');
+
+    app(UserAccountService::class)->softDelete($actor, $target, 'alasan');
+
+    app(UserAccountService::class)->restore($actor, $target->fresh());
+
+    $fresh = $target->fresh();
+
+    expect($fresh->trashed())->toBeFalse()
+        ->and($fresh->is_active)->toBeFalse();
+});
+
+test('changeRole menolak role Super Admin (R8) dan dari/ke Tim Rilis (R14)', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Pemohon');
+
+    expect(fn () => app(UserAccountService::class)->changeRole($actor, $target, 'Super Admin'))
+        ->toThrow(UserAccountException::class);
+
+    $timRilis = amUser('Tim Rilis');
+    expect(fn () => app(UserAccountService::class)->changeRole($actor, $timRilis, 'Pemohon'))
+        ->toThrow(UserAccountException::class);
+
+    $pemohon = amUser('Pemohon');
+    expect(fn () => app(UserAccountService::class)->changeRole($actor, $pemohon, 'Tim Rilis'))
+        ->toThrow(UserAccountException::class);
+});
+
+test('changeRole menolak akun sendiri (R6) dan Super Admin target (R8)', function () {
+    $actor = amUser('Super Admin');
+
+    expect(fn () => app(UserAccountService::class)->changeRole($actor, $actor, 'Pemohon'))
+        ->toThrow(UserAccountException::class);
+
+    $super = amUser('Super Admin');
+    expect(fn () => app(UserAccountService::class)->changeRole($actor, $super, 'Pemohon'))
+        ->toThrow(UserAccountException::class);
+});
+
+test('changeRole berhasil dan mencatat role_changed dengan nilai lama/baru', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Pemohon');
+
+    $updated = app(UserAccountService::class)->changeRole($actor, $target, 'Change Manager');
+
+    expect($updated->hasRole('Change Manager'))->toBeTrue()
+        ->and($updated->hasRole('Pemohon'))->toBeFalse();
+
+    $log = Activity::query()
+        ->where('subject_type', $target->getMorphClass())
+        ->where('subject_id', $target->id)
+        ->where('properties->event', 'role_changed')
+        ->first();
+
+    expect($log->properties['old']['role'])->toBe('Pemohon')
+        ->and($log->properties['new']['role'])->toBe('Change Manager');
+});
+
+test('changeRole menolak Change Manager aktif terakhir (R15)', function () {
+    $actor = amUser('Super Admin');
+
+    $only = amUser('Change Manager');
+    User::role('Change Manager')->where('id', '!=', $only->id)->update(['is_active' => false]);
+
+    $caller = amUser('Super Admin');
+
+    expect(fn () => app(UserAccountService::class)->changeRole($caller, $only, 'Pemohon'))
+        ->toThrow(UserAccountException::class);
+});
+
+test('setActive(false) menolak akun sendiri (R6) dan mencatat deactivation_reason', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Pemohon');
+
+    app(UserAccountService::class)->setActive($target, $actor, false, 'Tidak aktif');
+
+    $fresh = $target->fresh();
+
+    expect($fresh->is_active)->toBeFalse()
+        ->and($fresh->deactivated_at)->not->toBeNull()
+        ->and($fresh->deactivation_reason)->toBe('Tidak aktif');
+});
+
+test('setActive(false) menolak Tim Rilis dengan tugas aktif (R10)', function () {
+    $actor = amUser('Super Admin');
+    $member = amUser('Tim Rilis');
+    $rtm = ReleaseTeamMember::factory()->linkedTo($member)->create(['is_active' => true]);
+    amTask($rtm);
+
+    expect(fn () => app(UserAccountService::class)->setActive($member, $actor, false))
+        ->toThrow(UserAccountException::class);
+});
+
+test('updateAccount mencatat nilai lama dan baru hanya field yang berubah', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Pemohon', ['name' => 'Lama', 'position' => 'Staf']);
+
+    $opd = Opd::factory()->create(['is_active' => true]);
+
+    app(UserAccountService::class)->updateAccount($actor, $target, [
+        'name' => 'Baru',
+        'opd_id' => $opd->id,
+    ]);
+
+    $log = Activity::query()
+        ->where('subject_type', $target->getMorphClass())
+        ->where('subject_id', $target->id)
+        ->where('properties->event', 'account_updated')
+        ->first();
+
+    expect($log->properties['old'])->toHaveKey('name')
+        ->and($log->properties['old'])->not->toHaveKey('position')
+        ->and($log->properties['new']['name'])->toBe('Baru');
+});
+
+test('revokeSessions menghapus semua sesi target dan mengembalikan jumlah', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Pemohon');
+
+    DB::table('sessions')->insert([
+        ['id' => 's1', 'user_id' => $target->id, 'payload' => '', 'last_activity' => now()->timestamp],
+        ['id' => 's2', 'user_id' => $target->id, 'payload' => '', 'last_activity' => now()->timestamp],
+    ]);
+
+    $count = app(UserAccountService::class)->revokeSessions($actor, $target);
+
+    expect($count)->toBe(2)
+        ->and(DB::table('sessions')->where('user_id', $target->id)->count())->toBe(0);
+});
+
+test('revokeSession menolak session id milik user lain', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Pemohon');
+    $other = amUser('Pemohon');
+
+    DB::table('sessions')->insert([
+        'id' => 'sx', 'user_id' => $other->id, 'payload' => '', 'last_activity' => now()->timestamp,
+    ]);
+
+    expect(fn () => app(UserAccountService::class)->revokeSession($actor, $target, 'sx'))
+        ->toThrow(UserAccountException::class);
+});

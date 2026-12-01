@@ -12,10 +12,15 @@ use App\Services\RfcHistoryService;
 use Database\Seeders\DemoRfcSeeder;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    // Kunci waktu di tengah bulan agar data demo relatif terhadap "hari ini"
+    // tidak bergeser ke bulan sebelumnya ketika suite dijalankan pada awal bulan.
+    Carbon::setTestNow(Carbon::create(2026, 6, 20, 9, 0, 0));
+
     $this->seed(PermissionSeeder::class);
 
     $opd = Opd::factory()->create(['code' => 'PD01']);
@@ -27,7 +32,7 @@ beforeEach(function () {
     $this->pemohon->assignRole('Pemohon');
 
     $admin = User::factory()->create(['is_active' => true]);
-    $admin->assignRole('Admin');
+    $admin->assignRole('Super Admin');
 
     $manager = User::factory()->create(['is_active' => true]);
     $manager->assignRole('Change Manager');
@@ -51,6 +56,10 @@ beforeEach(function () {
     });
 
     $this->seed(DemoRfcSeeder::class);
+});
+
+afterEach(function () {
+    Carbon::setTestNow();
 });
 
 it('membuat RFC demo untuk seluruh status dengan pemilik akun Pemohon', function () {
@@ -132,8 +141,8 @@ it('menampilkan dashboard setiap peran tanpa galat', function () {
         ->get(route('change-manager.dashboard'))
         ->assertOk();
 
-    $this->actingAs(User::role('Admin')->first())
-        ->get(route('admin.dashboard'))
+    $this->actingAs(User::role('Super Admin')->first())
+        ->get(route('super-admin.dashboard'))
         ->assertOk();
 
     $this->actingAs($this->pemohon)

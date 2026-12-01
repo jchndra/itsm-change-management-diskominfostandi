@@ -31,8 +31,10 @@ class AppServiceProvider extends ServiceProvider
         // memiliki permission eksplisit, dan aturan bisnis tetap ditegakkan di
         // policy, service, serta state machine.
 
-        Gate::define('viewAdminDashboard', function (User $user): bool {
-            return $user->can('rfc.review_completeness');
+        // Dashboard pengelolaan akun hanya untuk akun ber-role Super Admin yang
+        // benar-benar memegang permission users.manage.
+        Gate::define('viewSuperAdminDashboard', function (User $user): bool {
+            return $user->hasRole('Super Admin') && $user->can('users.manage');
         });
 
         Gate::define('viewChangeManagerDashboard', function (User $user): bool {

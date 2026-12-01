@@ -28,7 +28,7 @@ beforeEach(function () {
     $this->pemohonLain->assignRole('Pemohon');
 
     $this->admin = User::factory()->create(['name' => 'Admin Pembatalan']);
-    $this->admin->assignRole('Admin');
+    $this->admin->assignRole('Change Manager');
 
     $this->application = Application::factory()->create();
 
@@ -146,7 +146,7 @@ it('menolak pembatalan untuk RFC dengan status selain draft dan needs_revision',
     $statuses = [
         RfcStatus::SUBMITTED,
         RfcStatus::TICKET_CREATED,
-        RfcStatus::RETURNED_TO_ADMIN,
+        RfcStatus::RETURNED_TO_VERIFIER,
         RfcStatus::APPROVED,
         RfcStatus::IN_PROGRESS,
         RfcStatus::IMPLEMENTED,

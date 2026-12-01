@@ -276,7 +276,7 @@ class ChangeRequestPolicy
             return true;
         }
 
-        return $user->hasRole('Admin') || $user->hasPermissionTo('rfc.view_all');
+        return $user->hasPermissionTo('rfc.view_all');
     }
 
     /**

@@ -102,7 +102,7 @@ it('tidak meninggalkan salinan dokumen rfc di direktori publik', function () {
 
 it('mengizinkan staf yang berhak mengunduh dokumen rfc', function () {
     $admin = User::factory()->create();
-    $admin->assignRole('Admin');
+    $admin->assignRole('Change Manager');
 
     $this->actingAs($admin)
         ->get(route('rfc-documents.download', ['document' => 'analisis-dampak-teknis', 'download' => 'template-diskominfostandi']))

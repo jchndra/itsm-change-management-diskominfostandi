@@ -19,38 +19,7 @@ class DashboardMetricsService
 {
     private const PERIOD_DAYS = 30;
 
-    /**
-     * Ringkasan data nyata untuk Dashboard Admin.
-     *
-     * @return array<string, mixed>
-     */
-    public function adminOverview(?Carbon $now = null): array
-    {
-        $now = ($now ?? now())->copy()->timezone(config('app.timezone'));
-        $periodStart = $this->periodStart($now);
-        $periodEnd = $now->copy();
-
-        $statusCounts = $this->statusCounts();
-        $ticketsCreated = $this->ticketsCreatedMetrics($periodStart, $periodEnd);
-        $rejected = $this->rejectedMetrics($periodStart, $periodEnd);
-
-        return [
-            'waiting_ticket' => (int) ($statusCounts[RfcStatus::SUBMITTED->value] ?? 0)
-                + (int) ($statusCounts[RfcStatus::RETURNED_TO_ADMIN->value] ?? 0),
-            'returned_to_admin' => (int) ($statusCounts[RfcStatus::RETURNED_TO_ADMIN->value] ?? 0),
-            'needs_revision' => (int) ($statusCounts[RfcStatus::NEEDS_REVISION->value] ?? 0),
-            'tickets_created' => $ticketsCreated,
-            'rejected' => $rejected,
-            'queue' => $this->incomingQueue($now),
-            'trend' => $this->trend($periodStart, $periodEnd),
-            'distribution' => $this->statusDistribution($statusCounts),
-            'activities' => $this->recentActivities(),
-            'quality' => $this->ticketNumberQuality(),
-        ];
-    }
-
-    /**
-     * Ringkasan data nyata untuk Dashboard Change Manager.
+    /**`n     * Ringkasan data nyata untuk Dashboard Change Manager.
      *
      * @return array{
      *     pending_review: int,
@@ -121,7 +90,7 @@ class DashboardMetricsService
             'release_team_distribution' => $this->releaseTeamDistribution(),
             'activities' => $this->recentActivities([
                 RfcStatus::TICKET_CREATED->value,
-                RfcStatus::RETURNED_TO_ADMIN->value,
+                RfcStatus::RETURNED_TO_VERIFIER->value,
                 RfcStatus::APPROVED->value,
                 RfcStatus::IN_PROGRESS->value,
                 RfcStatus::IMPLEMENTED->value,
@@ -496,7 +465,7 @@ class DashboardMetricsService
     private function rejectedMetrics(Carbon $start, Carbon $end): array
     {
         $emptyBreakdown = [
-            ['key' => 'admin', 'label' => 'Admin', 'count' => 0],
+            ['key' => 'verifier', 'label' => 'Verifikator', 'count' => 0],
             ['key' => 'change_manager', 'label' => 'Change Manager', 'count' => 0],
             ['key' => 'unattributed', 'label' => 'Tidak teratribusi', 'count' => 0],
         ];
@@ -528,7 +497,7 @@ class DashboardMetricsService
         $current = 0;
         $previous = 0;
         $breakdown = [
-            'admin' => 0,
+            'verifier' => 0,
             'change_manager' => 0,
             'unattributed' => 0,
         ];
@@ -548,8 +517,8 @@ class DashboardMetricsService
                 );
                 $oldStatus = RfcStatus::fromValue(data_get($attribution?->properties, 'old_status'));
 
-                if (in_array($oldStatus, [RfcStatus::SUBMITTED, RfcStatus::RETURNED_TO_ADMIN], true)) {
-                    $breakdown['admin']++;
+                if (in_array($oldStatus, [RfcStatus::SUBMITTED, RfcStatus::RETURNED_TO_VERIFIER], true)) {
+                    $breakdown['verifier']++;
                 } elseif ($oldStatus === RfcStatus::TICKET_CREATED) {
                     $breakdown['change_manager']++;
                 } else {
@@ -565,7 +534,7 @@ class DashboardMetricsService
             'previous' => $previous,
             'change_percent' => $this->percentChange($current, $previous),
             'breakdown' => [
-                ['key' => 'admin', 'label' => 'Admin', 'count' => $breakdown['admin']],
+                ['key' => 'verifier', 'label' => 'Verifikator', 'count' => $breakdown['verifier']],
                 ['key' => 'change_manager', 'label' => 'Change Manager', 'count' => $breakdown['change_manager']],
                 ['key' => 'unattributed', 'label' => 'Tidak teratribusi', 'count' => $breakdown['unattributed']],
             ],
@@ -856,7 +825,7 @@ class DashboardMetricsService
         $rfcs = ChangeRequest::query()
             ->whereIn('status', [
                 RfcStatus::SUBMITTED->value,
-                RfcStatus::RETURNED_TO_ADMIN->value,
+                RfcStatus::RETURNED_TO_VERIFIER->value,
             ])
             ->with([
                 'submittedBy:id,name,opd_id',
@@ -874,8 +843,8 @@ class DashboardMetricsService
             ]);
 
         $latestReturns = $this->latestTransitionTimes(
-            $rfcs->where('status', RfcStatus::RETURNED_TO_ADMIN->value)->pluck('id'),
-            [RfcStatus::RETURNED_TO_ADMIN->value],
+            $rfcs->where('status', RfcStatus::RETURNED_TO_VERIFIER->value)->pluck('id'),
+            [RfcStatus::RETURNED_TO_VERIFIER->value],
         );
 
         $timezone = config('app.timezone');
@@ -883,7 +852,7 @@ class DashboardMetricsService
         return $rfcs
             ->map(function (ChangeRequest $rfc) use ($latestReturns, $now, $timezone): array {
                 $status = RfcStatus::fromValue($rfc->status);
-                $waitingSince = $status === RfcStatus::RETURNED_TO_ADMIN
+                $waitingSince = $status === RfcStatus::RETURNED_TO_VERIFIER
                     ? ($latestReturns->get($rfc->id)?->created_at ?? $rfc->updated_at)
                     : $rfc->created_at;
 
@@ -939,7 +908,7 @@ class DashboardMetricsService
     {
         return match (RfcStatus::fromValue($status)) {
             RfcStatus::TICKET_CREATED => 'Sedang Ditinjau (Tiket)',
-            RfcStatus::RETURNED_TO_ADMIN => 'Dikembalikan ke Admin',
+            RfcStatus::RETURNED_TO_VERIFIER => 'Dikembalikan ke Verifikator',
             default => RfcStatus::labelFor($status),
         };
     }
@@ -1009,7 +978,7 @@ class DashboardMetricsService
             $status === RfcStatus::SUBMITTED => 'RFC diajukan',
             $status === RfcStatus::NEEDS_REVISION => 'Perlu revisi',
             $status === RfcStatus::TICKET_CREATED => 'Tiket change dibuat',
-            $status === RfcStatus::RETURNED_TO_ADMIN => 'Dikembalikan ke Admin',
+            $status === RfcStatus::RETURNED_TO_VERIFIER => 'Dikembalikan ke Verifikator',
             $status === RfcStatus::APPROVED => 'Disetujui',
             $status === RfcStatus::IN_PROGRESS => 'Implementasi dimulai',
             $status === RfcStatus::IMPLEMENTED => 'Implementasi dicatat',
@@ -1039,7 +1008,7 @@ class DashboardMetricsService
         $count = ChangeRequest::query()
             ->whereIn('status', [
                 RfcStatus::TICKET_CREATED->value,
-                RfcStatus::RETURNED_TO_ADMIN->value,
+                RfcStatus::RETURNED_TO_VERIFIER->value,
                 RfcStatus::APPROVED->value,
                 RfcStatus::IN_PROGRESS->value,
                 RfcStatus::IMPLEMENTED->value,

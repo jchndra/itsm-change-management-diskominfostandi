@@ -85,11 +85,6 @@ class RfcHistoryService
         }
 
         foreach ($activities as $activity) {
-            // Akun Admin/Super Admin sudah tidak ada pada alur RFC baru.
-            if ($this->isRetiredAdminCauser($activity->causer)) {
-                continue;
-            }
-
             $sequence++;
 
             $newStatusRaw = data_get($activity->properties, 'new_status');
@@ -101,7 +96,7 @@ class RfcHistoryService
                 $ticketNumber = (string) data_get($activity->properties, 'ticket_number', '');
                 $priority = TicketPriority::tryFrom((string) data_get($activity->properties, 'priority'));
                 $category = ServiceCategory::tryFrom((string) data_get($activity->properties, 'category'));
-                $adminNote = data_get($activity->properties, 'admin_note');
+                $adminNote = data_get($activity->properties, 'verification_note');
 
                 $staffNote = implode("\n", array_filter([
                     filled($priority) ? 'Prioritas: '.$priority->label() : null,
@@ -120,7 +115,7 @@ class RfcHistoryService
                     'time' => $activity->created_at,
                     'tone' => 'success',
                     'actor_name' => $forStaff ? $activity->causer?->name : null,
-                    'actor_role' => 'Admin',
+                    'actor_role' => 'Verifikator',
                     'legacy' => false,
                     'order' => $sequence,
                 ];
@@ -689,7 +684,7 @@ class RfcHistoryService
             'risk_assessment',
             RfcStatus::TICKET_CREATED->value,
             RfcStatus::NEEDS_REVISION->value,
-            RfcStatus::RETURNED_TO_ADMIN->value,
+            RfcStatus::RETURNED_TO_VERIFIER->value,
             RfcStatus::APPROVED->value,
             RfcStatus::REJECTED->value,
         ]);
@@ -823,10 +818,10 @@ class RfcHistoryService
             RfcStatus::DRAFT => ['Disimpan sebagai draft', 'neutral', 'draft_created'],
             RfcStatus::SUBMITTED => ['RFC diajukan', 'info', RfcStatus::SUBMITTED->value],
             RfcStatus::TICKET_CREATED => [$ticketCreatedLabel, 'success', RfcStatus::TICKET_CREATED->value],
-            RfcStatus::RETURNED_TO_ADMIN => [
+            RfcStatus::RETURNED_TO_VERIFIER => [
                 $forStaff ? 'Dikembalikan untuk pemeriksaan' : 'Sedang ditinjau',
                 'warning',
-                RfcStatus::RETURNED_TO_ADMIN->value,
+                RfcStatus::RETURNED_TO_VERIFIER->value,
             ],
             RfcStatus::NEEDS_REVISION => ['Perlu revisi', 'warning', RfcStatus::NEEDS_REVISION->value],
             RfcStatus::REJECTED => [
@@ -846,7 +841,7 @@ class RfcHistoryService
             RfcStatus::CANCELLED => ['Dibatalkan', 'danger', RfcStatus::CANCELLED->value],
         };
 
-        if (! $forStaff && in_array($status, [RfcStatus::RETURNED_TO_ADMIN, RfcStatus::APPROVED], true)) {
+        if (! $forStaff && in_array($status, [RfcStatus::RETURNED_TO_VERIFIER, RfcStatus::APPROVED], true)) {
             $safeNote = null;
         }
 
@@ -1059,7 +1054,7 @@ class RfcHistoryService
             DecisionStatus::APPROVED => 'Disetujui oleh Change Manager',
             DecisionStatus::REJECTED => 'Ditolak oleh Change Manager',
             DecisionStatus::REVISION_REQUIRED => $forStaff ? 'Perlu revisi oleh Change Manager' : 'Perlu revisi',
-            DecisionStatus::RETURNED_TO_ADMIN => $forStaff ? 'Dikembalikan untuk pemeriksaan' : 'Sedang ditinjau',
+            DecisionStatus::RETURNED_TO_VERIFIER => $forStaff ? 'Dikembalikan untuk pemeriksaan' : 'Sedang ditinjau',
             default => 'Keputusan Change Manager (legacy)',
         };
         $label = $forStaff && filled($actorName)
@@ -1068,7 +1063,7 @@ class RfcHistoryService
         $tone = match ($status) {
             DecisionStatus::APPROVED => 'success',
             DecisionStatus::REJECTED => 'danger',
-            DecisionStatus::REVISION_REQUIRED, DecisionStatus::RETURNED_TO_ADMIN => 'warning',
+            DecisionStatus::REVISION_REQUIRED, DecisionStatus::RETURNED_TO_VERIFIER => 'warning',
             default => 'neutral',
         };
 
@@ -1248,7 +1243,7 @@ class RfcHistoryService
         $rejectedIndex = $lastIndex(RfcStatus::REJECTED->value);
         if ($rejectedIndex !== null && blank($events[$rejectedIndex]['note'])) {
             $decisionReason = $this->decisionReason($rfc, DecisionStatus::REJECTED->value);
-            $note = $events[$rejectedIndex]['actor_role'] === 'Admin'
+            $note = $events[$rejectedIndex]['actor_role'] === 'Verifikator'
                 ? ($rfc->rejection_note ?: $decisionReason)
                 : $decisionReason;
 
@@ -1268,9 +1263,9 @@ class RfcHistoryService
             }
         }
 
-        $returnedIndex = $lastIndex(RfcStatus::RETURNED_TO_ADMIN->value);
+        $returnedIndex = $lastIndex(RfcStatus::RETURNED_TO_VERIFIER->value);
         if ($returnedIndex !== null && blank($events[$returnedIndex]['note'])) {
-            $note = $this->decisionReason($rfc, DecisionStatus::RETURNED_TO_ADMIN->value);
+            $note = $this->decisionReason($rfc, DecisionStatus::RETURNED_TO_VERIFIER->value);
 
             if ($forStaff && filled($note)) {
                 $events[$returnedIndex]['note'] = trim((string) $note);
@@ -1305,18 +1300,6 @@ class RfcHistoryService
             || str_contains($description, 'draft');
     }
 
-    /**
-     * Admin dan Super Admin sudah tidak ada pada alur RFC baru. Kejadian yang
-     * mereka catat tetap tersimpan di activity log, tetapi tidak ditampilkan
-     * pada riwayat proses agar kronologi hanya memuat pelaku alur terkini.
-     */
-    private function isRetiredAdminCauser(?object $causer): bool
-    {
-        return $causer !== null
-            && method_exists($causer, 'hasRole')
-            && ($causer->hasRole('Admin') || $causer->hasRole('Super Admin'));
-    }
-
     private function actorRole(?object $causer, ?RfcStatus $oldStatus, RfcStatus $newStatus): ?string
     {
         if ($causer && method_exists($causer, 'hasRole')) {
@@ -1324,9 +1307,12 @@ class RfcHistoryService
                 return 'Change Manager';
             }
 
-            if ($causer->hasRole('Admin') || $causer->hasRole('Super Admin')) {
-                return 'Admin';
+            if ($causer->hasRole('Pemohon')) {
+                return 'Pemohon';
             }
+
+            // Super Admin tidak lagi berperan pada alur RFC.
+            return 'Verifikator';
         }
 
         return match ($newStatus) {
@@ -1334,11 +1320,11 @@ class RfcHistoryService
             RfcStatus::TICKET_CREATED => in_array($oldStatus, [
                 RfcStatus::DRAFT,
                 RfcStatus::NEEDS_REVISION,
-            ], true) ? 'Pemohon' : 'Admin',
+            ], true) ? 'Pemohon' : 'Verifikator',
             RfcStatus::NEEDS_REVISION => $oldStatus === RfcStatus::TICKET_CREATED
                 ? 'Change Manager'
-                : 'Admin',
-            RfcStatus::RETURNED_TO_ADMIN,
+                : 'Verifikator',
+            RfcStatus::RETURNED_TO_VERIFIER,
             RfcStatus::APPROVED,
             RfcStatus::IN_PROGRESS,
             RfcStatus::IMPLEMENTED,
@@ -1346,8 +1332,8 @@ class RfcHistoryService
             RfcStatus::CLOSED => 'Change Manager',
             RfcStatus::REJECTED => in_array($oldStatus, [
                 RfcStatus::SUBMITTED,
-                RfcStatus::RETURNED_TO_ADMIN,
-            ], true) ? 'Admin' : 'Change Manager',
+                RfcStatus::RETURNED_TO_VERIFIER,
+            ], true) ? 'Verifikator' : 'Change Manager',
             RfcStatus::CANCELLED => 'Pemohon',
             default => null,
         };
@@ -1360,13 +1346,12 @@ class RfcHistoryService
                 return 'Change Manager';
             }
 
-            if ($causer->hasRole('Admin') || $causer->hasRole('Super Admin')) {
-                return 'Admin';
-            }
+            // Super Admin tidak lagi berperan pada alur RFC.
+            return 'Verifikator';
         }
 
-        return in_array($oldStatus, [RfcStatus::SUBMITTED, RfcStatus::RETURNED_TO_ADMIN], true)
-            ? 'Admin'
+        return in_array($oldStatus, [RfcStatus::SUBMITTED, RfcStatus::RETURNED_TO_VERIFIER], true)
+            ? 'Verifikator'
             : 'Change Manager';
     }
 
@@ -1393,7 +1378,7 @@ class RfcHistoryService
             $steps[1]['description'] = 'Perlu revisi dari Pemohon';
         }
 
-        if ($status === RfcStatus::RETURNED_TO_ADMIN) {
+        if ($status === RfcStatus::RETURNED_TO_VERIFIER) {
             $steps[1]['state'] = 'warning';
             $steps[1]['description'] = 'Menunggu tindak lanjut';
         }

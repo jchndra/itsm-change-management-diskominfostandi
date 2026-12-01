@@ -81,17 +81,18 @@ it('menutup submenu Change Request saat tidak ada halaman anak yang aktif', func
 });
 
 it('menampilkan submenu Administrasi hanya untuk pengguna yang berwenang', function () {
-    $admin = sidebarNavigationUser(['Admin']);
-    $manager = sidebarNavigationUser(['Change Manager']);
     $superAdmin = sidebarNavigationUser(['Super Admin']);
+    $manager = sidebarNavigationUser(['Change Manager']);
 
-    $adminSidebar = sidebarNavigationHtml(
-        $this->actingAs($admin)->get(route('notifications.index'))->assertOk()->getContent()
+    $superAdminSidebar = sidebarNavigationHtml(
+        $this->actingAs($superAdmin)->get(route('notifications.index'))->assertOk()->getContent()
     );
 
-    expect($adminSidebar)->toContain('aria-controls="sidebar-submenu-administration"')
-        ->and($adminSidebar)->toContain('Kelola Pengguna')
-        ->and($adminSidebar)->not->toContain('Akun Tim Rilis');
+    expect($superAdminSidebar)->toContain('aria-controls="sidebar-submenu-administration"')
+        ->and($superAdminSidebar)->toContain('Kelola Pengguna')
+        ->and($superAdminSidebar)->toContain('Kelola Role')
+        ->and($superAdminSidebar)->toContain('Akun Tim Rilis')
+        ->and($superAdminSidebar)->not->toContain('Daftar RFC');
 
     $managerSidebar = sidebarNavigationHtml(
         $this->actingAs($manager)->get(route('notifications.index'))->assertOk()->getContent()
@@ -100,26 +101,19 @@ it('menampilkan submenu Administrasi hanya untuk pengguna yang berwenang', funct
     expect($managerSidebar)->not->toContain('aria-controls="sidebar-submenu-administration"')
         ->and($managerSidebar)->not->toContain('Kelola Pengguna')
         ->and($managerSidebar)->not->toContain('Akun Tim Rilis');
-
-    $superAdminSidebar = sidebarNavigationHtml(
-        $this->actingAs($superAdmin)->get(route('notifications.index'))->assertOk()->getContent()
-    );
-
-    expect($superAdminSidebar)->toContain('Akun Tim Rilis')
-        ->and($superAdminSidebar)->toContain('Kelola Pengguna');
 });
 
 it('membuka submenu Administrasi pada halaman anak yang aktif', function () {
-    $admin = sidebarNavigationUser(['Admin']);
+    $admin = sidebarNavigationUser(['Super Admin']);
 
     $html = $this->actingAs($admin)
-        ->get(route('admin.users.index'))
+        ->get(route('super-admin.users.index'))
         ->assertOk()
         ->getContent();
 
     $sidebar = sidebarNavigationHtml($html);
 
     expect(sidebarGroupButton($sidebar, 'administration'))->toContain('aria-expanded="true"')
-        ->and(sidebarNavigationActiveLink($sidebar, route('admin.users.index')))->toBeTrue()
+        ->and(sidebarNavigationActiveLink($sidebar, route('super-admin.users.index')))->toBeTrue()
         ->and(substr_count($html, 'aria-current="page"'))->toBe(1);
 });

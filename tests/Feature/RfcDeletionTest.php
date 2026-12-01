@@ -28,7 +28,7 @@ function pemohonBaru(array $attributes = []): User
     return $user;
 }
 
-function staffBaru(string $role = 'Admin'): User
+function staffBaru(string $role = 'Change Manager'): User
 {
     $user = User::factory()->create();
     $user->assignRole($role);
@@ -106,7 +106,7 @@ it('menampilkan aksi hapus pada draft milik pemohon di dashboard dan daftar RFC'
 
 it('membuka halaman riwayat penghapusan lewat rute untuk pemohon dan staf', function () {
     $pemohon = pemohonBaru();
-    $admin = staffBaru('Admin');
+    $admin = staffBaru('Change Manager');
 
     $this->actingAs($pemohon)
         ->get(route('change-requests.deletions.index'))
@@ -210,7 +210,7 @@ it('menampilkan riwayat penghapusan hanya untuk RFC milik pemohon', function () 
 
 it('memungkinkan staf melihat semua riwayat dan memulihkan RFC tanpa mengubah status', function () {
     $pemohon = pemohonBaru();
-    $admin = staffBaru('Admin');
+    $admin = staffBaru('Change Manager');
     $rfc = draftMilik($pemohon, [
         'rfc_number' => 'RFC-2026-8005',
         'title' => 'Draft untuk dipulihkan',
@@ -261,7 +261,7 @@ it('menolak pemohon memulihkan RFC', function () {
 it('menampilkan detail RFC terhapus kepada pemilik dan staf, tetapi tidak kepada pemohon lain', function () {
     $pemilik = pemohonBaru();
     $pemohonLain = pemohonBaru();
-    $admin = staffBaru('Admin');
+    $admin = staffBaru('Change Manager');
 
     $rfc = draftMilik($pemilik, [
         'rfc_number' => 'RFC-2026-8006',
@@ -290,7 +290,7 @@ it('menampilkan detail RFC terhapus kepada pemilik dan staf, tetapi tidak kepada
 });
 
 it('mendukung pencarian dan filter status pada riwayat penghapusan', function () {
-    $admin = staffBaru('Admin');
+    $admin = staffBaru('Change Manager');
     $pemohon = pemohonBaru();
 
     $pertama = draftMilik($pemohon, [

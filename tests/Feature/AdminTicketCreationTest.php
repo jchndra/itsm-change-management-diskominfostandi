@@ -36,7 +36,7 @@ beforeEach(function () {
     $this->pemohon->assignRole('Pemohon');
 
     $this->admin = User::factory()->create(['name' => 'Admin Tiket']);
-    $this->admin->assignRole('Admin');
+    $this->admin->assignRole('Change Manager');
 
     $this->cm = User::factory()->create(['name' => 'Change Manager Tiket']);
     $this->cm->assignRole('Change Manager');
@@ -59,7 +59,7 @@ beforeEach(function () {
         $values = array_merge([
             'priority' => TicketPriority::HIGH->value,
             'category' => ServiceCategory::SECURITY->value,
-            'admin_note' => 'Catatan untuk Change Manager dari pengujian.',
+            'verification_note' => 'Catatan untuk Change Manager dari pengujian.',
             'data_complete' => true,
             'attachments_verified' => true,
             'application_verified' => true,
@@ -76,7 +76,7 @@ test('admin membuat tiket change dari RFC submitted dan menyimpan metadata tiket
 
     $rfc = ($this->makeRfc)();
     $year = now()->format('Y');
-    $admin_note = 'Dokumen lengkap, mohon periksa dampak keamanan.';
+    $verification_note = 'Dokumen lengkap, mohon periksa dampak keamanan.';
 
     $component = Livewire::test(ReviewCompleteness::class, ['rfc' => $rfc])
         ->assertOk()
@@ -85,7 +85,7 @@ test('admin membuat tiket change dari RFC submitted dan menyimpan metadata tiket
         ->assertSee('Lampiran sudah sesuai')
         ->assertSee('Sistem/aplikasi sudah sesuai');
 
-    ($this->fillTicketForm)($component, ['admin_note' => $admin_note]);
+    ($this->fillTicketForm)($component, ['verification_note' => $verification_note]);
 
     $component->call('createTicket')
         ->assertHasNoErrors()
@@ -97,7 +97,7 @@ test('admin membuat tiket change dari RFC submitted dan menyimpan metadata tiket
         ->and($fresh->ticket_number)->toBe("CHG-{$year}-0001")
         ->and($fresh->priority)->toBe(TicketPriority::HIGH)
         ->and($fresh->category)->toBe(ServiceCategory::SECURITY)
-        ->and($fresh->admin_note)->toBe($admin_note)
+        ->and($fresh->verification_note)->toBe($verification_note)
         ->and($fresh->ticket_created_by_id)->toBe($this->admin->id)
         ->and($fresh->ticket_created_at)->not->toBeNull();
 
@@ -156,16 +156,16 @@ test('generator nomor tiket memperhitungkan RFC yang sudah soft deleted', functi
     expect($rfc->fresh()->ticket_number)->toBe('CHG-'.now()->format('Y').'-0008');
 });
 
-test('RFC returned_to_admin memakai kembali nomor tiket lama dan memuat isian sebelumnya', function () {
+test('RFC RETURNED_TO_VERIFIER memakai kembali nomor tiket lama dan memuat isian sebelumnya', function () {
     $this->actingAs($this->admin);
 
     $ticketNumber = 'CHG-'.now()->format('Y').'-0456';
     $rfc = ($this->makeRfc)([
-        'status' => RfcStatus::RETURNED_TO_ADMIN->value,
+        'status' => RfcStatus::RETURNED_TO_VERIFIER->value,
         'ticket_number' => $ticketNumber,
         'priority' => TicketPriority::URGENT->value,
         'category' => ServiceCategory::DATABASE->value,
-        'admin_note' => 'Catatan tiket sebelumnya.',
+        'verification_note' => 'Catatan tiket sebelumnya.',
         'ticket_created_at' => now()->subDay(),
         'ticket_created_by_id' => $this->admin->id,
     ]);
@@ -173,12 +173,12 @@ test('RFC returned_to_admin memakai kembali nomor tiket lama dan memuat isian se
     $component = Livewire::test(ReviewCompleteness::class, ['rfc' => $rfc])
         ->assertSet('priority', TicketPriority::URGENT->value)
         ->assertSet('category', ServiceCategory::DATABASE->value)
-        ->assertSet('admin_note', 'Catatan tiket sebelumnya.');
+        ->assertSet('verification_note', 'Catatan tiket sebelumnya.');
 
     ($this->fillTicketForm)($component, [
         'priority' => TicketPriority::LOW->value,
         'category' => ServiceCategory::NETWORK->value,
-        'admin_note' => 'Catatan tiket setelah dikembalikan.',
+        'verification_note' => 'Catatan tiket setelah dikembalikan.',
     ]);
 
     $component->call('createTicket')->assertHasNoErrors();
@@ -189,7 +189,7 @@ test('RFC returned_to_admin memakai kembali nomor tiket lama dan memuat isian se
         ->and($fresh->status)->toBe(RfcStatus::TICKET_CREATED->value)
         ->and($fresh->priority)->toBe(TicketPriority::LOW)
         ->and($fresh->category)->toBe(ServiceCategory::NETWORK)
-        ->and($fresh->admin_note)->toBe('Catatan tiket setelah dikembalikan.')
+        ->and($fresh->verification_note)->toBe('Catatan tiket setelah dikembalikan.')
         ->and($fresh->ticket_created_by_id)->toBe($this->admin->id);
 });
 
@@ -270,7 +270,10 @@ test('otorisasi halaman buat tiket dan pembatasan status RFC', function () {
         ->get(route('change-requests.review', $rfc))
         ->assertForbidden();
 
-    $this->actingAs($this->cm)
+    $superAdmin = User::factory()->create();
+    $superAdmin->assignRole('Super Admin');
+
+    $this->actingAs($superAdmin)
         ->get(route('change-requests.review', $rfc))
         ->assertForbidden();
 
@@ -342,9 +345,9 @@ test('Pemohon hanya melihat nomor tiket sedangkan staf melihat prioritas kategor
     $this->actingAs($this->admin);
 
     $rfc = ($this->makeRfc)();
-    $admin_note = 'Catatan internal Admin untuk Change Manager.';
+    $verification_note = 'Catatan internal Admin untuk Change Manager.';
     $component = Livewire::test(ReviewCompleteness::class, ['rfc' => $rfc]);
-    ($this->fillTicketForm)($component, ['admin_note' => $admin_note]);
+    ($this->fillTicketForm)($component, ['verification_note' => $verification_note]);
     $component->call('createTicket')->assertHasNoErrors();
 
     $fresh = $rfc->fresh();
@@ -358,7 +361,7 @@ test('Pemohon hanya melihat nomor tiket sedangkan staf melihat prioritas kategor
         ->assertDontSee('Tinggi')
         ->assertDontSee('Kategori Layanan')
         ->assertDontSee('Keamanan')
-        ->assertDontSee($admin_note)
+        ->assertDontSee($verification_note)
         ->assertDontSee('Catatan Pemeriksaan Awal')
         ->assertDontSee('Ditetapkan Petugas');
 
@@ -373,7 +376,7 @@ test('Pemohon hanya melihat nomor tiket sedangkan staf melihat prioritas kategor
         ->assertSee('Kategori Layanan')
         ->assertSee('Keamanan')
         ->assertSee('Catatan Pemeriksaan Awal')
-        ->assertSee($admin_note);
+        ->assertSee($verification_note);
 });
 
 test('pencarian daftar staf menemukan RFC melalui nomor tiket', function () {
@@ -427,28 +430,28 @@ test('klik ganda tidak membuat nomor tiket kedua ketika status berubah di tengah
         ->and($activityCount)->toBe(1);
 });
 
-test('kejadian tiket oleh Admin tidak muncul pada riwayat proses', function () {
+test('kejadian tiket oleh Change Manager muncul pada riwayat proses', function () {
     $this->actingAs($this->admin);
 
     $rfc = ($this->makeRfc)();
-    $admin_note = 'Catatan riwayat untuk Change Manager.';
+    $verification_note = 'Catatan riwayat untuk Change Manager.';
     $component = Livewire::test(ReviewCompleteness::class, ['rfc' => $rfc]);
-    ($this->fillTicketForm)($component, ['admin_note' => $admin_note]);
+    ($this->fillTicketForm)($component, ['verification_note' => $verification_note]);
     $component->call('createTicket')->assertHasNoErrors();
 
     $fresh = $rfc->fresh();
     $staffEvents = collect(app(RfcHistoryService::class)->build($fresh, true)['events']);
     $ownerEvents = collect(app(RfcHistoryService::class)->build($fresh, false)['events']);
 
-    // Admin sudah tidak ada pada alur RFC baru sehingga kejadian tiket yang
-    // dicatat Admin tidak ditampilkan untuk staf maupun Pemohon.
+    // Change Manager yang membuat tiket adalah pelaku pada alur baru, sehingga
+    // kejadian tiket tampil untuk staf. Pemohon tetap memakai label netral.
     expect($staffEvents->pluck('label')->contains(
         fn (string $label): bool => str_contains($label, 'Tiket Change')
-    ))->toBeFalse()
+    ))->toBeTrue()
         ->and($ownerEvents->pluck('label')->contains(
             fn (string $label): bool => str_contains($label, 'Tiket Change')
         ))->toBeFalse()
-        ->and($staffEvents->pluck('actor_name')->contains($this->admin->name))->toBeFalse();
+        ->and($staffEvents->pluck('actor_name')->contains($this->admin->name))->toBeTrue();
 
     // Metadata tiket tetap tersedia pada ringkasan penetapan petugas.
     Livewire::actingAs($this->cm)
@@ -462,7 +465,7 @@ test('halaman buat tiket menampilkan ringkasan lampiran peringatan emergency dan
     Storage::fake('local');
 
     $rfc = ($this->makeRfc)([
-        'status' => RfcStatus::RETURNED_TO_ADMIN->value,
+        'status' => RfcStatus::RETURNED_TO_VERIFIER->value,
         'emergency_unconfirmed' => true,
         'change_type' => 'emergency',
         'description' => 'Deskripsi lengkap perubahan.',
@@ -481,7 +484,7 @@ test('halaman buat tiket menampilkan ringkasan lampiran peringatan emergency dan
         'recorded_by_id' => $this->cm->id,
         'snapshot_authority_name' => $authority->name,
         'snapshot_authority_position' => $authority->position,
-        'decision_status' => DecisionStatus::RETURNED_TO_ADMIN->value,
+        'decision_status' => DecisionStatus::RETURNED_TO_VERIFIER->value,
         'decision_date' => now(),
         'reason' => $cmNote,
     ]);
@@ -513,7 +516,7 @@ test('halaman buat tiket menampilkan ringkasan lampiran peringatan emergency dan
         ->assertSee('Tolak');
 });
 
-test('menu dan antrean buat tiket admin menampilkan RFC masuk dengan urutan terlama', function () {
+test('menu dan antrean buat tiket Change Manager menampilkan RFC masuk dengan urutan terlama', function () {
     $older = ($this->makeRfc)([
         'status' => RfcStatus::SUBMITTED->value,
         'title' => 'RFC Masuk Lebih Lama',
@@ -521,7 +524,7 @@ test('menu dan antrean buat tiket admin menampilkan RFC masuk dengan urutan terl
     $older->forceFill(['created_at' => now()->subDays(2), 'updated_at' => now()->subDays(2)])->save();
 
     $newer = ($this->makeRfc)([
-        'status' => RfcStatus::RETURNED_TO_ADMIN->value,
+        'status' => RfcStatus::RETURNED_TO_VERIFIER->value,
         'title' => 'RFC Masuk Lebih Baru',
     ]);
     $newer->forceFill(['created_at' => now()->subDay(), 'updated_at' => now()->subDay()])->save();
@@ -558,7 +561,7 @@ test('menu dan antrean buat tiket admin menampilkan RFC masuk dengan urutan terl
     $this->actingAs($this->cm)
         ->get(route('notifications.index'))
         ->assertOk()
-        ->assertDontSee('Buat Tiket Change');
+        ->assertSee('Buat Tiket Change');
 });
 
 test('halaman Change Manager menampilkan prioritas dan catatan pemeriksaan awal secara baca-saja', function () {
@@ -567,7 +570,7 @@ test('halaman Change Manager menampilkan prioritas dan catatan pemeriksaan awal 
         'ticket_number' => 'CHG-'.now()->format('Y').'-0099',
         'priority' => TicketPriority::HIGH->value,
         'category' => ServiceCategory::SECURITY->value,
-        'admin_note' => 'Catatan Admin yang harus dibaca Change Manager.',
+        'verification_note' => 'Catatan Admin yang harus dibaca Change Manager.',
     ]);
 
     $this->actingAs($this->cm);

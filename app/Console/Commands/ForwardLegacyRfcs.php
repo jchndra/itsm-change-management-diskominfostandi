@@ -11,14 +11,14 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 #[Signature('rfc:forward-legacy {--dry-run : Tampilkan daftar tanpa mengubah data}')]
-#[Description('Teruskan RFC lama berstatus submitted/returned_to_admin ke Change Manager')]
+#[Description('Teruskan RFC lama berstatus submitted/RETURNED_TO_VERIFIER ke Change Manager')]
 class ForwardLegacyRfcs extends Command
 {
     public function handle(): int
     {
         $legacyStatuses = [
             RfcStatus::SUBMITTED->value,
-            RfcStatus::RETURNED_TO_ADMIN->value,
+            RfcStatus::RETURNED_TO_VERIFIER->value,
         ];
 
         $rfcs = ChangeRequest::query()
@@ -59,7 +59,7 @@ class ForwardLegacyRfcs extends Command
 
                 if (! $rfc || ! in_array(RfcStatus::fromValue($rfc->status), [
                     RfcStatus::SUBMITTED,
-                    RfcStatus::RETURNED_TO_ADMIN,
+                    RfcStatus::RETURNED_TO_VERIFIER,
                 ], true)) {
                     return false;
                 }

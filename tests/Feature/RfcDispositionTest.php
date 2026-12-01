@@ -106,9 +106,9 @@ function dispositionSidebarActive(string $html, string $url): bool
     );
 }
 
-it('menolak Pemohon, Admin, dan Tim Rilis di halaman disposisi serta mengizinkan Change Manager', function () {
+it('menolak Pemohon, Super Admin, dan Tim Rilis di halaman disposisi serta mengizinkan Change Manager', function () {
     $requester = dispositionUser(['Pemohon']);
-    $admin = dispositionUser(['Admin']);
+    $admin = dispositionUser(['Super Admin']);
     $releaseTeam = dispositionUser(['Tim Rilis']);
     $manager = dispositionUser(['Change Manager']);
 
@@ -162,7 +162,7 @@ it('mengalihkan tamu ke login dari halaman disposisi', function () {
 it('menolak request Livewire lanjutan ketika pengguna kehilangan hak', function () {
     $manager = dispositionUser(['Change Manager']);
     $requester = dispositionUser(['Pemohon']);
-    $admin = dispositionUser(['Admin']);
+    $admin = dispositionUser(['Super Admin']);
 
     $rfc = dispositionRfc($requester);
 
@@ -611,7 +611,7 @@ it('tetap merender notifikasi disposisi baru dan notifikasi lama tanpa error', f
 
 it('menata menu Disposisi RFC setelah Daftar RFC dan hanya menandai satu menu aktif', function () {
     $manager = dispositionUser(['Change Manager']);
-    $admin = dispositionUser(['Admin']);
+    $admin = dispositionUser(['Super Admin']);
     $requester = dispositionUser(['Pemohon']);
     $releaseTeam = dispositionUser(['Tim Rilis']);
     $rfc = dispositionRfc($requester);
@@ -692,7 +692,7 @@ it('membuat role Tim Rilis dengan izin yang benar tanpa rfc.view_all dan tidak m
         'rfc.view_assigned',
     ])->and($releaseTeamRole->hasPermissionTo('rfc.view_all'))->toBeFalse();
 
-    $roles = ['Pemohon', 'Admin', 'Change Manager', 'Super Admin'];
+    $roles = ['Pemohon', 'Change Manager', 'Tim Rilis', 'Super Admin'];
 
     $before = collect($roles)->mapWithKeys(fn (string $role): array => [
         $role => Role::findByName($role)->permissions->pluck('name')->sort()->values()->all(),
@@ -705,6 +705,6 @@ it('membuat role Tim Rilis dengan izin yang benar tanpa rfc.view_all dan tidak m
     ])->all();
 
     expect($after)->toBe($before)
-        ->and(Role::findByName('Admin')->hasPermissionTo('rfc.assign_release'))->toBeFalse()
+        ->and(Role::findByName('Change Manager')->hasPermissionTo('rfc.assign_release'))->toBeTrue()
         ->and(Role::findByName('Change Manager')->hasPermissionTo('rfc.view_assigned'))->toBeFalse();
 });

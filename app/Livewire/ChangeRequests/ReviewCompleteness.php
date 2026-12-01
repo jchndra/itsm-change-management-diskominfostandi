@@ -30,7 +30,7 @@ class ReviewCompleteness extends Component
 
     public string $category = '';
 
-    public string $admin_note = '';
+    public string $verification_note = '';
 
     public bool $data_complete = false;
 
@@ -50,9 +50,9 @@ class ReviewCompleteness extends Component
 
         if (! in_array(RfcStatus::fromValue($rfc->status), [
             RfcStatus::SUBMITTED,
-            RfcStatus::RETURNED_TO_ADMIN,
+            RfcStatus::RETURNED_TO_VERIFIER,
         ], true)) {
-            session()->flash('error', 'Halaman Buat Tiket Change hanya tersedia untuk RFC yang menunggu verifikasi Admin.');
+            session()->flash('error', 'Halaman Buat Tiket Change hanya tersedia untuk RFC yang menunggu verifikasi Change Manager.');
 
             $this->redirectRoute('change-requests.show', ['rfc' => $rfc]);
 
@@ -62,7 +62,7 @@ class ReviewCompleteness extends Component
         $this->priority = $rfc->priority?->value
             ?? ($rfc->emergency_unconfirmed ? TicketPriority::URGENT->value : TicketPriority::MEDIUM->value);
         $this->category = $rfc->category?->value ?? '';
-        $this->admin_note = (string) ($rfc->admin_note ?? '');
+        $this->verification_note = (string) ($rfc->verification_note ?? '');
     }
 
     public function createTicket(): void
@@ -118,7 +118,7 @@ class ReviewCompleteness extends Component
         $validated = $this->validate([
             'priority' => ['required', Rule::enum(TicketPriority::class)],
             'category' => ['required', Rule::enum(ServiceCategory::class)],
-            'admin_note' => ['nullable', 'string', 'max:1000'],
+            'verification_note' => ['nullable', 'string', 'max:1000'],
             'data_complete' => ['accepted'],
             'attachments_verified' => ['accepted'],
             'application_verified' => ['accepted'],
@@ -127,7 +127,7 @@ class ReviewCompleteness extends Component
             'priority.enum' => 'Prioritas tiket tidak valid.',
             'category.required' => 'Kategori layanan wajib dipilih.',
             'category.enum' => 'Kategori layanan tidak valid.',
-            'admin_note.max' => 'Catatan untuk Change Manager maksimal 1000 karakter.',
+            'verification_note.max' => 'Catatan untuk Change Manager maksimal 1000 karakter.',
             'data_complete.accepted' => 'Checklist "Data RFC sudah lengkap" wajib dicentang.',
             'attachments_verified.accepted' => 'Checklist "Lampiran sudah sesuai" wajib dicentang.',
             'application_verified.accepted' => 'Checklist "Sistem/aplikasi sudah sesuai" wajib dicentang.',
@@ -153,10 +153,10 @@ class ReviewCompleteness extends Component
 
                 if (! in_array($currentStatus, [
                     RfcStatus::SUBMITTED,
-                    RfcStatus::RETURNED_TO_ADMIN,
+                    RfcStatus::RETURNED_TO_VERIFIER,
                 ], true)) {
                     throw new InvalidRfcStatusTransitionException(
-                        'Tiket Change hanya dapat dibuat dari RFC berstatus Diajukan atau Dikembalikan ke Admin.'
+                        'Tiket Change hanya dapat dibuat dari RFC berstatus Diajukan atau Dikembalikan ke Verifikator.'
                     );
                 }
 
@@ -166,7 +166,7 @@ class ReviewCompleteness extends Component
                     'ticket_number' => $ticketNumber,
                     'priority' => $this->priority,
                     'category' => $this->category,
-                    'admin_note' => filled($this->admin_note) ? trim($this->admin_note) : null,
+                    'verification_note' => filled($this->verification_note) ? trim($this->verification_note) : null,
                     'ticket_created_at' => now(),
                     'ticket_created_by_id' => $user->id,
                     'rejection_note' => null,
@@ -183,7 +183,7 @@ class ReviewCompleteness extends Component
                             'ticket_number' => $ticketNumber,
                             'priority' => $this->priority,
                             'category' => $this->category,
-                            'admin_note' => filled($this->admin_note) ? trim($this->admin_note) : null,
+                            'verification_note' => filled($this->verification_note) ? trim($this->verification_note) : null,
                             'checklist' => $checklist,
                         ])
                         ->log("Tiket Change {$ticketNumber} dibuat dan diteruskan ke Change Manager.");
@@ -265,9 +265,9 @@ class ReviewCompleteness extends Component
     {
         $returnNote = null;
 
-        if ($this->rfc->status === RfcStatus::RETURNED_TO_ADMIN->value) {
+        if ($this->rfc->status === RfcStatus::RETURNED_TO_VERIFIER->value) {
             $returnNote = $this->rfc->decisions
-                ->where('decision_status', DecisionStatus::RETURNED_TO_ADMIN->value)
+                ->where('decision_status', DecisionStatus::RETURNED_TO_VERIFIER->value)
                 ->sortByDesc('decision_date')
                 ->first()?->reason;
 
@@ -278,7 +278,7 @@ class ReviewCompleteness extends Component
                     ->orderBy('created_at')
                     ->orderBy('id')
                     ->get()
-                    ->last(fn (Activity $activity): bool => data_get($activity->properties, 'new_status') === RfcStatus::RETURNED_TO_ADMIN->value
+                    ->last(fn (Activity $activity): bool => data_get($activity->properties, 'new_status') === RfcStatus::RETURNED_TO_VERIFIER->value
                         && filled(data_get($activity->properties, 'note')));
 
                 if ($returnActivity) {

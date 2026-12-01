@@ -108,13 +108,13 @@ it('menghitung metrik change manager tanpa RFC terhapus', function () {
 
 it('membedakan label status tiket dan pengembalian pada distribusi', function () {
     cmMetricsRfc(['status' => RfcStatus::TICKET_CREATED->value]);
-    cmMetricsRfc(['status' => RfcStatus::RETURNED_TO_ADMIN->value]);
+    cmMetricsRfc(['status' => RfcStatus::RETURNED_TO_VERIFIER->value]);
 
     $distribution = collect(app(DashboardMetricsService::class)->changeManagerOverview()['distribution'])
         ->keyBy('status');
 
     expect($distribution[RfcStatus::TICKET_CREATED->value]['label'])->toBe('Sedang Ditinjau (Tiket)')
-        ->and($distribution[RfcStatus::RETURNED_TO_ADMIN->value]['label'])->toBe('Dikembalikan ke Admin');
+        ->and($distribution[RfcStatus::RETURNED_TO_VERIFIER->value]['label'])->toBe('Dikembalikan ke Verifikator');
 });
 
 it('menyemai sepuluh RFC contoh secara idempoten untuk dashboard change manager', function () {
@@ -635,11 +635,10 @@ it('menjaga jumlah query dashboard change manager di bawah 25 per render', funct
     expect($queryCount)->toBeLessThan(25);
 });
 
-it('membatasi dashboard change manager dan menjaga dashboard lain tetap berfungsi', function () {
+it('membatasi setiap dashboard sesuai rolenya', function () {
     $manager = cmMetricsUser();
-    $admin = cmMetricsUser(['Admin']);
-    $pemohon = cmMetricsUser(['Pemohon']);
     $superAdmin = cmMetricsUser(['Super Admin']);
+    $pemohon = cmMetricsUser(['Pemohon']);
 
     $this->actingAs($manager)
         ->get(route('change-manager.dashboard'))
@@ -648,20 +647,16 @@ it('membatasi dashboard change manager dan menjaga dashboard lain tetap berfungs
 
     $this->actingAs($superAdmin)
         ->get(route('change-manager.dashboard'))
-        ->assertOk();
-
-    $this->actingAs($admin)
-        ->get(route('change-manager.dashboard'))
         ->assertForbidden();
 
-    $this->actingAs($pemohon)
-        ->get(route('change-manager.dashboard'))
+    $this->actingAs($manager)
+        ->get(route('super-admin.dashboard'))
         ->assertForbidden();
 
-    $this->actingAs($admin)
-        ->get(route('admin.dashboard'))
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.dashboard'))
         ->assertOk()
-        ->assertSee('Antrean RFC Masuk')
+        ->assertSee('Ringkasan Akun')
         ->assertDontSee('Antrean Tindakan');
 
     $this->actingAs($pemohon)

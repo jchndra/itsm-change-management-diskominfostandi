@@ -62,16 +62,15 @@ test('pemilik dapat mengajukan langsung ke ticket_created dengan nomor resmi', f
         ->and($fresh->rfc_number)->toBe('RFC-PD01-1');
 });
 
-test('change manager dapat meminta revisi dari ticket_created tetapi admin dan super admin tidak', function () {
+test('change manager dapat meminta revisi dari ticket_created tetapi super admin tidak', function () {
     $cm = userWithRole('Change Manager');
-    $admin = userWithRole('Admin');
     $superAdmin = userWithRole('Super Admin');
 
     $rfc = ChangeRequest::factory()->create([
         'status' => RfcStatus::TICKET_CREATED->value,
     ]);
 
-    foreach ([$admin, $superAdmin] as $actor) {
+    foreach ([$superAdmin] as $actor) {
         expect(fn () => RfcStatusTransition::transitionTo($rfc->fresh(), RfcStatus::NEEDS_REVISION, $actor))
             ->toThrow(InvalidRfcStatusTransitionException::class);
     }
@@ -81,8 +80,8 @@ test('change manager dapat meminta revisi dari ticket_created tetapi admin dan s
     expect($rfc->fresh()->status)->toBe(RfcStatus::NEEDS_REVISION->value);
 });
 
-test('admin dapat meneruskan submitted ke ticket_created', function () {
-    $admin = userWithRole('Admin');
+test('change manager dapat meneruskan submitted ke ticket_created', function () {
+    $admin = userWithRole('Change Manager');
     $rfc = ChangeRequest::factory()->create([
         'status' => RfcStatus::SUBMITTED->value,
     ]);
@@ -129,12 +128,12 @@ test('transisi yang tidak ada di matriks ditolak', function () {
 });
 
 test('transisi dengan role yang salah ditolak', function () {
-    $cm = userWithRole('Change Manager');
+    $superAdmin = userWithRole('Super Admin');
     $rfc = ChangeRequest::factory()->create([
         'status' => RfcStatus::SUBMITTED->value,
     ]);
 
-    expect(fn () => RfcStatusTransition::transitionTo($rfc, RfcStatus::TICKET_CREATED, $cm))
+    expect(fn () => RfcStatusTransition::transitionTo($rfc, RfcStatus::TICKET_CREATED, $superAdmin))
         ->toThrow(InvalidRfcStatusTransitionException::class);
 });
 

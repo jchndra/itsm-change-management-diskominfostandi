@@ -270,13 +270,13 @@ it('shows the rejection reason to the owner of a rejected RFC', function () {
         ->assertSee('Dokumen pendukung belum lengkap dan tidak dapat diverifikasi.');
 });
 
-it('hides the change manager internal note from the requester on returned_to_admin', function () {
+it('hides the change manager internal note from the requester on RETURNED_TO_VERIFIER', function () {
     $requester = User::factory()->create();
     $requester->assignRole('Pemohon');
 
     $rfc = ChangeRequest::factory()->create([
         'submitted_by_id' => $requester->id,
-        'status' => RfcStatus::RETURNED_TO_ADMIN->value,
+        'status' => RfcStatus::RETURNED_TO_VERIFIER->value,
     ]);
 
     $authority = Authority::factory()->create();
@@ -286,7 +286,7 @@ it('hides the change manager internal note from the requester on returned_to_adm
         'recorded_by_id' => User::factory()->create()->id,
         'snapshot_authority_name' => $authority->name,
         'snapshot_authority_position' => $authority->position,
-        'decision_status' => DecisionStatus::RETURNED_TO_ADMIN->value,
+        'decision_status' => DecisionStatus::RETURNED_TO_VERIFIER->value,
         'decision_date' => now(),
         'reason' => 'Catatan internal CM yang tidak boleh dilihat Pemohon.',
     ]);
@@ -307,7 +307,7 @@ it('shows the requester name and unit to staff', function () {
     $requester->assignRole('Pemohon');
 
     $admin = User::factory()->create();
-    $admin->assignRole('Admin');
+    $admin->assignRole('Change Manager');
 
     $rfc = ChangeRequest::factory()->create([
         'submitted_by_id' => $requester->id,

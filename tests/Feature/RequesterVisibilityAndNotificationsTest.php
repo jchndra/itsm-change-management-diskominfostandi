@@ -31,7 +31,7 @@ beforeEach(function () {
     $this->pemohon->assignRole('Pemohon');
 
     $this->admin = User::factory()->create(['name' => 'Admin Notifikasi']);
-    $this->admin->assignRole('Admin');
+    $this->admin->assignRole('Change Manager');
 
     $this->cm = User::factory()->create(['name' => 'Change Manager Notifikasi']);
     $this->cm->assignRole('Change Manager');
@@ -130,13 +130,13 @@ it('menyembunyikan penilaian risiko dan identitas pejabat dari Pemohon tetapi me
     }
 });
 
-it('tidak menampilkan keputusan returned_to_admin dalam kartu keputusan Pemohon', function () {
+it('tidak menampilkan keputusan RETURNED_TO_VERIFIER dalam kartu keputusan Pemohon', function () {
     $internalNote = 'Catatan internal CM yang tidak boleh dilihat Pemohon.';
     $rfc = ($this->makeRfc)([
-        'status' => RfcStatus::RETURNED_TO_ADMIN->value,
+        'status' => RfcStatus::RETURNED_TO_VERIFIER->value,
     ]);
     ($this->makeRisk)($rfc);
-    ($this->makeDecision)($rfc, DecisionStatus::RETURNED_TO_ADMIN->value, $internalNote);
+    ($this->makeDecision)($rfc, DecisionStatus::RETURNED_TO_VERIFIER->value, $internalNote);
 
     $this->actingAs($this->pemohon);
 
@@ -158,19 +158,19 @@ it('tidak menampilkan keputusan returned_to_admin dalam kartu keputusan Pemohon'
         ->assertSee($internalNote);
 });
 
-it('tidak membuat notifikasi Pemohon untuk status returned_to_admin', function () {
+it('tidak membuat notifikasi Pemohon untuk status RETURNED_TO_VERIFIER', function () {
     $rfc = ($this->makeRfc)([
         'status' => RfcStatus::TICKET_CREATED->value,
     ]);
 
     RfcStatusTransition::transitionTo(
         $rfc,
-        RfcStatus::RETURNED_TO_ADMIN,
+        RfcStatus::RETURNED_TO_VERIFIER,
         $this->cm,
         'Catatan internal untuk Admin.',
     );
 
-    expect($rfc->fresh()->status)->toBe(RfcStatus::RETURNED_TO_ADMIN->value)
+    expect($rfc->fresh()->status)->toBe(RfcStatus::RETURNED_TO_VERIFIER->value)
         ->and($this->pemohon->notifications()->count())->toBe(0);
 });
 

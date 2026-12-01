@@ -26,7 +26,7 @@ class DatabaseSeeder extends Seeder
 
         // Ambil role yang telah dibuat dan dikonfigurasi izinnya oleh PermissionSeeder
         $rolePemohon = Role::findByName('Pemohon');
-        $roleAdmin = Role::findByName('Admin');
+        $roleSuperAdmin = Role::findByName('Super Admin');
         $roleChangeManager = Role::findByName('Change Manager');
 
         // 2. Seed Master OPD Dummy
@@ -41,17 +41,17 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // 3. Seed Users Dummy untuk 3 Role
-        $admin = User::create([
+        $superAdmin = User::create([
             'opd_id' => $opdA->id,
-            'name' => 'User Admin',
+            'name' => 'User Super Admin',
             'nip' => '199001012020011001',
-            'email' => 'admin@example.com',
-            'password' => Hash::make(env('SEEDER_ADMIN_PASSWORD', 'password')),
+            'email' => 'superadmin@example.com',
+            'password' => Hash::make(env('SEEDER_SUPER_ADMIN_PASSWORD', 'password')),
             'position' => 'Administrator Sistem',
             'phone_number' => '081200000001',
             'is_active' => true,
         ]);
-        $admin->assignRole($roleAdmin);
+        $superAdmin->assignRole($roleSuperAdmin);
 
         $cm = User::create([
             'opd_id' => $opdA->id,
@@ -134,7 +134,7 @@ class DatabaseSeeder extends Seeder
             'title' => 'Penambahan Fitur Laporan Eksternal pada Aplikasi Sample B',
             'application_id' => $app2->id,
             'submitted_by_id' => $pemohon->id,
-            'created_by_id' => $admin->id,
+            'created_by_id' => $superAdmin->id,
             'is_physical_letter' => true,
             'physical_letter_number' => '500/001/SAMPLE/2026',
             'reason_for_change' => 'Penyesuaian kebutuhan format dokumen laporan internal.',

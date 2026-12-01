@@ -18,7 +18,7 @@ enum RfcStatus: string
     case SUBMITTED = 'submitted';
     case NEEDS_REVISION = 'needs_revision';
     case TICKET_CREATED = 'ticket_created';
-    case RETURNED_TO_ADMIN = 'returned_to_admin';
+    case RETURNED_TO_VERIFIER = 'returned_to_verifier';
     case APPROVED = 'approved';
     case IN_PROGRESS = 'in_progress';
     case IMPLEMENTED = 'implemented';
@@ -27,13 +27,27 @@ enum RfcStatus: string
     case REJECTED = 'rejected';
     case CANCELLED = 'cancelled';
 
+    /**
+     * Nilai status RFC yang dianggap final (tidak dapat diubah lagi).
+     *
+     * @return array<int, string>
+     */
+    public static function finalValues(): array
+    {
+        return [
+            self::CLOSED->value,
+            self::REJECTED->value,
+            self::CANCELLED->value,
+        ];
+    }
+
     public function label(): string
     {
         return match ($this) {
             self::DRAFT => 'Draft',
             self::SUBMITTED => 'Diajukan',
             self::NEEDS_REVISION => 'Perlu Revisi',
-            self::TICKET_CREATED, self::RETURNED_TO_ADMIN => 'Sedang Ditinjau',
+            self::TICKET_CREATED, self::RETURNED_TO_VERIFIER => 'Sedang Ditinjau',
             self::APPROVED => 'Disetujui',
             self::IN_PROGRESS => 'Sedang Dikerjakan',
             self::IMPLEMENTED => 'Menunggu Evaluasi',
@@ -46,12 +60,12 @@ enum RfcStatus: string
 
     /**
      * Label untuk opsi filter agar status yang berbagi label badge
-     * (sedang ditinjau dan dikembalikan ke Admin) tetap dapat dibedakan.
+     * (sedang ditinjau dan dikembalikan ke Verifikator) tetap dapat dibedakan.
      */
     public function filterLabel(): string
     {
         return match ($this) {
-            self::RETURNED_TO_ADMIN => 'Dikembalikan ke Admin',
+            self::RETURNED_TO_VERIFIER => 'Dikembalikan ke Verifikator',
             default => $this->label(),
         };
     }
@@ -62,7 +76,7 @@ enum RfcStatus: string
             self::DRAFT => 'bg-slate-100 text-slate-600',
             self::SUBMITTED => 'bg-blue-100 text-blue-700',
             self::NEEDS_REVISION => 'bg-amber-100 text-amber-700',
-            self::TICKET_CREATED, self::RETURNED_TO_ADMIN => 'bg-indigo-100 text-indigo-700',
+            self::TICKET_CREATED, self::RETURNED_TO_VERIFIER => 'bg-indigo-100 text-indigo-700',
             self::APPROVED => 'bg-emerald-100 text-emerald-700',
             self::IN_PROGRESS => 'bg-blue-100 text-blue-700',
             self::IMPLEMENTED => 'bg-amber-100 text-amber-700',
@@ -77,7 +91,7 @@ enum RfcStatus: string
     {
         return match ($this) {
             self::DRAFT => 'draft',
-            self::SUBMITTED, self::TICKET_CREATED, self::RETURNED_TO_ADMIN, self::IN_PROGRESS => 'in_process',
+            self::SUBMITTED, self::TICKET_CREATED, self::RETURNED_TO_VERIFIER, self::IN_PROGRESS => 'in_process',
             self::NEEDS_REVISION => 'needs_revision',
             self::APPROVED, self::IMPLEMENTED, self::CLOSED => 'approved',
             self::REJECTED => 'rejected',
@@ -94,8 +108,8 @@ enum RfcStatus: string
         return match ($this) {
             self::DRAFT, self::NEEDS_REVISION => [self::SUBMITTED, self::TICKET_CREATED, self::CANCELLED],
             self::SUBMITTED => [self::NEEDS_REVISION, self::TICKET_CREATED, self::REJECTED, self::CANCELLED],
-            self::TICKET_CREATED => [self::APPROVED, self::REJECTED, self::RETURNED_TO_ADMIN, self::NEEDS_REVISION],
-            self::RETURNED_TO_ADMIN => [self::TICKET_CREATED, self::NEEDS_REVISION, self::REJECTED],
+            self::TICKET_CREATED => [self::APPROVED, self::REJECTED, self::RETURNED_TO_VERIFIER, self::NEEDS_REVISION],
+            self::RETURNED_TO_VERIFIER => [self::TICKET_CREATED, self::NEEDS_REVISION, self::REJECTED],
             self::APPROVED => [self::IN_PROGRESS, self::REJECTED],
             self::IN_PROGRESS => [self::IMPLEMENTED, self::FAILED, self::REJECTED],
             self::IMPLEMENTED, self::FAILED => [self::CLOSED, self::REJECTED],
@@ -111,8 +125,8 @@ enum RfcStatus: string
     /**
      * Aktor yang diizinkan untuk transisi ini.
      *
-     * Nilai: owner, admin, change_manager, release_team, atau null jika tidak
-     * diizinkan.
+     * Nilai: owner, verifier, change_manager, release_team, atau null jika
+     * tidak diizinkan.
      */
     public function actorFor(self $target): ?string
     {
@@ -120,12 +134,12 @@ enum RfcStatus: string
             in_array($this, [self::DRAFT, self::NEEDS_REVISION], true)
                 && in_array($target, [self::SUBMITTED, self::TICKET_CREATED, self::CANCELLED], true) => 'owner',
             $this === self::SUBMITTED
-                && in_array($target, [self::NEEDS_REVISION, self::TICKET_CREATED, self::REJECTED], true) => 'admin',
-            $this === self::SUBMITTED && $target === self::CANCELLED => 'admin',
-            $this === self::RETURNED_TO_ADMIN
-                && in_array($target, [self::TICKET_CREATED, self::NEEDS_REVISION, self::REJECTED], true) => 'admin',
+                && in_array($target, [self::NEEDS_REVISION, self::TICKET_CREATED, self::REJECTED], true) => 'verifier',
+            $this === self::SUBMITTED && $target === self::CANCELLED => 'verifier',
+            $this === self::RETURNED_TO_VERIFIER
+                && in_array($target, [self::TICKET_CREATED, self::NEEDS_REVISION, self::REJECTED], true) => 'verifier',
             $this === self::TICKET_CREATED
-                && in_array($target, [self::APPROVED, self::REJECTED, self::RETURNED_TO_ADMIN, self::NEEDS_REVISION], true) => 'change_manager',
+                && in_array($target, [self::APPROVED, self::REJECTED, self::RETURNED_TO_VERIFIER, self::NEEDS_REVISION], true) => 'change_manager',
             // Penolakan setelah disposisi tetap menjadi kewenangan Change
             // Manager, termasuk saat Tim Rilis sedang mengerjakan RFC.
             in_array($this, [self::APPROVED, self::IN_PROGRESS, self::IMPLEMENTED, self::FAILED], true)
@@ -169,7 +183,7 @@ enum RfcStatus: string
             ],
             'in_process' => [
                 'label' => 'Dalam Proses',
-                'statuses' => [self::SUBMITTED, self::TICKET_CREATED, self::RETURNED_TO_ADMIN, self::IN_PROGRESS],
+                'statuses' => [self::SUBMITTED, self::TICKET_CREATED, self::RETURNED_TO_VERIFIER, self::IN_PROGRESS],
             ],
             'needs_revision' => [
                 'label' => 'Perlu Revisi',

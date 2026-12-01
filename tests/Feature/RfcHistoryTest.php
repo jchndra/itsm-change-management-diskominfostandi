@@ -30,7 +30,7 @@ beforeEach(function () {
     $this->pemohon->assignRole('Pemohon');
 
     $this->admin = User::factory()->create(['name' => 'Admin Riwayat']);
-    $this->admin->assignRole('Admin');
+    $this->admin->assignRole('Change Manager');
 
     $this->cm = User::factory()->create(['name' => 'Change Manager Riwayat']);
     $this->cm->assignRole('Change Manager');
@@ -75,7 +75,7 @@ test('rejected RFC tidak menampilkan persetujuan dan tidak punya langkah mendata
 
     RfcStatusTransition::transitionTo($rfc, RfcStatus::TICKET_CREATED, $this->admin);
     ($this->makeRisk)($rfc);
-    RfcStatusTransition::transitionTo($rfc, RfcStatus::RETURNED_TO_ADMIN, $this->cm, 'Catatan internal CM untuk Admin.');
+    RfcStatusTransition::transitionTo($rfc, RfcStatus::RETURNED_TO_VERIFIER, $this->cm, 'Catatan internal CM untuk Admin.');
     RfcStatusTransition::transitionTo($rfc, RfcStatus::REJECTED, $this->admin, 'Ditolak karena dokumen tidak lengkap.');
     $rfc->update(['rejection_note' => 'Ditolak karena dokumen tidak lengkap.']);
 
@@ -91,7 +91,7 @@ test('rejected RFC tidak menampilkan persetujuan dan tidak punya langkah mendata
         ->assertDontSee('Langkah Berikutnya');
 });
 
-test('keputusan returned_to_admin tidak menandai persetujuan', function () {
+test('keputusan RETURNED_TO_VERIFIER tidak menandai persetujuan', function () {
     $rfc = ($this->makeRfc)();
 
     activity('rfc')
@@ -109,11 +109,11 @@ test('keputusan returned_to_admin tidak menandai persetujuan', function () {
         'recorded_by_id' => $this->cm->id,
         'snapshot_authority_name' => $this->authority->name,
         'snapshot_authority_position' => $this->authority->position,
-        'decision_status' => DecisionStatus::RETURNED_TO_ADMIN->value,
+        'decision_status' => DecisionStatus::RETURNED_TO_VERIFIER->value,
         'decision_date' => now(),
         'reason' => 'Catatan internal CM untuk Admin.',
     ]);
-    RfcStatusTransition::transitionTo($rfc->fresh(), RfcStatus::RETURNED_TO_ADMIN, $this->cm, 'Catatan internal CM untuk Admin.');
+    RfcStatusTransition::transitionTo($rfc->fresh(), RfcStatus::RETURNED_TO_VERIFIER, $this->cm, 'Catatan internal CM untuk Admin.');
 
     $this->actingAs($this->pemohon);
 
@@ -144,11 +144,11 @@ test('tampilan Pemohon menyembunyikan catatan internal CM', function () {
         'recorded_by_id' => $this->cm->id,
         'snapshot_authority_name' => $this->authority->name,
         'snapshot_authority_position' => $this->authority->position,
-        'decision_status' => DecisionStatus::RETURNED_TO_ADMIN->value,
+        'decision_status' => DecisionStatus::RETURNED_TO_VERIFIER->value,
         'decision_date' => now(),
         'reason' => $internalNote,
     ]);
-    RfcStatusTransition::transitionTo($rfc->fresh(), RfcStatus::RETURNED_TO_ADMIN, $this->cm, $internalNote);
+    RfcStatusTransition::transitionTo($rfc->fresh(), RfcStatus::RETURNED_TO_VERIFIER, $this->cm, $internalNote);
 
     $this->actingAs($this->pemohon);
 
@@ -165,8 +165,8 @@ test('tampilan Pemohon menyembunyikan catatan internal CM', function () {
         ->assertSee($this->cm->name);
 });
 
-test('penolakan oleh Admin tidak ditampilkan sebagai baris riwayat', function () {
-    $rfc = ($this->makeRfc)(['status' => RfcStatus::RETURNED_TO_ADMIN->value]);
+test('penolakan oleh Change Manager tampil sebagai baris riwayat', function () {
+    $rfc = ($this->makeRfc)(['status' => RfcStatus::RETURNED_TO_VERIFIER->value]);
     $note = 'Tidak memenuhi ketentuan administrasi.';
 
     $this->actingAs($this->admin);
@@ -180,20 +180,18 @@ test('penolakan oleh Admin tidak ditampilkan sebagai baris riwayat', function ()
     $history = app(RfcHistoryService::class)->build($rfc->fresh(), true);
     $rejected = collect($history['events'])->firstWhere('key', RfcStatus::REJECTED->value);
 
-    // Baris penolakan oleh Admin hilang; status akhir tetap tampil netral
-    // tanpa nama pelaku melalui ensureCurrentStatusEvent().
     expect($rejected)->not->toBeNull()
-        ->and($rejected['label'])->toBe('Ditolak')
-        ->and($rejected['actor_name'])->toBeNull();
+        ->and($rejected['label'])->toBe('Ditolak oleh Change Manager')
+        ->and($rejected['actor_name'])->toBe($this->admin->name);
 
     Livewire::test(ShowChangeRequest::class, ['rfc' => $rfc->fresh()])
         ->assertOk()
         ->assertSee('Ditolak')
-        ->assertDontSee($this->admin->name)
+        ->assertSee($this->admin->name)
         ->assertSee($note);
 });
 
-test('kejadian Admin disembunyikan dan pengajuan legacy tetap tampil sebagai kejadian Pemohon', function () {
+test('kejadian tiket oleh Change Manager tampil dan pengajuan legacy tetap sebagai kejadian Pemohon', function () {
     $rfc = ($this->makeRfc)([
         'status' => RfcStatus::APPROVED->value,
         'ticket_number' => 'CHG-2026-0100',
@@ -220,8 +218,8 @@ test('kejadian Admin disembunyikan dan pengajuan legacy tetap tampil sebagai kej
     $events = collect(app(RfcHistoryService::class)->build($rfc->fresh(), true)['events']);
     $submission = $events->firstWhere('key', RfcStatus::SUBMITTED->value);
 
-    expect($events->pluck('label')->implode(' | '))->not->toContain('Tiket Change')
-        ->and($events->pluck('actor_name')->contains($this->admin->name))->toBeFalse()
+    expect($events->pluck('label')->implode(' | '))->toContain('Tiket Change')
+        ->and($events->pluck('actor_name')->contains($this->admin->name))->toBeTrue()
         ->and($submission)->not->toBeNull()
         ->and($submission['actor_name'])->toBe($this->pemohon->name)
         ->and($submission['actor_role'])->toBe('Pemohon');
@@ -264,9 +262,10 @@ test('riwayat proses pemohon mengikuti aksi Change Manager tanpa muat ulang', fu
 
     RfcStatusTransition::transitionTo($rfc->fresh(), RfcStatus::TICKET_CREATED, $this->admin);
 
-    // Transisi yang dicatat Admin tidak lagi muncul pada riwayat proses.
+    // Transisi yang dicatat Change Manager tampil pada riwayat proses,
+    // tanpa membocorkan nama pelaku ke tampilan Pemohon.
     $component->call('refreshProcessHistory')
-        ->assertDontSee('Diverifikasi dan diteruskan ke Change Manager')
+        ->assertSee('Diverifikasi dan diteruskan ke Change Manager')
         ->assertDontSee($this->admin->name);
 
     RfcStatusTransition::transitionTo($rfc->fresh(), RfcStatus::APPROVED, $this->cm);
@@ -305,7 +304,7 @@ test('catatan riwayat dipecah menjadi baris label dan nilai untuk tampilan', fun
             'ticket_number' => 'CHG-2026-0099',
             'priority' => TicketPriority::HIGH->value,
             'category' => ServiceCategory::SECURITY->value,
-            'admin_note' => 'Catatan untuk Change Manager.',
+            'verification_note' => 'Catatan untuk Change Manager.',
         ])
         ->log('Tiket dibuat');
 

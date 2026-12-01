@@ -3,7 +3,7 @@
     eyebrow="Buat Tiket Change (Admin / Frontdesk)" title="Buat Tiket Change"
     :description="$rfc->displayIdentifier().' · '.$rfc->title" width="5xl">
     @php
-        $isReturnedToAdmin = $rfc->status === \App\Enums\RfcStatus::RETURNED_TO_ADMIN->value;
+        $isReturnedToAdmin = $rfc->status === \App\Enums\RfcStatus::RETURNED_TO_VERIFIER->value;
     @endphp
 
     <x-slot:actions>
@@ -189,11 +189,11 @@
         </div>
 
         <div class="space-y-2">
-            <label for="admin_note" class="block text-xs font-bold text-slate-700">Catatan untuk Change Manager <span class="font-normal text-slate-400">(opsional, maksimal 1000 karakter)</span></label>
-            <textarea id="admin_note" wire:model="admin_note" rows="4" maxlength="1000"
+            <label for="verification_note" class="block text-xs font-bold text-slate-700">Catatan untuk Change Manager <span class="font-normal text-slate-400">(opsional, maksimal 1000 karakter)</span></label>
+            <textarea id="verification_note" wire:model="verification_note" rows="4" maxlength="1000"
                 placeholder="Tambahkan konteks atau hal penting yang perlu diketahui Change Manager..."
                 class="w-full rounded-xl border border-slate-200 p-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-            @error('admin_note')
+            @error('verification_note')
                 <span class="text-xs font-medium text-rose-600">{{ $message }}</span>
             @enderror
         </div>

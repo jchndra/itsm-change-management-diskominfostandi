@@ -50,7 +50,7 @@ function rfcNotificationThrowingRecipient(User $user): User
 
 it('tetap menyimpan perubahan status dan activity log ketika notifikasi gagal', function () {
     $pemohon = rfcNotificationUser('Pemohon');
-    $admin = rfcNotificationUser('Admin');
+    $admin = rfcNotificationUser('Change Manager');
 
     $rfc = ChangeRequest::factory()->create([
         'submitted_by_id' => $pemohon->id,
@@ -84,7 +84,7 @@ it('menunda notifikasi sampai transaksi terluar selesai di-commit', function () 
     config(['rfc.notify_after_commit' => true]);
 
     $pemohon = rfcNotificationUser('Pemohon');
-    $admin = rfcNotificationUser('Admin');
+    $admin = rfcNotificationUser('Change Manager');
 
     $rfc = ChangeRequest::factory()->create([
         'submitted_by_id' => $pemohon->id,

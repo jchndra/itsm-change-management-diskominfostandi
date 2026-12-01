@@ -207,13 +207,13 @@ test('Change Manager tidak dapat menolak RFC sebelum didisposisikan atau pada st
     RfcStatus::SUBMITTED,
     RfcStatus::TICKET_CREATED,
     RfcStatus::NEEDS_REVISION,
-    RfcStatus::RETURNED_TO_ADMIN,
+    RfcStatus::RETURNED_TO_VERIFIER,
     RfcStatus::REJECTED,
     RfcStatus::CLOSED,
     RfcStatus::CANCELLED,
 ]);
 
-test('Pemohon, Admin, dan Tim Rilis tidak dapat menolak RFC', function (string $role) {
+test('Pemohon, Super Admin, dan Tim Rilis tidak dapat menolak RFC', function (string $role) {
     $requester = rejectionUser('Pemohon');
     $rfc = rejectionRfc(RfcStatus::IN_PROGRESS, $requester);
     rejectionReleaseTeamActor($rfc);
@@ -224,7 +224,7 @@ test('Pemohon, Admin, dan Tim Rilis tidak dapat menolak RFC', function (string $
         ->assertForbidden();
 
     expect($actor->can('reject', $rfc))->toBeFalse();
-})->with(['Pemohon', 'Admin', 'Tim Rilis']);
+})->with(['Pemohon', 'Super Admin', 'Tim Rilis']);
 
 test('Change Manager selain pemilik dapat menolak RFC yang dimiliki Change Manager lain', function () {
     $owner = rejectionUser('Change Manager');

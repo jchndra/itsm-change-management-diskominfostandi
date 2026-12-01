@@ -140,12 +140,6 @@ it('tetap menampilkan seluruh RFC beserta statistik dan tombol untuk staf', func
         $component->assertSee($label);
     }
 })->with([
-    'admin' => [
-        'Admin',
-        'admin',
-        ['incoming' => 1, 'needs_revision' => 0, 'forwarded' => 1, 'not_successful' => 0, 'rejected' => 0],
-        ['RFC Masuk', 'Perlu Revisi', 'Diteruskan', 'Belum Berhasil', 'Buat Tiket', 'Detail'],
-    ],
     'change manager' => [
         'Change Manager',
         'change_manager',
@@ -162,7 +156,7 @@ it('tetap menampilkan seluruh RFC beserta statistik dan tombol untuk staf', func
 ]);
 
 it('menolak request Livewire lanjutan dari pengguna tanpa hak', function () {
-    $admin = listAccessUser(['Admin']);
+    $admin = listAccessUser(['Change Manager']);
     $rfc = listAccessRfc(listAccessUser(['Pemohon']), ['title' => 'RFC Untuk Request Lanjutan']);
 
     $this->actingAs($admin);
@@ -195,7 +189,7 @@ it('menentukan akses dari gabungan izin dua role', function (array $roles, bool 
         $component->assertDontSee($milikOrangLain->title);
     }
 })->with([
-    'pemohon dan admin' => [['Pemohon', 'Admin'], true, 'admin'],
+    'pemohon dan change manager (urutan terbalik)' => [['Change Manager', 'Pemohon'], true, 'change_manager'],
     'pemohon dan change manager' => [['Pemohon', 'Change Manager'], true, 'change_manager'],
     'pemohon dan role tanpa izin' => [['Pemohon', 'Auditor Tanpa Izin'], false, 'pemohon'],
 ]);

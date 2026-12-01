@@ -1,7 +1,7 @@
 <?php
 
-use App\Livewire\Dashboard\AdminDashboard;
 use App\Livewire\Dashboard\ChangeManagerDashboard;
+use App\Livewire\Dashboard\SuperAdminDashboard;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,7 +48,7 @@ function staffSidebarHtml(string $html): string
 }
 
 it('mengalihkan tamu ke login dari kedua dashboard', function () {
-    $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+    $this->get(route('super-admin.dashboard'))->assertRedirect(route('login'));
     $this->get(route('change-manager.dashboard'))->assertRedirect(route('login'));
 });
 
@@ -57,18 +57,18 @@ it('menolak pemohon di kedua dashboard staf', function () {
 
     $this->actingAs($pemohon);
 
-    $this->get(route('admin.dashboard'))->assertForbidden();
+    $this->get(route('super-admin.dashboard'))->assertForbidden();
     $this->get(route('change-manager.dashboard'))->assertForbidden();
 });
 
-it('hanya mengizinkan admin membuka dashboard admin', function () {
-    $admin = staffDashboardUser(['Admin']);
+it('hanya mengizinkan Super Admin membuka dashboard Super Admin', function () {
+    $superAdmin = staffDashboardUser(['Super Admin']);
 
-    $this->actingAs($admin);
+    $this->actingAs($superAdmin);
 
-    $this->get(route('admin.dashboard'))
+    $this->get(route('super-admin.dashboard'))
         ->assertOk()
-        ->assertSee('Dashboard Admin');
+        ->assertSee('Ringkasan Akun');
 
     $this->get(route('change-manager.dashboard'))->assertForbidden();
 });
@@ -82,21 +82,16 @@ it('hanya mengizinkan change manager membuka dashboard change manager', function
         ->assertOk()
         ->assertSee('Dashboard Change Manager');
 
-    $this->get(route('admin.dashboard'))->assertForbidden();
+    $this->get(route('super-admin.dashboard'))->assertForbidden();
 });
 
-it('mengizinkan super admin dan akun dua peran membuka kedua dashboard', function () {
-    $users = [
-        staffDashboardUser(['Super Admin']),
-        staffDashboardUser(['Admin', 'Change Manager']),
-    ];
+it('mengizinkan akun dua peran membuka kedua dashboard', function () {
+    $dualRole = staffDashboardUser(['Super Admin', 'Change Manager']);
 
-    foreach ($users as $user) {
-        $this->actingAs($user);
+    $this->actingAs($dualRole);
 
-        $this->get(route('admin.dashboard'))->assertOk();
-        $this->get(route('change-manager.dashboard'))->assertOk();
-    }
+    $this->get(route('super-admin.dashboard'))->assertOk();
+    $this->get(route('change-manager.dashboard'))->assertOk();
 });
 
 it('menolak staf yang tidak memiliki izin dashboard', function () {
@@ -104,18 +99,18 @@ it('menolak staf yang tidak memiliki izin dashboard', function () {
 
     $this->actingAs($staff);
 
-    $this->get(route('admin.dashboard'))->assertForbidden();
+    $this->get(route('super-admin.dashboard'))->assertForbidden();
     $this->get(route('change-manager.dashboard'))->assertForbidden();
     $this->get(route('change-requests.index'))->assertOk();
 });
 
 it('menolak request Livewire lanjutan pada dashboard admin tanpa izin', function () {
-    $admin = staffDashboardUser(['Admin']);
+    $admin = staffDashboardUser(['Super Admin']);
     $manager = staffDashboardUser(['Change Manager']);
 
     $this->actingAs($admin);
 
-    $adminDashboard = Livewire::test(AdminDashboard::class)->assertOk();
+    $adminDashboard = Livewire::test(SuperAdminDashboard::class)->assertOk();
 
     $this->actingAs($manager);
 
@@ -124,7 +119,7 @@ it('menolak request Livewire lanjutan pada dashboard admin tanpa izin', function
 
 it('menolak request Livewire lanjutan pada dashboard change manager tanpa izin', function () {
     $manager = staffDashboardUser(['Change Manager']);
-    $admin = staffDashboardUser(['Admin']);
+    $admin = staffDashboardUser(['Super Admin']);
 
     $this->actingAs($manager);
 
@@ -137,17 +132,13 @@ it('menolak request Livewire lanjutan pada dashboard change manager tanpa izin',
 
 it('mengarahkan root sesuai izin dashboard', function () {
     $pemohon = staffDashboardUser(['Pemohon']);
-    $admin = staffDashboardUser(['Admin']);
     $manager = staffDashboardUser(['Change Manager']);
     $superAdmin = staffDashboardUser(['Super Admin']);
-    $dualRole = staffDashboardUser(['Admin', 'Change Manager']);
     $staff = staffDashboardUser(permissions: ['rfc.view_all']);
 
     $this->actingAs($pemohon)->get('/')->assertRedirect(route('requester.dashboard'));
-    $this->actingAs($admin)->get('/')->assertRedirect(route('admin.dashboard'));
     $this->actingAs($manager)->get('/')->assertRedirect(route('change-manager.dashboard'));
-    $this->actingAs($superAdmin)->get('/')->assertRedirect(route('change-manager.dashboard'));
-    $this->actingAs($dualRole)->get('/')->assertRedirect(route('change-manager.dashboard'));
+    $this->actingAs($superAdmin)->get('/')->assertRedirect(route('super-admin.dashboard'));
     $this->actingAs($staff)->get('/')->assertRedirect(route('change-requests.index'));
 });
 
@@ -169,35 +160,35 @@ it('menampilkan menu sidebar staf sesuai izin', function (array $roles, array $p
         expect($sidebar)->not->toContain($label);
     }
 })->with([
-    'admin' => [
-        ['Admin'],
+    'super admin' => [
+        ['Super Admin'],
         [],
-        ['Dashboard Admin', 'Daftar RFC', 'Buat Tiket Change', 'Riwayat Penghapusan', 'Profil'],
-        ['/change-manager/dashboard', 'Ajukan RFC', 'RFC Saya'],
+        ['Ringkasan Akun', 'Kelola Pengguna', 'Kelola Role', 'Akun Tim Rilis', 'Profil'],
+        ['Daftar RFC', 'Buat Tiket Change', 'RFC Saya', 'Riwayat Penghapusan', 'Ajukan RFC'],
     ],
     'change manager' => [
         ['Change Manager'],
         [],
-        ['Dashboard', 'Daftar RFC', 'Riwayat Penghapusan', 'Profil'],
-        ['Dashboard Admin', 'Buat Tiket Change', 'Ajukan RFC', 'RFC Saya'],
+        ['Dashboard', 'Daftar RFC', 'Buat Tiket Change', 'Riwayat Penghapusan', 'Profil'],
+        ['Ringkasan Akun', 'Kelola Pengguna', 'Akun Tim Rilis', 'Ajukan RFC', 'RFC Saya'],
     ],
     'dua peran' => [
-        ['Admin', 'Change Manager'],
+        ['Super Admin', 'Change Manager'],
         [],
-        ['Dashboard Admin', 'Dashboard', 'Daftar RFC', 'Buat Tiket Change'],
+        ['Ringkasan Akun', 'Kelola Pengguna', 'Dashboard', 'Daftar RFC', 'Buat Tiket Change'],
         ['Ajukan RFC', 'RFC Saya'],
     ],
     'staf tanpa izin dashboard' => [
         [],
         ['rfc.view_all'],
         ['Daftar RFC', 'Riwayat Penghapusan', 'Profil'],
-        ['Dashboard Admin', '/change-manager/dashboard', 'Buat Tiket Change'],
+        ['Ringkasan Akun', '/change-manager/dashboard', 'Buat Tiket Change'],
     ],
     'pemohon' => [
         ['Pemohon'],
         [],
         ['Dashboard', 'Ajukan RFC', 'RFC Saya', 'Riwayat Penghapusan', 'Profil'],
-        ['Dashboard Admin', '/change-manager/dashboard', 'Daftar RFC', 'Buat Tiket Change'],
+        ['Ringkasan Akun', '/change-manager/dashboard', 'Daftar RFC', 'Buat Tiket Change'],
     ],
 ]);
 
@@ -213,26 +204,27 @@ it('tidak menampilkan menu Dashboard lama pada sidebar staf', function (array $r
 
     expect($sidebar)->not->toContain(route('requester.dashboard'));
 })->with([
-    'admin' => [['Admin'], []],
+    'super admin' => [['Super Admin'], []],
     'change manager' => [['Change Manager'], []],
     'staf tanpa izin dashboard' => [[], ['rfc.view_all']],
 ]);
 
-it('menampilkan kerangka dashboard admin dengan tanggal dan jam WIB dinamis', function () {
+it('menampilkan kerangka dashboard Super Admin dengan tanggal dan jam WIB dinamis', function () {
     Carbon::setTestNow(Carbon::create(2026, 10, 26, 14, 5, 0, 'Asia/Jakarta'));
 
-    $admin = staffDashboardUser(['Admin']);
+    $superAdmin = staffDashboardUser(['Super Admin']);
 
-    $response = $this->actingAs($admin)
-        ->get(route('admin.dashboard'))
+    $response = $this->actingAs($superAdmin)
+        ->get(route('super-admin.dashboard'))
         ->assertOk()
-        ->assertSee('Selamat datang, '.$admin->name)
-        ->assertSee('Dashboard Admin')
+        ->assertSee('Selamat datang, '.$superAdmin->name)
+        ->assertSee('Ringkasan Akun')
         ->assertSee('Senin, 26 Oktober 2026 pukul 14:05 WIB')
-        ->assertSee('Antrean RFC Masuk')
-        ->assertSee('Daftar RFC')
-        ->assertSee(route('change-requests.index', ['queue' => 'incoming']))
-        ->assertSee(route('change-requests.index'));
+        ->assertSee('Ringkasan Pengguna')
+        ->assertSee('Total Akun')
+        ->assertSee('Distribusi Role')
+        ->assertSee('Akun Terbaru')
+        ->assertSee('Aktivitas Terkini');
 
     foreach (['CAB', 'ECAB', 'Release Management', 'Laporan', 'Pengaturan', 'SLA'] as $prohibited) {
         $response->assertDontSee($prohibited);

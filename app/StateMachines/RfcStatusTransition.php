@@ -24,7 +24,7 @@ class RfcStatusTransition
 
     /**
      * Transisi khusus penyesuaian data lama. Hanya mengizinkan pemindahan RFC
-     * submitted/returned_to_admin menuju ticket_created tanpa akun pelaku.
+     * submitted/RETURNED_TO_VERIFIER menuju ticket_created tanpa akun pelaku.
      */
     public static function transitionBySystem(
         ChangeRequest $rfc,
@@ -139,7 +139,7 @@ class RfcStatusTransition
     private static function systemCan(RfcStatus $currentStatus, RfcStatus $newStatus): bool
     {
         return $newStatus === RfcStatus::TICKET_CREATED
-            && in_array($currentStatus, [RfcStatus::SUBMITTED, RfcStatus::RETURNED_TO_ADMIN], true);
+            && in_array($currentStatus, [RfcStatus::SUBMITTED, RfcStatus::RETURNED_TO_VERIFIER], true);
     }
 
     private static function actorCan(User $actor, ?string $requiredActor, ChangeRequest $rfc): bool
@@ -150,7 +150,7 @@ class RfcStatusTransition
 
         return match ($requiredActor) {
             'owner' => $rfc->submitted_by_id === $actor->id,
-            'admin' => $actor->hasRole('Admin'),
+            'verifier' => $actor->hasPermissionTo('rfc.review_completeness'),
             'change_manager' => $actor->hasRole('Change Manager'),
             'release_team' => $actor->hasPermissionTo('rfc.record_execution')
                 && $rfc->hasReleaseTaskFor($actor),

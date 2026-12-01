@@ -12,10 +12,10 @@ beforeEach(function () {
 
 it('memuat markup hover/fokus sidebar desktop pada layout', function () {
     $user = User::factory()->create();
-    $user->assignRole('Admin');
+    $user->assignRole('Super Admin');
 
     $html = $this->actingAs($user)
-        ->get(route('admin.dashboard'))
+        ->get(route('super-admin.dashboard'))
         ->assertOk()
         ->getContent();
 
