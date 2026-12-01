@@ -41,70 +41,334 @@
             </div>
         </div>
 
-        <div class="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <x-dashboard.stat-card label="Menunggu Review" :value="$overview['pending_review']"
-                :percent="$metricPercent($overview['pending_review'])" hint="Perlu penilaian risiko dan keputusan"
-                tone="blue">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9 5.25h6M9 5.25V3.75h6v1.5M9 5.25H6.75A1.5 1.5 0 0 0 5.25 6.75v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V6.75a1.5 1.5 0 0 0-1.5-1.5H15M8.25 12l2.25 2.25 5.25-5.25" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+        <div
+    x-data="{
+        offset: 0,
+        speed: 45,
+        paused: false,
+        frame: null,
+        lastTime: 0,
+        groupWidth: 0,
+        pitch: 328,
+        cardWidth: 280,
+        pending: 0,
+        observer: null,
+        reduceMotion: false,
 
-            <x-dashboard.stat-card label="Disetujui" :value="$overview['approved']"
-                :percent="$metricPercent($overview['approved'])" hint="Siap memulai implementasi" tone="emerald">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+        init() {
+            this.$nextTick(() => {
+                const track = this.$refs.track;
+                const originalCards = Array.from(track.children);
 
-            <x-dashboard.stat-card label="Sedang Dikerjakan" :value="$overview['in_progress']"
-                :percent="$metricPercent($overview['in_progress'])" hint="Implementasi sedang berjalan"
-                tone="indigo">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+                originalCards.forEach(card => {
+                    card.style.flex = '0 0 280px';
+                    card.style.transformOrigin = 'center center';
+                    card.style.position = 'relative';
+                    card.style.willChange = 'transform';
+                });
 
-            <x-dashboard.stat-card label="Menunggu Evaluasi" :value="$overview['waiting_evaluation']"
-                :percent="$metricPercent($overview['waiting_evaluation'])" hint="Perlu evaluasi dan penutupan"
-                tone="amber">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M12 8.25v3.75l2.25 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+                originalCards.forEach(card => {
+                    const clone = card.cloneNode(true);
+                    clone.setAttribute('aria-hidden', 'true');
+                    clone.setAttribute('tabindex', '-1');
 
-            <x-dashboard.stat-card label="Ditutup" :value="$overview['closed']"
-                :percent="$metricPercent($overview['closed'])" hint="RFC telah ditutup" tone="slate">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 0h10.5A2.25 2.25 0 0 1 19.5 12.75v6A2.25 2.25 0 0 1 17.25 21H6.75a2.25 2.25 0 0 1-2.25-2.25v-6a2.25 2.25 0 0 1 2.25-2.25Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+                    clone.querySelectorAll('a, button, [tabindex]').forEach(el => {
+                        el.setAttribute('tabindex', '-1');
+                    });
 
-            <x-dashboard.stat-card label="Ditolak" :value="$overview['rejected']"
-                :percent="$metricPercent($overview['rejected'])" hint="RFC ditolak" tone="rose">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9.75 9.75l4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+                    track.appendChild(clone);
+                });
+
+                this.reduceMotion = window.matchMedia(
+                    '(prefers-reduced-motion: reduce)'
+                ).matches;
+
+                this.measure();
+
+                this.observer = new ResizeObserver(() => {
+                    this.measure();
+                });
+
+                this.observer.observe(this.$refs.viewport);
+
+                this.lastTime = performance.now();
+
+                const animate = (time) => {
+                    const delta = Math.min((time - this.lastTime) / 1000, 0.05);
+                    this.lastTime = time;
+
+                    if (this.groupWidth > 0) {
+                        if (Math.abs(this.pending) > 0.3) {
+                            const step = this.pending * (1 - Math.exp(-delta * 8));
+
+                            this.offset += step;
+                            this.pending -= step;
+
+                            if (Math.abs(this.pending) < 0.3) {
+                                this.offset += this.pending;
+                                this.pending = 0;
+                            }
+                        } else if (!this.paused && !this.reduceMotion) {
+                            this.offset += this.speed * delta;
+                        }
+
+                        this.offset = (
+                            (this.offset % this.groupWidth) + this.groupWidth
+                        ) % this.groupWidth;
+                    }
+
+                    this.render();
+                    this.frame = requestAnimationFrame(animate);
+                };
+
+                this.frame = requestAnimationFrame(animate);
+            });
+        },
+
+        measure() {
+            const cards = Array.from(this.$refs.track.children);
+
+            if (cards.length < 2) return;
+
+            const viewportWidth = this.$refs.viewport.clientWidth;
+            const gap = parseFloat(
+                window.getComputedStyle(this.$refs.track).columnGap
+            ) || 0;
+
+            const desktop = window.matchMedia(
+                '(min-width: 768px)'
+            ).matches;
+
+            this.cardWidth = desktop
+                ? Math.max(0, (viewportWidth - gap * 2) / 3)
+                : 280;
+
+            cards.forEach(card => {
+                card.style.width = `${this.cardWidth}px`;
+                card.style.flex = `0 0 ${this.cardWidth}px`;
+            });
+
+            const firstGroupCount = Math.floor(cards.length / 2);
+
+            if (!cards[firstGroupCount]) return;
+
+            this.groupWidth =
+                cards[firstGroupCount].offsetLeft -
+                cards[0].offsetLeft;
+
+            this.pitch =
+                cards[1].offsetLeft -
+                cards[0].offsetLeft;
+        },
+
+        render() {
+            const track = this.$refs.track;
+            const viewport = this.$refs.viewport;
+
+            track.style.transform = `translate3d(${-this.offset}px, 0, 0)`;
+
+            const center =
+                viewport.getBoundingClientRect().left + viewport.clientWidth / 2;
+
+            const cards = Array.from(track.children);
+
+            cards.forEach(card => {
+                const rect = card.getBoundingClientRect();
+                const cardCenter = rect.left + rect.width / 2;
+                const distance = Math.abs(cardCenter - center);
+
+                const intensity = Math.max(
+                    0,
+                    1 - distance / Math.max(this.pitch, 1)
+                );
+
+                const eased = intensity * intensity * (3 - 2 * intensity);
+                const scale = 1 + (0.2 * eased);
+
+                card.style.transform = `scale(${scale.toFixed(4)})`;
+                card.style.zIndex = eased > 0.5 ? '10' : '1';
+            });
+        },
+
+        scroll(direction) {
+            if (!this.groupWidth) return;
+
+            this.pending += direction * this.pitch;
+        },
+
+        destroy() {
+            if (this.frame) {
+                cancelAnimationFrame(this.frame);
+            }
+
+            if (this.observer) {
+                this.observer.disconnect();
+            }
+        }
+    }"
+    x-on:mouseenter="paused = true"
+    x-on:mouseleave="paused = false"
+    x-on:focusin="paused = true"
+    x-on:focusout="$nextTick(() => { if (!$el.contains(document.activeElement)) paused = false })"
+    class="relative w-full"
+>
+    <div x-ref="viewport" class="overflow-hidden px-1 py-5">
+        <div
+            x-ref="track"
+            class="flex w-max items-center gap-12 will-change-transform"
+        >
+            <a href="{{ route('change-requests.index', ['status' => 'ticket_created']) }}#daftar-rfc"
+    wire:navigate data-focus-card
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm transition-colors hover:border-blue-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M9 5.25h6M9 5.25V3.75h6v1.5M9 5.25H6.75A1.5 1.5 0 0 0 5.25 6.75v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V6.75a1.5 1.5 0 0 0-1.5-1.5H15M8.25 12l2.25 2.25 5.25-5.25" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu Review</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['pending_review'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">Perlu penilaian risiko dan keputusan</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+<a href="{{ route('change-requests.index', ['status' => 'approved']) }}#daftar-rfc"
+    wire:navigate data-focus-card
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm transition-colors hover:border-emerald-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Disetujui</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['approved'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">Siap memulai implementasi</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+<a href="{{ route('change-requests.index', ['status' => 'in_progress']) }}#daftar-rfc"
+    wire:navigate data-focus-card
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 shadow-sm transition-colors hover:border-indigo-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Sedang Dikerjakan</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['in_progress'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">Implementasi sedang berjalan</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+<a href="{{ route('change-requests.index', ['statuses' => 'implemented,failed']) }}#daftar-rfc"
+    wire:navigate data-focus-card
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm transition-colors hover:border-amber-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M12 8.25v3.75l2.25 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu Evaluasi</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['waiting_evaluation'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">Perlu evaluasi dan penutupan</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+<a href="{{ route('change-requests.index', ['status' => 'closed']) }}#daftar-rfc"
+    wire:navigate data-focus-card
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm transition-colors hover:border-slate-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 0h10.5A2.25 2.25 0 0 1 19.5 12.75v6A2.25 2.25 0 0 1 17.25 21H6.75a2.25 2.25 0 0 1-2.25-2.25v-6a2.25 2.25 0 0 1 2.25-2.25Z" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Ditutup</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['closed'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">RFC telah ditutup</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
+
+<a href="{{ route('change-requests.index', ['status' => 'rejected']) }}#daftar-rfc"
+    wire:navigate data-focus-card
+    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm transition-colors hover:border-rose-300 will-change-transform">
+    <span aria-hidden="true"
+        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M9.75 9.75l4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Ditolak</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['rejected'] }}</p>
+        <p class="mt-1.5 text-[11px] text-slate-500">RFC ditolak</p>
+    </div>
+    <svg class="h-4 w-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+    </svg>
+</a>
         </div>
+    </div>
+
+    <div class="mt-3 flex justify-end gap-2">
+        <button
+            type="button"
+            x-on:click.stop="scroll(-1)"
+            aria-label="Geser kartu ke kiri"
+            class="inline-flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
+        >
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 18-6-6 6-6" />
+            </svg>
+        </button>
+
+        <button
+            type="button"
+            x-on:click.stop="scroll(1)"
+            aria-label="Geser kartu ke kanan"
+            class="inline-flex h-12 w-12 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
+        >
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18 6-6-6-6" />
+            </svg>
+        </button>
+    </div>
+</div>
     </section>
 
     {{-- Grafik --}}
