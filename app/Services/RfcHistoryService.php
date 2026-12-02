@@ -341,6 +341,7 @@ class RfcHistoryService
                 oldStatus: $oldStatus,
                 note: $note,
                 activity: $activity,
+                rfc: $rfc,
                 forStaff: $forStaff,
                 order: $sequence,
             );
@@ -791,6 +792,7 @@ class RfcHistoryService
         ?RfcStatus $oldStatus,
         ?string $note,
         Activity $activity,
+        ChangeRequest $rfc,
         bool $forStaff,
         int $order,
     ): array {
@@ -860,6 +862,9 @@ class RfcHistoryService
             'actor_role' => $actorRole,
             'legacy' => false,
             'implementation' => $isImplementation,
+            'evidence_attachments' => $isImplementation && $forStaff
+                ? $this->implementationEvidenceAttachments($rfc, $activity)
+                : [],
             'order' => $order,
         ];
     }
@@ -924,6 +929,81 @@ class RfcHistoryService
         };
     }
 
+    /**
+     * Ambil tautan preview bukti implementasi yang benar-benar milik RFC.
+     *
+     * Aktivitas lama yang belum menyimpan ID hanya dicocokkan jika
+     * metadata file menghasilkan tepat satu bukti.
+     *
+     * @return array<int, array{url: string, name: string}>
+     */
+    private function implementationEvidenceAttachments(ChangeRequest $rfc, Activity $activity): array
+    {
+        $files = data_get($activity->properties, 'evidence_files', []);
+
+        if (! is_array($files)) {
+            return [];
+        }
+
+        $attachments = [];
+
+        foreach ($files as $file) {
+            if (! is_array($file)) {
+                continue;
+            }
+
+            $evidenceQuery = $rfc->evidences()
+                ->where('evidence_type', 'implementation');
+
+            $evidenceId = $file['id'] ?? null;
+
+            if (is_numeric($evidenceId) && (int) $evidenceId > 0) {
+                $evidence = $evidenceQuery
+                    ->whereKey((int) $evidenceId)
+                    ->first(['id', 'original_filename']);
+            } else {
+                $name = $file['name'] ?? null;
+                $size = $file['size'] ?? null;
+                $mime = $file['mime'] ?? null;
+                $checksum = $file['checksum'] ?? null;
+
+                if (! is_string($name)
+                    || ! is_numeric($size)
+                    || ! is_string($mime)
+                    || ! is_string($checksum)
+                    || $checksum === '') {
+                    continue;
+                }
+
+                $matches = $evidenceQuery
+                    ->where('original_filename', $name)
+                    ->where('file_size', (int) $size)
+                    ->where('mime_type', $mime)
+                    ->where('checksum_sha256', $checksum)
+                    ->get(['id', 'original_filename']);
+
+                if ($matches->count() !== 1) {
+                    continue;
+                }
+
+                $evidence = $matches->first();
+            }
+
+            if (! $evidence) {
+                continue;
+            }
+
+            $attachments[] = [
+                'url' => route('change-requests.evidences.show', [
+                    'rfc' => $rfc,
+                    'evidence' => $evidence->getKey(),
+                ]),
+                'name' => $evidence->original_filename,
+            ];
+        }
+
+        return $attachments;
+    }
     private function implementationEventNote(Activity $activity, bool $forStaff): ?string
     {
         $result = ImplementationResult::labelFor((string) data_get($activity->properties, 'implementation_result'));

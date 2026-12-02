@@ -189,12 +189,50 @@
                                                                     class="shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold {{ $chipTone }}">{{ $detail['value'] }}</span>
                                                             @else
                                                                 <span
-                                                                    class="min-w-0 flex-1 text-xs leading-relaxed {{ filled($detail['label']) ? 'text-slate-700' : 'text-slate-600' }}"
+                                                                    class="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-xs leading-relaxed {{ filled($detail['label']) ? 'text-slate-700' : 'text-slate-600' }}"
                                                                     @if ($detail['long'] ?? false) x-bind:class="open ? '' : 'line-clamp-3'" @endif>{{ $detail['value'] }}</span>
                                                             @endif
                                                         </li>
                                                     @endforeach
                                                 </ul>
+
+                                                @if (! empty($event['evidence_attachments']))
+                                                    <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                                                        @foreach ($event['evidence_attachments'] as $attachment)
+                                                            <button type="button"
+                                                                data-viewer-url="{{ $attachment['url'] }}"
+                                                                data-viewer-title="{{ $attachment['name'] ?? 'Bukti implementasi' }}"
+                                                                @click="$dispatch('open-attachment-viewer', { url: $el.dataset.viewerUrl, title: $el.dataset.viewerTitle })"
+                                                                class="inline-flex items-center gap-1.5 rounded text-[11px] font-semibold text-blue-700 transition hover:text-blue-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                                                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor"
+                                                                    viewBox="0 0 24 24" aria-hidden="true">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                                        d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7Z" />
+                                                                </svg>
+                                                                Lihat bukti: {{ $attachment['name'] ?? 'Lampiran' }}
+                                                            </button>
+                                                        @endforeach
+                                                    </div>
+                                                @endif
+
+                                                @if (filled($event['attachment_url'] ?? null))
+                                                    <button type="button"
+                                                        data-viewer-url="{{ $event['attachment_url'] }}"
+                                                        data-viewer-title="{{ $event['attachment_name'] ?? 'Lampiran' }}"
+                                                        @click="$dispatch('open-attachment-viewer', { url: $el.dataset.viewerUrl, title: $el.dataset.viewerTitle })"
+                                                        class="mt-2 inline-flex items-center gap-1.5 rounded text-[11px] font-semibold text-blue-700 transition hover:text-blue-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                                                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor"
+                                                            viewBox="0 0 24 24" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                                d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7Z" />
+                                                        </svg>
+                                                        Lihat lampiran
+                                                    </button>
+                                                @endif
 
                                                 @if ($hasLongDetail)
                                                     <button type="button" @click="open = !open"
@@ -205,7 +243,7 @@
                                             </div>
                                         @endif
 
-                                        @if (filled($event['attachment_url'] ?? null))
+                                        @if ($details === [] && filled($event['attachment_url'] ?? null))
                                             <button type="button"
                                                 data-viewer-url="{{ $event['attachment_url'] }}"
                                                 data-viewer-title="{{ $event['attachment_name'] ?? 'Lampiran' }}"

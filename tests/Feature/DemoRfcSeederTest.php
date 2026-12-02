@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    $this->travelTo(now()->startOfMonth()->addDays(14)->setTime(12, 0));
     $this->seed(PermissionSeeder::class);
 
     $opd = Opd::factory()->create(['code' => 'PD01']);
