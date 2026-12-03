@@ -381,7 +381,7 @@
         </x-slot:icon>
 
         <x-slot:actions>
-            <div class="flex flex-wrap items-center justify-end gap-2">
+            <div class="flex flex-wrap items-center justify-center gap-2">
                 <div class="relative">
                     <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
@@ -644,7 +644,7 @@
                         <th scope="col" class="px-5 py-3.5 font-semibold">Pemohon</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Tanggal</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Status</th>
-                        <th scope="col" class="px-5 py-3.5 text-left font-semibold">Aksi</th>
+                        <th scope="col" class="px-5 py-3.5 text-center font-semibold">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100/80">
@@ -725,7 +725,7 @@
                                 @endif
                             </td>
                             <td data-label="Aksi" class="whitespace-nowrap px-5 py-4 align-top">
-                                <div class="flex flex-wrap items-center justify-start gap-2 md:justify-end">
+                                <div class="flex flex-wrap items-center justify-center gap-2">
                                     <a href="{{ route('change-requests.show', $rfc) }}"
                                         class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-blue-300 hover:text-blue-700">
                                         Detail
