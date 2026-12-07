@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Dashboard;
 
+use App\Services\DashboardBannerDisplayService;
+
 use App\Exceptions\InvalidRfcStatusTransitionException;
 use App\Exceptions\ReleaseTaskProgressException;
 use App\Models\ReleaseTask;
@@ -69,8 +71,54 @@ class ReleaseTeamDashboard extends Component
         /** @var User $user */
         $user = Auth::user();
 
+        $pinnedTaskIds = $user->releaseTaskPins()
+            ->pluck('release_task_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
         $overview = app(DashboardMetricsService::class)->releaseTeamOverview($user);
         $tasks = $overview['tasks'];
+
+        // Siapkan tiket selesai bulan ini untuk popup.
+
+        $donePopupTasks = $this->tab === 'active'
+            ? ReleaseTask::query()
+                ->with(['changeRequest.application'])
+                ->whereHas('releaseTeamMember', function ($member) use ($user): void {
+                    $member->where('user_id', $user->id)
+                        ->where('is_active', true);
+                })
+                ->whereHas('changeRequest')
+                ->whereIn('execution_status', ['successful', 'rolled_back'])
+                ->whereNotNull('executed_at')
+                ->orderByDesc('executed_at')
+                ->get()
+                ->map(fn (ReleaseTask $task): array => [
+                    'task_id' => (int) $task->id,
+                    'rfc_id' => (int) $task->change_request_id,
+                    'rfc_number' => $task->changeRequest?->rfc_number,
+                    'title' => (string) $task->changeRequest?->title,
+                    'application_name' => $task->changeRequest?->application?->name,
+                    'state' => $task->execution_status,
+                ])
+                ->all()
+            : [];
+
+        $statusPopupTasks = [
+            'pending' => array_values(array_filter(
+                $tasks,
+                fn (array $task): bool => $task['state'] === 'pending'
+            )),
+            'doing' => array_values(array_filter(
+                $tasks,
+                fn (array $task): bool => $task['state'] === 'doing'
+            )),
+            'late' => array_values(array_filter(
+                $tasks,
+                fn (array $task): bool => $task['state'] === 'late'
+            )),
+            'done_this_month' => $donePopupTasks,
+        ];
 
         $keyword = trim($this->search);
         $matchingTasks = $keyword === ''
@@ -96,10 +144,13 @@ class ReleaseTeamDashboard extends Component
 
         return view('livewire.dashboard.release-team-dashboard', [
             'user' => $user,
+            'dashboardBanners' => app(DashboardBannerDisplayService::class)->forUser($user),
             'teamName' => $user->releaseTeamMember?->name ?? $user->name,
             'dateTime' => now()->timezone(config('app.timezone'))->locale('id')->translatedFormat('l, j F Y'),
             'overview' => $overview,
+            'pinnedTaskIds' => $pinnedTaskIds,
             'visibleTasks' => $visibleTasks,
+            'statusPopupTasks' => $statusPopupTasks,
             'searchKeyword' => $keyword,
             'history' => $this->tab === 'history'
                 ? app(DashboardMetricsService::class)->releaseTeamHistory($user)
@@ -112,7 +163,34 @@ class ReleaseTeamDashboard extends Component
             ],
         ])->title('Tugas Saya');
     }
+    public function togglePin(int $taskId): void
+    {
+        $this->actionError = '';
 
+        $user = $this->currentReleaseTeamUser();
+        $task = $this->ownedTask($taskId);
+
+        abort_if($task === null, 403);
+
+        if (! in_array($task->execution_status, ['pending', 'in_progress'], true)) {
+            $this->actionError = 'Hanya tugas aktif yang dapat dipin.';
+            return;
+        }
+
+        $pin = $task->pins()
+            ->where('user_id', $user->id)
+            ->first();
+
+        if ($pin !== null) {
+            $pin->delete();
+
+            return;
+        }
+
+        $task->pins()->create([
+            'user_id' => $user->id,
+        ]);
+    }
     public function startTask(int $taskId): void
     {
         $this->actionError = '';

@@ -7,7 +7,7 @@
 
     {{-- Banner sambutan --}}
     <x-dashboard.hero-banner class="dashboard-rise" title="Dashboard Change Manager" :user-name="$user->name"
-        role-label="Change Manager" :show-meta="false" />
+        role-label="Change Manager" :show-meta="false" :banners="$dashboardBanners" />
 
     {{-- Enam kartu metrik --}}
     <section aria-labelledby="metrik-change-manager" class="dashboard-rise dashboard-rise-1">
@@ -79,6 +79,8 @@
                 let loop = 0;
                 let pitch = 0;
                 let cardWidth = 280;
+                let viewWidth = 0;
+                let maxScale = MAX_SCALE;
                 let offset = 0;
                 let pending = 0;
                 let raf = 0;
@@ -95,7 +97,10 @@
                 const applied = new Array(cards.length).fill(-1);
 
                 const measure = () => {
-                    const viewWidth = viewport.clientWidth;
+                    const styles = window.getComputedStyle(viewport);
+                    const paddingX = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+                    viewWidth = Math.max(0, viewport.clientWidth - paddingX);
+
                     const gap = parseFloat(
                         window.getComputedStyle(group).columnGap
                     ) || 0;
@@ -105,7 +110,9 @@
 
                     cardWidth = desktop
                         ? Math.max(0, (viewWidth - gap * 2) / 3)
-                        : 280;
+                        : Math.min(280, viewWidth);
+
+                    maxScale = Math.max(1, Math.min(MAX_SCALE, viewWidth / cardWidth, 1 + (gap * 2) / cardWidth));
 
                     cards.forEach(card => {
                         card.style.width = `${cardWidth}px`;
@@ -159,7 +166,7 @@
                             }
                         }
 
-                        if (isMoving && !isPaused) {
+                        if (isMoving) {
                             const progress = Math.min(
                                 1,
                                 (time - motionStart) / motionDuration
@@ -198,14 +205,14 @@
                             }
 
                             const t = Math.max(0, 1 - dist / pitch);
-                            const e = Math.pow(t, 0.7);
+                            const e = Math.pow(t, 2.2);
                             const key = Math.round(e * 1000);
 
                             if (key === applied[i]) continue;
                             applied[i] = key;
 
                             cards[i].style.transform =
-                                `scale(${(1 + (MAX_SCALE - 1) * e).toFixed(4)})`;
+                                `scale(${(1 + (maxScale - 1) * e).toFixed(4)})`;
 
                             cards[i].style.setProperty('--glow', e.toFixed(3));
                             cards[i].style.zIndex = e > 0.5 ? 10 : 1;
@@ -231,11 +238,7 @@
                 this.pushBy = (direction) => {
                     if (!ready || pitch <= 0) return;
 
-                    pending = 0;
-                    motionFrom = offset;
-                    motionDistance = Math.sign(direction) * pitch;
-                    motionStart = performance.now();
-                    isMoving = true;
+                    pending += Math.sign(direction) * pitch;
                     holdUntil = 0;
                 };
 
@@ -252,7 +255,7 @@
 >
     <div
         x-ref="viewport"
-        class="overflow-hidden px-1 py-5"
+        class="dashboard-carousel-viewport overflow-hidden px-6 py-5"
         x-on:mouseenter="paused = true"
         x-on:mouseleave="paused = false"
         x-on:focusin="paused = true"
@@ -268,7 +271,7 @@
                     @if ($copy === 1) aria-hidden="true" @endif>
             <a href="{{ route('change-requests.index', ['status' => 'ticket_created']) }}#daftar-rfc"
     wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm transition-colors hover:border-blue-300 will-change-transform">
+    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm transition-colors hover:border-blue-300 will-change-transform">
     <span aria-hidden="true"
         class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
     <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-600">
@@ -278,9 +281,9 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu Review</p>
+        <p class="truncate text-sm font-semibold text-slate-700">Menunggu Review</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['pending_review'] }}</p>
-        <p class="mt-1.5 text-[11px] text-slate-500">Perlu penilaian risiko dan keputusan</p>
+        <p class="mt-1.5 truncate text-[11px] text-slate-500">Menunggu peninjauan RFC</p>
     </div>
     <svg class="h-4 w-4 shrink-0 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
@@ -289,7 +292,7 @@
 
 <a href="{{ route('change-requests.index', ['status' => 'approved']) }}#daftar-rfc"
     wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm transition-colors hover:border-emerald-300 will-change-transform">
+    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm transition-colors hover:border-emerald-300 will-change-transform">
     <span aria-hidden="true"
         class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
     <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600">
@@ -299,9 +302,9 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Disetujui</p>
+        <p class="truncate text-sm font-semibold text-slate-700">Disetujui</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['approved'] }}</p>
-        <p class="mt-1.5 text-[11px] text-slate-500">Siap memulai implementasi</p>
+        <p class="mt-1.5 truncate text-[11px] text-slate-500">Siap memulai implementasi</p>
     </div>
     <svg class="h-4 w-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
@@ -310,7 +313,7 @@
 
 <a href="{{ route('change-requests.index', ['status' => 'in_progress']) }}#daftar-rfc"
     wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 shadow-sm transition-colors hover:border-indigo-300 will-change-transform">
+    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 shadow-sm transition-colors hover:border-indigo-300 will-change-transform">
     <span aria-hidden="true"
         class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
     <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-600">
@@ -320,9 +323,9 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Sedang Dikerjakan</p>
+        <p class="truncate text-sm font-semibold text-slate-700">Sedang Dikerjakan</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['in_progress'] }}</p>
-        <p class="mt-1.5 text-[11px] text-slate-500">Implementasi sedang berjalan</p>
+        <p class="mt-1.5 truncate text-[11px] text-slate-500">Implementasi sedang berjalan</p>
     </div>
     <svg class="h-4 w-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
@@ -331,7 +334,7 @@
 
 <a href="{{ route('change-requests.index', ['statuses' => 'implemented,failed']) }}#daftar-rfc"
     wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm transition-colors hover:border-amber-300 will-change-transform">
+    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm transition-colors hover:border-amber-300 will-change-transform">
     <span aria-hidden="true"
         class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
     <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-600">
@@ -341,9 +344,9 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu Evaluasi</p>
+        <p class="truncate text-sm font-semibold text-slate-700">Menunggu Evaluasi</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['waiting_evaluation'] }}</p>
-        <p class="mt-1.5 text-[11px] text-slate-500">Perlu evaluasi dan penutupan</p>
+        <p class="mt-1.5 truncate text-[11px] text-slate-500">Perlu evaluasi dan penutupan</p>
     </div>
     <svg class="h-4 w-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
@@ -352,7 +355,7 @@
 
 <a href="{{ route('change-requests.index', ['status' => 'closed']) }}#daftar-rfc"
     wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm transition-colors hover:border-slate-300 will-change-transform">
+    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm transition-colors hover:border-slate-300 will-change-transform">
     <span aria-hidden="true"
         class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
     <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-600">
@@ -362,9 +365,9 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Ditutup</p>
+        <p class="truncate text-sm font-semibold text-slate-700">Ditutup</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['closed'] }}</p>
-        <p class="mt-1.5 text-[11px] text-slate-500">RFC telah ditutup</p>
+        <p class="mt-1.5 truncate text-[11px] text-slate-500">RFC telah ditutup</p>
     </div>
     <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
@@ -373,7 +376,7 @@
 
 <a href="{{ route('change-requests.index', ['status' => 'rejected']) }}#daftar-rfc"
     wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex min-h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm transition-colors hover:border-rose-300 will-change-transform">
+    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm transition-colors hover:border-rose-300 will-change-transform">
     <span aria-hidden="true"
         class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
     <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
@@ -383,9 +386,9 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Ditolak</p>
+        <p class="truncate text-sm font-semibold text-slate-700">Ditolak</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['rejected'] }}</p>
-        <p class="mt-1.5 text-[11px] text-slate-500">RFC ditolak</p>
+        <p class="mt-1.5 truncate text-[11px] text-slate-500">RFC ditolak</p>
     </div>
     <svg class="h-4 w-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />

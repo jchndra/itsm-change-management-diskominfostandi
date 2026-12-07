@@ -294,6 +294,8 @@ class ListChangeRequests extends Component
                 'not_successful' => ChangeRequest::inStatusGroup('not_successful')->count(),
                 'rejected' => ChangeRequest::inStatusGroup('rejected')->count(),
                 'emergency' => ChangeRequest::where('change_type', 'emergency')->count(),
+                'standard' => ChangeRequest::where('change_type', 'standard')->count(),
+                'normal' => ChangeRequest::where('change_type', 'normal')->count(),
             ];
 
             $rfcs = $this->orderFilteredRfcs($this->applyFilters(ChangeRequest::query()->with([
@@ -345,11 +347,16 @@ class ListChangeRequests extends Component
 
         $stats = [
             'my_rfc' => (clone $baseQuery)->count(),
+            'draft' => (clone $baseQuery)->whereIn('status', RfcStatus::valuesForGroup('draft'))->count(),
             'in_process' => (clone $baseQuery)->whereIn('status', RfcStatus::valuesForGroup('in_process'))->count(),
             'needs_revision' => (clone $baseQuery)->whereIn('status', RfcStatus::valuesForGroup('needs_revision'))->count(),
             'approved' => (clone $baseQuery)->inStatusGroup('approved')->count(),
             'not_successful' => (clone $baseQuery)->inStatusGroup('not_successful')->count(),
             'rejected' => (clone $baseQuery)->inStatusGroup('rejected')->count(),
+            'cancelled' => (clone $baseQuery)->whereIn('status', ['cancelled'])->count(),
+            'standard' => (clone $baseQuery)->where('change_type', 'standard')->count(),
+            'normal' => (clone $baseQuery)->where('change_type', 'normal')->count(),
+            'emergency' => (clone $baseQuery)->where('change_type', 'emergency')->count(),
         ];
 
         $rfcs = $this->orderFilteredRfcs($this->applyFilters((clone $baseQuery)->with([

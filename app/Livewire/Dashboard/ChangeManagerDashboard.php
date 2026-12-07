@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Dashboard;
 
+use App\Services\DashboardBannerDisplayService;
+
 use App\Models\User;
 use App\Services\DashboardMetricsService;
 use Illuminate\Contracts\View\View;
@@ -58,6 +60,7 @@ class ChangeManagerDashboard extends Component
 
         return view('livewire.dashboard.change-manager-dashboard', [
             'user' => $user,
+            'dashboardBanners' => app(DashboardBannerDisplayService::class)->forUser($user),
             'overview' => app(DashboardMetricsService::class)
                 ->changeManagerOverview(null, $trendStart, $trendEnd),
             'periodLabel' => $periodLabel,

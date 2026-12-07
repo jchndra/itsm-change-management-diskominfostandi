@@ -43,7 +43,13 @@ class UserAccountService
         DB::transaction(function () use ($target, $actor, $active): void {
             $this->ensureAllowed($target, $actor, 'toggleActive');
 
-            $target->update(['is_active' => $active]);
+            $target->is_active = $active;
+
+            if (! $active) {
+                $target->setRememberToken(Str::random(60));
+            }
+
+            $target->save();
 
             if (! $active) {
                 DB::table('sessions')->where('user_id', $target->id)->delete();

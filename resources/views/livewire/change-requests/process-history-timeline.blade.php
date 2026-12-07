@@ -170,33 +170,71 @@
                                             </div>
                                         @endif
 
-                                        @if ($details !== [])
+                                        @if ($details !== [] || ! empty($event['evidence_files']) || ! empty($event['evidence_attachments']))
                                             <div class="mt-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5"
                                                 @if ($hasLongDetail) x-data="{ open: false }" @endif>
-                                                <ul class="space-y-1.5">
-                                                    @foreach ($details as $detail)
-                                                        @php
-                                                            $chipTone = $detailChipTone($detail['label'] ?? null, $detail['value']);
-                                                        @endphp
-                                                        <li class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                                                            @if (filled($detail['label']))
-                                                                <span
-                                                                    class="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400">{{ $detail['label'] }}</span>
-                                                            @endif
 
-                                                            @if ($chipTone !== null)
-                                                                <span
-                                                                    class="shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold {{ $chipTone }}">{{ $detail['value'] }}</span>
-                                                            @else
-                                                                <span
-                                                                    class="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-xs leading-relaxed {{ filled($detail['label']) ? 'text-slate-700' : 'text-slate-600' }}"
-                                                                    @if ($detail['long'] ?? false) x-bind:class="open ? '' : 'line-clamp-3'" @endif>{{ $detail['value'] }}</span>
-                                                            @endif
-                                                        </li>
-                                                    @endforeach
-                                                </ul>
+                                                @if ($details !== [])
+                                                    <ul class="space-y-1.5">
+                                                        @foreach ($details as $detail)
+                                                            @php
+                                                                $chipTone = $detailChipTone($detail['label'] ?? null, $detail['value']);
+                                                            @endphp
+                                                            <li class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                                                @if (filled($detail['label']))
+                                                                    <span class="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400">{{ $detail['label'] }}</span>
+                                                                @endif
 
-                                                @if (! empty($event['evidence_attachments']))
+                                                                @if ($chipTone !== null)
+                                                                    <span class="shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold {{ $chipTone }}">{{ $detail['value'] }}</span>
+                                                                @else
+                                                                    <span class="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-xs leading-relaxed {{ filled($detail['label']) ? 'text-slate-700' : 'text-slate-600' }}"
+                                                                        @if ($detail['long'] ?? false) x-bind:class="open ? '' : 'line-clamp-3'" @endif>{{ $detail['value'] }}</span>
+                                                                @endif
+                                                            </li>
+                                                        @endforeach
+                                                    </ul>
+                                                @endif
+
+                                                @if (! empty($event['evidence_files']))
+                                                    <div class="mt-3 space-y-2">
+                                                        @foreach ($event['evidence_files'] as $evidenceFile)
+                                                            @php
+                                                                $evidenceAttachment = collect($event['evidence_attachments'] ?? [])
+                                                                    ->first(fn ($attachment) => ($attachment['name'] ?? null) === ($evidenceFile['name'] ?? null));
+                                                            @endphp
+
+                                                            <div class="min-w-0">
+                                                                <div class="flex min-w-0 items-start gap-2">
+                                                                    <span class="shrink-0 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">BERKAS</span>
+                                                                    <p class="min-w-0 break-words text-xs text-slate-700 [overflow-wrap:anywhere]">
+                                                                        {{ $evidenceFile['name'] ?? 'Bukti implementasi' }}
+                                                                    </p>
+                                                                </div>
+
+                                                                
+
+                                                                
+
+                                                                @if ($evidenceAttachment)
+                                                                    <div class="mt-1">
+                                                                        <button type="button"
+                                                                            data-viewer-url="{{ $evidenceAttachment['url'] }}"
+                                                                            data-viewer-title="{{ $evidenceAttachment['name'] ?? 'Bukti implementasi' }}"
+                                                                            @click="$dispatch('open-attachment-viewer', { url: $el.dataset.viewerUrl, title: $el.dataset.viewerTitle })"
+                                                                            class="inline-flex items-center gap-1.5 rounded text-[11px] font-semibold text-blue-700 transition hover:text-blue-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                                                                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7Z" />
+                                                                            </svg>
+                                                                            Lihat lampiran
+                                                                        </button>
+                                                                    </div>
+                                                                @endif
+                                                            </div>
+                                                        @endforeach
+                                                    </div>
+                                                @elseif (! empty($event['evidence_attachments']))
                                                     <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                                                         @foreach ($event['evidence_attachments'] as $attachment)
                                                             <button type="button"
@@ -204,12 +242,9 @@
                                                                 data-viewer-title="{{ $attachment['name'] ?? 'Bukti implementasi' }}"
                                                                 @click="$dispatch('open-attachment-viewer', { url: $el.dataset.viewerUrl, title: $el.dataset.viewerTitle })"
                                                                 class="inline-flex items-center gap-1.5 rounded text-[11px] font-semibold text-blue-700 transition hover:text-blue-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
-                                                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor"
-                                                                    viewBox="0 0 24 24" aria-hidden="true">
-                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                                        d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7Z" />
+                                                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7Z" />
                                                                 </svg>
                                                                 Lihat lampiran
                                                             </button>
@@ -223,12 +258,9 @@
                                                         data-viewer-title="{{ $event['attachment_name'] ?? 'Lampiran' }}"
                                                         @click="$dispatch('open-attachment-viewer', { url: $el.dataset.viewerUrl, title: $el.dataset.viewerTitle })"
                                                         class="mt-2 inline-flex items-center gap-1.5 rounded text-[11px] font-semibold text-blue-700 transition hover:text-blue-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
-                                                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor"
-                                                            viewBox="0 0 24 24" aria-hidden="true">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                                d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7Z" />
+                                                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7Z" />
                                                         </svg>
                                                         Lihat lampiran
                                                     </button>
@@ -236,13 +268,12 @@
 
                                                 @if ($hasLongDetail)
                                                     <button type="button" @click="open = !open"
-                                                        class="mt-1.5 inline-flex items-center gap-1 rounded text-[11px] font-semibold text-blue-700 transition hover:text-blue-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                                                        class="mt-2 inline-flex items-center gap-1 rounded text-[11px] font-semibold text-blue-700 transition hover:text-blue-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
                                                         <span x-text="open ? 'Sembunyikan' : 'Selengkapnya'">Selengkapnya</span>
                                                     </button>
                                                 @endif
                                             </div>
                                         @endif
-
                                         @if ($details === [] && filled($event['attachment_url'] ?? null))
                                             <button type="button"
                                                 data-viewer-url="{{ $event['attachment_url'] }}"

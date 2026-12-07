@@ -418,6 +418,13 @@
                             </div>
                         @endif
 
+                        @error('attachment')
+                            <div class="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
+                                role="alert">
+                                <span>{{ $message }}</span>
+                            </div>
+                        @enderror
+
                         {{-- Area unggah --}}
                         <div x-data="{ attachmentTypeError: '' }"
                             x-on:change.capture="

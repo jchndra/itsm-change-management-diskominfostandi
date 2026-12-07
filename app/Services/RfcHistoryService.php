@@ -865,6 +865,9 @@ class RfcHistoryService
             'evidence_attachments' => $isImplementation && $forStaff
                 ? $this->implementationEvidenceAttachments($rfc, $activity)
                 : [],
+            'evidence_files' => $isImplementation && $forStaff
+                ? $this->implementationEvidenceFiles($activity)
+                : [],
             'order' => $order,
         ];
     }
@@ -1004,6 +1007,26 @@ class RfcHistoryService
 
         return $attachments;
     }
+    private function implementationEvidenceFiles(Activity $activity): array
+    {
+        $files = data_get($activity->properties, 'evidence_files', []);
+
+        if (! is_array($files)) {
+            return [];
+        }
+
+        return collect($files)
+            ->filter(fn ($file): bool => is_array($file))
+            ->map(fn (array $file): array => [
+                'name' => (string) ($file['name'] ?? '-'),
+                'size' => $this->formatFileSize((int) ($file['size'] ?? 0)),
+                'mime' => (string) ($file['mime'] ?? '-'),
+                'checksum' => (string) ($file['checksum'] ?? '-'),
+            ])
+            ->values()
+            ->all();
+    }
+
     private function implementationEventNote(Activity $activity, bool $forStaff): ?string
     {
         $result = ImplementationResult::labelFor((string) data_get($activity->properties, 'implementation_result'));
@@ -1052,20 +1075,25 @@ class RfcHistoryService
             $lines[] = $followUp;
         }
 
-        $lines[] = 'Jumlah bukti: '.count($evidenceFiles).' file';
+        $evidenceCount = max(
+            0,
+            (int) data_get($activity->properties, 'evidence_count', count($evidenceFiles))
+        );
 
-        foreach ($evidenceFiles as $file) {
-            if (! is_array($file)) {
-                continue;
+        if ($evidenceCount > 0) {
+            $lines[] = 'Jumlah bukti: '.$evidenceCount.' file';
+
+            foreach ($evidenceFiles as $file) {
+                if (! is_array($file)) {
+                    continue;
+                }
+
+                $fileName = trim((string) ($file['name'] ?? ''));
+
+                if ($fileName !== '') {
+                    $lines[] = 'Bukti: '.$fileName;
+                }
             }
-
-            $lines[] = sprintf(
-                'Bukti: %s (%s, %s, SHA-256 %s)',
-                (string) ($file['name'] ?? '-'),
-                $this->formatFileSize((int) ($file['size'] ?? 0)),
-                (string) ($file['mime'] ?? '-'),
-                (string) ($file['checksum'] ?? '-'),
-            );
         }
 
         return implode("\n", array_filter($lines));

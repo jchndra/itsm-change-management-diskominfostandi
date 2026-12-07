@@ -45,6 +45,11 @@ class PermissionSeeder extends Seeder
             Permission::findOrCreate($permission, 'web');
         }
 
+        // Permission banner khusus Change Manager dan Tim Rilis.
+        // Tidak dimasukkan ke daftar permission Super Admin.
+        Permission::findOrCreate('banner.manage-any', 'web');
+        Permission::findOrCreate('banner.manage-own', 'web');
+
         // 1. Role Pemohon (User OPD)
         $pemohonRole = Role::findOrCreate('Pemohon', 'web');
         $pemohonRole->syncPermissions([
@@ -69,6 +74,7 @@ class PermissionSeeder extends Seeder
             'rfc.assign_release',
             'rfc.schedule',
             'rfc.close',
+            'banner.manage-any',
         ]);
 
         // 4. Role Tim Rilis
@@ -78,6 +84,7 @@ class PermissionSeeder extends Seeder
         $releaseTeamRole->syncPermissions([
             'rfc.view_assigned',
             'rfc.record_execution',
+            'banner.manage-own',
         ]);
 
         // 5. Role Super Admin
@@ -87,3 +94,4 @@ class PermissionSeeder extends Seeder
         $superAdminRole->syncPermissions(self::PERMISSIONS);
     }
 }
+

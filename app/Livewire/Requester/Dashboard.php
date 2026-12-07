@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Requester;
 
+use App\Services\DashboardBannerDisplayService;
+
 use App\Enums\RfcStatus;
 use App\Models\ChangeRequest;
 use App\Models\User;
@@ -68,6 +70,7 @@ class Dashboard extends Component
             : [];
 
         return view('livewire.requester.dashboard', [
+            'dashboardBanners' => app(DashboardBannerDisplayService::class)->forUser($user),
             'stats' => $stats,
             'recentRfcs' => $recentRfcs,
             'latestActiveRfc' => $latestActiveRfc,

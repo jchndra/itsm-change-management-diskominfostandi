@@ -1244,3 +1244,85 @@ test('change manager dapat menutup rfc berstatus failed setelah evaluasi', funct
 
     expect($rfc->fresh()->status)->toBe(RfcStatus::CLOSED->value);
 });
+test('endpoint bukti implementasi hanya dapat diakses Tim Rilis yang ditugaskan', function () {
+    $requester = implementationUser('Pemohon');
+    $otherRequester = implementationUser('Pemohon');
+
+    $rfc = implementationRfc(RfcStatus::IMPLEMENTED, $requester);
+    $assigned = implementationReleaseTeamActor($rfc);
+
+    $otherRfc = implementationRfc(RfcStatus::IMPLEMENTED, $otherRequester);
+    $unassigned = implementationReleaseTeamActor($otherRfc);
+
+    $filePath = 'implementation-evidences/'.$rfc->id.'/bukti-implementasi.pdf';
+
+    Storage::disk('local')->put($filePath, '%PDF-1.4 test evidence');
+
+    $evidence = Evidence::create([
+        'change_request_id' => $rfc->id,
+        'uploaded_by_id' => $assigned->id,
+        'evidence_type' => 'implementation',
+        'file_path' => $filePath,
+        'original_filename' => 'bukti-implementasi.pdf',
+        'mime_type' => 'application/pdf',
+        'file_size' => 23,
+        'checksum_sha256' => hash('sha256', '%PDF-1.4 test evidence'),
+    ]);
+
+    $url = route('change-requests.evidences.show', [
+        'rfc' => $rfc->id,
+        'evidence' => $evidence->id,
+    ]);
+
+    // Tim Rilis yang ditugaskan dapat melihat bukti.
+    $this->actingAs($assigned)
+        ->get($url)
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf');
+
+    // Tim Rilis yang ditugaskan dapat mengunduh bukti.
+    $this->actingAs($assigned)
+        ->get($url.'?download=1')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf');
+
+    // Tim Rilis yang ditugaskan pada RFC lain ditolak.
+    $this->actingAs($unassigned)
+        ->get($url)
+        ->assertForbidden();
+
+    // Pemilik RFC tidak otomatis mendapat akses bukti implementasi.
+    $this->actingAs($requester)
+        ->get($url)
+        ->assertForbidden();
+
+    // Pemohon lain juga ditolak.
+    $this->actingAs($otherRequester)
+        ->get($url)
+        ->assertForbidden();
+
+    // Evidence dari RFC lain tidak boleh diakses melalui URL RFC ini.
+    $otherFilePath = 'implementation-evidences/'.$otherRfc->id.'/bukti-lain.pdf';
+
+    Storage::disk('local')->put($otherFilePath, '%PDF-1.4 other evidence');
+
+    $otherEvidence = Evidence::create([
+        'change_request_id' => $otherRfc->id,
+        'uploaded_by_id' => $unassigned->id,
+        'evidence_type' => 'implementation',
+        'file_path' => $otherFilePath,
+        'original_filename' => 'bukti-lain.pdf',
+        'mime_type' => 'application/pdf',
+        'file_size' => 25,
+        'checksum_sha256' => hash('sha256', '%PDF-1.4 other evidence'),
+    ]);
+
+    $mismatchedUrl = route('change-requests.evidences.show', [
+        'rfc' => $rfc->id,
+        'evidence' => $otherEvidence->id,
+    ]);
+
+    $this->actingAs($assigned)
+        ->get($mismatchedUrl)
+        ->assertNotFound();
+});

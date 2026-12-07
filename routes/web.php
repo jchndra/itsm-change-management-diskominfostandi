@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ChangeRequestAttachmentController;
+use App\Http\Controllers\DashboardBannerMediaController;
 use App\Http\Controllers\ImplementationEvidenceController;
 use App\Http\Controllers\RfcDocumentController;
 use App\Http\Controllers\RfcExportController;
@@ -63,6 +64,15 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/dashboard-banners/{banner}/{type}', [DashboardBannerMediaController::class, 'show'])
+        ->where([
+            'banner' => '[0-9]+',
+            'type' => 'image|audio',
+        ])
+        ->name('dashboard-banners.media');
+    Route::get('/dashboard-banners', \App\Livewire\DashboardBanners\Index::class)
+        ->middleware('can:viewAny,App\Models\DashboardBanner')
+        ->name('dashboard-banners.index');
     Route::post('/logout', function () {
         Auth::logout();
         session()->invalidate();

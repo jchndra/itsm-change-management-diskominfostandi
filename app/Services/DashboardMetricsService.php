@@ -163,8 +163,6 @@ class DashboardMetricsService
     {
         $now = ($now ?? now())->copy()->timezone(config('app.timezone'));
         $today = $now->copy()->startOfDay();
-        $monthStart = $now->copy()->startOfMonth();
-        $monthEnd = $monthStart->copy()->addMonthNoOverflow();
 
         $tasks = ReleaseTask::query()
             ->with(['changeRequest.application', 'changeRequest.submittedBy.opd'])
@@ -173,12 +171,11 @@ class DashboardMetricsService
                     ->where('is_active', true);
             })
             ->whereHas('changeRequest')
-            ->where(function (Builder $query) use ($monthStart, $monthEnd): void {
+            ->where(function (Builder $query): void {
                 $query->whereIn('execution_status', ['pending', 'in_progress'])
-                    ->orWhere(function (Builder $done) use ($monthStart, $monthEnd): void {
+                    ->orWhere(function (Builder $done): void {
                         $done->whereIn('execution_status', ['successful', 'rolled_back'])
-                            ->where('executed_at', '>=', $monthStart)
-                            ->where('executed_at', '<', $monthEnd);
+                            ->whereNotNull('executed_at');
                     });
             })
             ->get();
@@ -206,10 +203,9 @@ class DashboardMetricsService
         $late = $active->filter(fn (ReleaseTask $task): bool => $this->releaseTaskState($task, $now) === 'late')->count();
         $doing = $active->filter(fn (ReleaseTask $task): bool => $this->releaseTaskState($task, $now) === 'doing')->count();
         $pending = $active->filter(fn (ReleaseTask $task): bool => $this->releaseTaskState($task, $now) === 'pending')->count();
-        $doneThisMonth = $tasks
+        $doneTasks = $tasks
             ->filter(fn (ReleaseTask $task): bool => in_array($task->execution_status, ['successful', 'rolled_back'], true)
-                && $task->executed_at !== null
-                && $task->executed_at->copy()->timezone(config('app.timezone'))->isSameMonth($now))
+                && $task->executed_at !== null)
             ->count();
 
         $items = $active->map(function (ReleaseTask $task) use ($now, $today): array {
@@ -262,7 +258,7 @@ class DashboardMetricsService
                 'pending' => $pending,
                 'doing' => $doing,
                 'late' => $late,
-                'done_this_month' => $doneThisMonth,
+                'done_this_month' => $doneTasks,
                 'needs_action' => $late + $pending,
             ],
             'tasks' => $items,

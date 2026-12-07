@@ -67,6 +67,11 @@ class User extends Authenticatable
         return $this->hasOne(ReleaseTeamMember::class);
     }
 
+    public function releaseTaskPins(): HasMany
+    {
+        return $this->hasMany(ReleaseTaskPin::class);
+    }
+
     public function submittedChangeRequests(): HasMany
     {
         return $this->hasMany(ChangeRequest::class, 'submitted_by_id');

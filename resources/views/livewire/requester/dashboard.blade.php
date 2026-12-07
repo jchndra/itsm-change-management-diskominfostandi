@@ -3,7 +3,7 @@
     {{-- Banner sambutan --}}
     <x-dashboard.hero-banner class="dashboard-rise" title="Dashboard Pemohon"
         description="Pantau dan kelola permintaan perubahan layanan TI Anda." :user-name="auth()->user()->name"
-        role-label="Pemohon" :show-meta="false" />
+        role-label="Pemohon" :show-meta="false" :banners="$dashboardBanners" />
 
     @if ($statusMessage)
         <x-ui.alert tone="success" dismiss="$set('statusMessage', '')">
@@ -203,10 +203,9 @@
 
                 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
                 const dpr = window.devicePixelRatio || 1;
-                const SPEED = 45;
                 const MAX_SCALE = 1.2;
 
-                let loop = 0, pitch = 0, cardW = 0, viewW = 0;
+                let loop = 0, pitch = 0, cardW = 0, viewW = 0, maxScale = MAX_SCALE;
                 let offset = 0, pending = 0, velocity = 1;
                 let last = 0, raf = 0, ready = false;
                 const applied = new Array(cards.length).fill(-1);
@@ -215,14 +214,18 @@
                 let isMoving = false, hasStarted = false, pauseStarted = 0;
 
                 const measure = () => {
-                    viewW = viewport.clientWidth;
+                    const styles = window.getComputedStyle(viewport);
+                    const paddingX = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+                    viewW = Math.max(0, viewport.clientWidth - paddingX);
 
                     const gap = parseFloat(window.getComputedStyle(group).columnGap) || 0;
                     const desktop = window.matchMedia('(min-width: 768px)').matches;
 
                     cardW = desktop
                         ? Math.max(0, (viewW - gap * 2) / 3)
-                        : 280;
+                        : Math.min(280, viewW);
+
+                    maxScale = Math.max(1, Math.min(MAX_SCALE, viewW / cardW, 1 + (gap * 2) / cardW));
 
                     cards.forEach(card => {
                         card.style.width = `${cardW}px`;
@@ -276,7 +279,7 @@
                             }
                         }
 
-                        if (isMoving && !isPaused) {
+                        if (isMoving) {
                             const progress = Math.min(
                                 1,
                                 (time - motionStart) / motionDuration
@@ -315,14 +318,14 @@
                             }
 
                             const t = Math.max(0, 1 - dist / pitch);
-                            const e = Math.pow(t, 0.7);
+                            const e = Math.pow(t, 2.2);
                             const key = Math.round(e * 1000);
 
                             if (key === applied[i]) continue;
                             applied[i] = key;
 
                             cards[i].style.transform =
-                                `scale(${(1 + (MAX_SCALE - 1) * e).toFixed(4)})`;
+                                `scale(${(1 + (maxScale - 1) * e).toFixed(4)})`;
 
                             cards[i].style.setProperty('--glow', e.toFixed(3));
                             cards[i].style.zIndex = e > 0.5 ? 10 : 1;
@@ -367,7 +370,7 @@
         </div>
 
         <div x-ref="viewport"
-            class="relative overflow-hidden pb-10 pt-6"
+            class="dashboard-carousel-viewport relative overflow-hidden px-6 pb-10 pt-6"
             x-on:mouseenter="paused = true"
             x-on:mouseleave="paused = false">
             <div x-ref="track" class="flex w-max will-change-transform">
@@ -378,7 +381,7 @@
                         @foreach ($cards as $card)
                             <a href="{{ $card['url'] }}" wire:navigate data-focus-card
                                 @if ($copy === 1) tabindex="-1" @endif
-                                class="group relative flex min-h-[112px] w-[280px] shrink-0 items-center gap-4 rounded-2xl border p-5 shadow-sm will-change-transform {{ $card['wrapper'] }}">
+                                class="group relative flex h-[112px] w-[280px] shrink-0 items-center gap-4 rounded-2xl border p-5 shadow-sm will-change-transform {{ $card['wrapper'] }}">
                                 <span aria-hidden="true"
                                     class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
 
@@ -390,9 +393,9 @@
                                 </span>
 
                                 <div class="min-w-0 flex-1">
-                                    <p class="whitespace-nowrap text-sm font-semibold text-slate-700">{{ $card['label'] }}</p>
+                                    <p class="truncate text-sm font-semibold text-slate-700">{{ $card['label'] }}</p>
                                     <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $card['value'] }}</p>
-                                    <p class="mt-1.5 text-[11px] text-slate-500">{{ $card['hint'] }}</p>
+                                    <p class="mt-1.5 truncate text-[11px] text-slate-500">{{ $card['hint'] }}</p>
                                 </div>
 
                                 <svg class="h-4 w-4 shrink-0 {{ $card['chevron'] }}" fill="none" stroke="currentColor"

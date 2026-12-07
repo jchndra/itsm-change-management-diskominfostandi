@@ -174,7 +174,18 @@
                         Kalender
                     </x-sidebar-link>
 
-                    <x-sidebar-link :href="route('profile.show')" :active="request()->routeIs('profile.*')">
+                                        @can('viewAny', \App\Models\DashboardBanner::class)
+                        <x-sidebar-link :href="route('dashboard-banners.index')" :active="request()->routeIs('dashboard-banners.*')">
+                            <x-slot:icon>
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                        d="M4 5.5h16v13H4zM4 9h16M8 5.5V9" />
+                                </svg>
+                            </x-slot:icon>
+                            Kelola Banner
+                        </x-sidebar-link>
+                    @endcan
+<x-sidebar-link :href="route('profile.show')" :active="request()->routeIs('profile.*')">
                         <x-slot:icon>
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -244,7 +255,18 @@
                             Dashboard
                         </x-sidebar-link>
 
-                        <x-sidebar-link :href="route('release-calendar.index')" :active="request()->routeIs('release-calendar.*')">
+                                                @can('viewAny', \App\Models\DashboardBanner::class)
+                            <x-sidebar-link :href="route('dashboard-banners.index')" :active="request()->routeIs('dashboard-banners.*')">
+                                <x-slot:icon>
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                            d="M4 5.5h16v13H4zM4 9h16M8 5.5V9" />
+                                    </svg>
+                                </x-slot:icon>
+                                Kelola Banner
+                            </x-sidebar-link>
+                        @endcan
+<x-sidebar-link :href="route('release-calendar.index')" :active="request()->routeIs('release-calendar.*')">
                             <x-slot:icon>
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"

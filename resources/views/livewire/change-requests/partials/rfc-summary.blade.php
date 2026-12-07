@@ -22,7 +22,7 @@
             <span class="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-900">{{ $rfc->displayIdentifier() }}</span>
             <h2 class="mt-2 text-lg font-bold text-slate-800">{{ $rfc->title }}</h2>
         </div>
-        <x-status-badge :status="$rfc->status" :tone="$rfc->displayStatusTone()" :label="$rfc->displayStatusLabel()" />
+        <x-status-badge :status="$rfc->status" :tone="$rfc->displayStatusTone()" :label="$rfc->displayStatusLabel()" class="shrink-0 whitespace-nowrap" />
     </div>
 
     <div class="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
