@@ -110,4 +110,3 @@ class PermissionSeeder extends Seeder
         $superAdminRole->syncPermissions(self::SUPER_ADMIN_PERMISSIONS);
     }
 }
-

@@ -2,14 +2,15 @@
 
 use App\Exceptions\DashboardBannerException;
 use App\Models\DashboardBanner;
-use App\Models\DashboardBannerTarget;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Services\DashboardBannerService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
@@ -212,7 +213,7 @@ test('Change Manager dapat mengunggah gambar banner yang valid', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Change Manager');
 
-    $image = Illuminate\Http\UploadedFile::fake()
+    $image = UploadedFile::fake()
         ->image('banner.jpg', 1280, 720);
 
     $banner = app(DashboardBannerService::class)->create(
@@ -231,7 +232,7 @@ test('SVG ditolak sebagai gambar banner', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Change Manager');
 
-    $svg = Illuminate\Http\UploadedFile::fake()->createWithContent(
+    $svg = UploadedFile::fake()->createWithContent(
         'banner.svg',
         '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'
     );
@@ -248,7 +249,7 @@ test('Gambar banner yang melebihi batas dimensi ditolak', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Change Manager');
 
-    $image = Illuminate\Http\UploadedFile::fake()
+    $image = UploadedFile::fake()
         ->image('banner.jpg', 1921, 1080);
 
     expect(fn () => app(DashboardBannerService::class)->create(
@@ -267,7 +268,7 @@ test('Penggantian gambar banner menghapus file gambar lama', function () {
     $banner = $service->create(
         $actor,
         bannerValidData([
-            'image' => Illuminate\Http\UploadedFile::fake()
+            'image' => UploadedFile::fake()
                 ->image('lama.jpg', 800, 600),
         ])
     );
@@ -280,7 +281,7 @@ test('Penggantian gambar banner menghapus file gambar lama', function () {
         $actor,
         $banner,
         bannerValidData([
-            'image' => Illuminate\Http\UploadedFile::fake()
+            'image' => UploadedFile::fake()
                 ->image('baru.jpg', 1280, 720),
         ])
     );
@@ -301,7 +302,7 @@ test('Penghapusan gambar banner menghapus file dari storage', function () {
     $banner = $service->create(
         $actor,
         bannerValidData([
-            'image' => Illuminate\Http\UploadedFile::fake()
+            'image' => UploadedFile::fake()
                 ->image('banner.jpg', 800, 600),
         ])
     );
@@ -355,7 +356,7 @@ test('Gambar banner lebih dari 2 MB tetap dapat diunggah', function () {
 
         file_put_contents($imagePath, $jpeg);
 
-        $image = new Illuminate\Http\UploadedFile(
+        $image = new UploadedFile(
             $imagePath,
             'large.jpg',
             'image/jpeg',
@@ -380,7 +381,7 @@ test('Gambar banner lebih dari 2 MB tetap dapat diunggah', function () {
         }
     }
 });
-function bannerValidWavUpload(): Illuminate\Http\UploadedFile
+function bannerValidWavUpload(): UploadedFile
 {
     $sampleRate = 8000;
     $channels = 1;
@@ -392,20 +393,20 @@ function bannerValidWavUpload(): Illuminate\Http\UploadedFile
     $blockAlign = $channels * $bits / 8;
 
     $wav = 'RIFF'
-        . pack('V', 36 + $dataSize)
-        . 'WAVEfmt '
-        . pack('V', 16)
-        . pack('v', 1)
-        . pack('v', $channels)
-        . pack('V', $sampleRate)
-        . pack('V', $byteRate)
-        . pack('v', $blockAlign)
-        . pack('v', $bits)
-        . 'data'
-        . pack('V', $dataSize)
-        . $sample;
+        .pack('V', 36 + $dataSize)
+        .'WAVEfmt '
+        .pack('V', 16)
+        .pack('v', 1)
+        .pack('v', $channels)
+        .pack('V', $sampleRate)
+        .pack('V', $byteRate)
+        .pack('v', $blockAlign)
+        .pack('v', $bits)
+        .'data'
+        .pack('V', $dataSize)
+        .$sample;
 
-    return Illuminate\Http\UploadedFile::fake()->createWithContent(
+    return UploadedFile::fake()->createWithContent(
         'banner.wav',
         $wav
     );
@@ -431,7 +432,7 @@ test('Format audio yang tidak didukung ditolak', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Change Manager');
 
-    $audio = Illuminate\Http\UploadedFile::fake()->createWithContent(
+    $audio = UploadedFile::fake()->createWithContent(
         'banner.txt',
         'Ini bukan file audio.'
     );
@@ -458,22 +459,22 @@ test('Audio banner lebih dari 3 MB tetap dapat diunggah', function () {
         $dataSize += $dataSize % 2;
 
         $wav = 'RIFF'
-            . pack('V', 36 + $dataSize)
-            . 'WAVEfmt '
-            . pack('V', 16)
-            . pack('v', 1)
-            . pack('v', $channels)
-            . pack('V', $sampleRate)
-            . pack('V', $sampleRate * $channels * $bits / 8)
-            . pack('v', $channels * $bits / 8)
-            . pack('v', $bits)
-            . 'data'
-            . pack('V', $dataSize)
-            . str_repeat("\0", $dataSize);
+            .pack('V', 36 + $dataSize)
+            .'WAVEfmt '
+            .pack('V', 16)
+            .pack('v', 1)
+            .pack('v', $channels)
+            .pack('V', $sampleRate)
+            .pack('V', $sampleRate * $channels * $bits / 8)
+            .pack('v', $channels * $bits / 8)
+            .pack('v', $bits)
+            .'data'
+            .pack('V', $dataSize)
+            .str_repeat("\0", $dataSize);
 
         file_put_contents($audioPath, $wav);
 
-        $audio = new Illuminate\Http\UploadedFile(
+        $audio = new UploadedFile(
             $audioPath,
             'large.wav',
             'audio/x-wav',
@@ -522,7 +523,7 @@ test('Kombinasi warna kontras rendah ditolak', function () {
             'background_color' => '#CCCCCC',
             'text_color' => '#FFFFFF',
         ])
-    ))->toThrow(Illuminate\Validation\ValidationException::class);
+    ))->toThrow(ValidationException::class);
 
     expect(DashboardBanner::query()->count())->toBe(0);
 });

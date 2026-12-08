@@ -2,12 +2,11 @@
 
 namespace App\Livewire\Dashboard;
 
-use App\Services\DashboardBannerDisplayService;
-
 use App\Exceptions\InvalidRfcStatusTransitionException;
 use App\Exceptions\ReleaseTaskProgressException;
 use App\Models\ReleaseTask;
 use App\Models\User;
+use App\Services\DashboardBannerDisplayService;
 use App\Services\DashboardMetricsService;
 use App\Services\ReleaseTaskProgressService;
 use Illuminate\Contracts\View\View;
@@ -163,6 +162,7 @@ class ReleaseTeamDashboard extends Component
             ],
         ])->title('Tugas Saya');
     }
+
     public function togglePin(int $taskId): void
     {
         $this->actionError = '';
@@ -174,6 +174,7 @@ class ReleaseTeamDashboard extends Component
 
         if (! in_array($task->execution_status, ['pending', 'in_progress'], true)) {
             $this->actionError = 'Hanya tugas aktif yang dapat dipin.';
+
             return;
         }
 
@@ -191,6 +192,7 @@ class ReleaseTeamDashboard extends Component
             'user_id' => $user->id,
         ]);
     }
+
     public function startTask(int $taskId): void
     {
         $this->actionError = '';

@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class DashboardBannerService
@@ -167,7 +168,7 @@ class DashboardBannerService
         );
 
         if ($contrastRatio < 4.5) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'text_color' => 'Kombinasi warna teks dan latar harus memiliki rasio kontras minimal 4.5:1.',
             ]);
         }
@@ -206,6 +207,7 @@ class DashboardBannerService
 
         return ($lighter + 0.05) / ($darker + 0.05);
     }
+
     /**
      * @return array{image: UploadedFile|null, audio: UploadedFile|null, remove_image: bool, remove_audio: bool}
      */
@@ -616,6 +618,7 @@ class DashboardBannerService
             return $lockedBanner->load('targets');
         });
     }
+
     public function delete(User $actor, DashboardBanner $banner): void
     {
         Gate::forUser($actor)->authorize('delete', $banner);

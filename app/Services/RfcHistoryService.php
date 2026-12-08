@@ -1002,6 +1002,7 @@ class RfcHistoryService
 
         return $attachments;
     }
+
     private function implementationEvidenceFiles(Activity $activity): array
     {
         $files = data_get($activity->properties, 'evidence_files', []);

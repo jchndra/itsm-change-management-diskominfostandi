@@ -26,6 +26,7 @@ use App\Livewire\ChangeRequests\ShowDeletedChangeRequest;
 use App\Livewire\Dashboard\ChangeManagerDashboard;
 use App\Livewire\Dashboard\ReleaseTeamDashboard;
 use App\Livewire\Dashboard\SuperAdminDashboard;
+use App\Livewire\DashboardBanners\Index;
 use App\Livewire\Disposition\Assign as AssignDisposition;
 use App\Livewire\Disposition\Index as DispositionIndex;
 use App\Livewire\Notifications;
@@ -73,7 +74,7 @@ Route::middleware('auth')->group(function () {
             'type' => 'image|audio',
         ])
         ->name('dashboard-banners.media');
-    Route::get('/dashboard-banners', \App\Livewire\DashboardBanners\Index::class)
+    Route::get('/dashboard-banners', Index::class)
         ->middleware('can:viewAny,App\Models\DashboardBanner')
         ->name('dashboard-banners.index');
     Route::post('/logout', function () {

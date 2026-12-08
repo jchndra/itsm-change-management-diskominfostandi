@@ -19,36 +19,53 @@ use Livewire\WithPagination;
 #[Layout('layouts.app')]
 class Index extends Component
 {
-    use WithPagination;
     use WithFileUploads;
+    use WithPagination;
 
     public string $search = '';
 
     public bool $showForm = false;
+
     public ?int $editingBannerId = null;
 
     public string $template = 'standard';
+
     public ?string $label = null;
+
     public string $title = '';
+
     public ?string $description = null;
+
     public ?string $button_text = null;
+
     public ?string $button_url = null;
+
     public ?string $highlight_text = null;
+
     public ?string $quote_text = null;
+
     public string $background_color = '#1E3A8A';
+
     public string $text_color = '#FFFFFF';
+
     public ?string $starts_at = null;
+
     public ?string $ends_at = null;
+
     public int $position = 0;
 
     public array $audiences = [];
 
     public $image = null;
+
     public $audio = null;
 
     public bool $remove_image = false;
+
     public bool $remove_audio = false;
+
     public bool $editingHasImage = false;
+
     public bool $editingHasAudio = false;
 
     public function boot(): void

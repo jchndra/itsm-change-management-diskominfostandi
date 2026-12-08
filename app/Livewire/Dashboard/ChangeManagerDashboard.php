@@ -2,9 +2,8 @@
 
 namespace App\Livewire\Dashboard;
 
-use App\Services\DashboardBannerDisplayService;
-
 use App\Models\User;
+use App\Services\DashboardBannerDisplayService;
 use App\Services\DashboardMetricsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
