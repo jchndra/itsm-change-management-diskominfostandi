@@ -305,7 +305,7 @@
                         const center = viewportRect.left + viewportRect.width / 2;
 
                         let focusedIndex = -1;
-                        let focusedDistance = Infinity;
+                        let focusedDistance = Number.POSITIVE_INFINITY;
 
                         for (let i = 0; i < cards.length; i++) {
                             const rect = cards[i].getBoundingClientRect();

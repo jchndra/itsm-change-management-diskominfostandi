@@ -330,29 +330,17 @@ test('Gambar banner lebih dari 2 MB tetap dapat diunggah', function () {
     $imageResource = imagecreatetruecolor(1200, 1200);
 
     try {
+        // Isi kanvas dengan piksel acak agar JPEG berukuran > 2 MB tanpa perlu
+        // mengompresi ulang gambar berulang kali di dalam sebuah loop.
+        for ($y = 0; $y < 1200; $y++) {
+            for ($x = 0; $x < 1200; $x++) {
+                imagesetpixel($imageResource, $x, $y, mt_rand(0, 0xFFFFFF));
+            }
+        }
+
         ob_start();
         imagejpeg($imageResource, null, 100);
         $jpeg = ob_get_clean();
-
-        while (strlen($jpeg) <= 2 * 1024 * 1024) {
-            imagefilledrectangle(
-                $imageResource,
-                random_int(0, 1199),
-                random_int(0, 1199),
-                random_int(0, 1199),
-                random_int(0, 1199),
-                imagecolorallocate(
-                    $imageResource,
-                    random_int(0, 255),
-                    random_int(0, 255),
-                    random_int(0, 255)
-                )
-            );
-
-            ob_start();
-            imagejpeg($imageResource, null, 100);
-            $jpeg = ob_get_clean();
-        }
 
         file_put_contents($imagePath, $jpeg);
 
