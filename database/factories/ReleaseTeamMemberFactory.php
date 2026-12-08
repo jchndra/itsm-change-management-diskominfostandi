@@ -27,6 +27,7 @@ class ReleaseTeamMemberFactory extends Factory
                 'Data Center Engineer',
                 'Application Support',
             ]),
+            'team_group' => fake()->randomElement(['aplikasi', 'jaringan', 'database']),
             'phone_number' => fake()->numerify('08##########'),
             'is_active' => true,
         ];

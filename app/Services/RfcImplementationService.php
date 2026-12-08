@@ -259,6 +259,7 @@ class RfcImplementationService
                         'evidence_count' => count($evidences),
                         'evidence_files' => array_map(
                             fn (Evidence $evidence): array => [
+                                'id' => (int) $evidence->getKey(),
                                 'name' => $evidence->original_filename,
                                 'size' => (int) $evidence->file_size,
                                 'mime' => $evidence->mime_type,

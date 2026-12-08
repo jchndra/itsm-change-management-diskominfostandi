@@ -33,16 +33,19 @@ class ReleaseTeamSeeder extends Seeder
                 'name' => 'Tim Rilis Aplikasi',
                 'email' => 'aplikasi@gmail.com',
                 'role_title' => 'DevOps Engineer',
+                'team_group' => 'aplikasi',
             ],
             [
                 'name' => 'Tim Rilis Pusat Data',
                 'email' => 'database@gmail.com',
                 'role_title' => 'Data Center Engineer',
+                'team_group' => 'database',
             ],
             [
                 'name' => 'Tim Rilis Infrastruktur Jaringan',
                 'email' => 'jaringan@gmail.com',
                 'role_title' => 'System Administrator',
+                'team_group' => 'jaringan',
             ],
         ];
 
@@ -67,6 +70,7 @@ class ReleaseTeamSeeder extends Seeder
                 [
                     'name' => $member['name'],
                     'role_title' => $member['role_title'],
+                    'team_group' => $member['team_group'],
                     'is_active' => true,
                 ],
             );

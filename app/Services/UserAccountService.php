@@ -30,8 +30,10 @@ class UserAccountService
             $target->update([
                 'password' => $temporaryPassword,
                 'must_change_password' => true,
-                'remember_token' => Str::random(60),
             ]);
+
+            $target->setRememberToken(Str::random(60));
+            $target->save();
 
             DB::table('sessions')->where('user_id', $target->id)->delete();
 
@@ -65,7 +67,9 @@ class UserAccountService
 
             if (! $active) {
                 DB::table('sessions')->where('user_id', $target->id)->delete();
-                $target->update(['remember_token' => Str::random(60)]);
+
+                $target->setRememberToken(Str::random(60));
+                $target->save();
             }
 
             activity('account')
@@ -97,8 +101,10 @@ class UserAccountService
                 'is_active' => false,
                 'deactivated_at' => now(),
                 'deactivation_reason' => $reason,
-                'remember_token' => Str::random(60),
             ]);
+
+            $target->setRememberToken(Str::random(60));
+            $target->save();
 
             $target->delete();
 
@@ -295,7 +301,9 @@ class UserAccountService
             $count = DB::table('sessions')->where('user_id', $target->id)->count();
 
             DB::table('sessions')->where('user_id', $target->id)->delete();
-            $target->update(['remember_token' => Str::random(60)]);
+
+            $target->setRememberToken(Str::random(60));
+            $target->save();
 
             activity('account')
                 ->performedOn($target)

@@ -3,7 +3,7 @@
     {{-- Header --}}
     <x-dashboard.hero-banner class="dashboard-rise" :title="'Selamat datang, '.$teamName" :user-name="$user->name"
         role-label="Tim Rilis" :description="$teamName.' · Antrean pengerjaan RFC yang ditugaskan kepadamu.'"
-        :show-greeting="false" :show-meta="false" />
+        :show-greeting="false" :show-meta="false" :banners="$dashboardBanners" />
 
     {{-- Tab tampilan --}}
     <div class="dashboard-rise dashboard-rise-1 inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm"
@@ -19,7 +19,7 @@
 
     @if ($tab === 'active')
         {{-- Kartu ringkasan --}}
-        <section aria-labelledby="metrik-tim-rilis" class="dashboard-rise dashboard-rise-1">
+        <section aria-labelledby="metrik-tim-rilis" class="dashboard-rise dashboard-rise-1 relative z-20">
         <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div class="flex items-start gap-3">
                 <span class="mt-0.5 h-10 w-1 rounded-full bg-gradient-to-b from-blue-500 via-sky-400 to-amber-300"
@@ -43,45 +43,152 @@
         </div>
 
         <div class="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <x-dashboard.stat-card label="Menunggu dimulai" :value="$overview['counts']['pending']"
-                hint="Tugas yang belum mulai dikerjakan" tone="blue">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M12 6v6l4 2m5-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card label="Sedang dikerjakan" :value="$overview['counts']['doing']"
-                hint="Pengerjaan berjalan sesuai atau tanpa target" tone="indigo">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+            {{-- Menunggu dimulai --}}
+            <div class="group/status-card relative z-0 min-w-0 hover:z-20 focus-within:z-20">
+                <div class="flex min-h-[88px] w-full min-w-0 items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50/70 px-5 py-3 shadow-sm">
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-500">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M12 6v6l4 2m5-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu dimulai</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['pending'] }}</p>
+    </div>
+</div>
 
-            <x-dashboard.stat-card label="Melewati estimasi" :value="$overview['counts']['late']"
-                hint="Perlu segera diselesaikan" :tone="$overview['counts']['late'] > 0 ? 'rose' : 'slate'">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M12 9v4m0 4h.01M10.29 3.86 2.82 17a1.5 1.5 0 0 0 1.3 2.25h15.76a1.5 1.5 0 0 0 1.3-2.25L13.71 3.86a1.5 1.5 0 0 0-2.42 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+                <x-dashboard.release-task-popup
+                    :tasks="$statusPopupTasks['pending']"
+                    title="Tugas menunggu dimulai"
+                    description="Tiket yang belum mulai dikerjakan"
+                    accent="blue"
+                    empty-message="Tidak ada tiket menunggu dimulai."
+                    :pinned-task-ids="$pinnedTaskIds"
+                    :show-pin="true" />            </div>
 
-            <x-dashboard.stat-card label="Selesai bulan ini" :value="$overview['counts']['done_this_month']"
-                hint="Berhasil atau belum berhasil bulan ini" tone="emerald">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="m9 12.75 2.25 2.25L15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+            {{-- Sedang dikerjakan --}}
+            <div class="group/status-card relative z-0 min-w-0 hover:z-20 focus-within:z-20">
+                <div class="flex min-h-[88px] w-full min-w-0 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-5 py-3 shadow-sm">
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-500">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z" />
+                        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="text-sm font-semibold text-slate-700">Sedang dikerjakan</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['doing'] }}</p>
+    </div>
+</div>
+
+                <div class="invisible pointer-events-none absolute left-0 top-full z-50 w-full min-w-0 max-w-full pt-2 opacity-0 transition-opacity duration-150 group-hover/status-card:visible group-hover/status-card:pointer-events-auto group-hover/status-card:opacity-100 group-focus-within/status-card:visible group-focus-within/status-card:pointer-events-auto group-focus-within/status-card:opacity-100">
+                    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                        
+                        <div class="max-h-72 overflow-y-auto overscroll-contain">
+                            @forelse ($statusPopupTasks['doing'] as $popupTask)
+                                <div wire:key="popup-doing-{{ $popupTask['task_id'] }}" class="border-b border-slate-100 p-3 last:border-0">
+                                    <p class="text-[11px] font-bold text-indigo-700">{{ $popupTask['rfc_number'] ?: 'RFC' }}</p>
+                                    <p class="mt-1 line-clamp-2 text-xs font-semibold text-slate-800">{{ $popupTask['title'] }}</p>
+                                    <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                        <button type="button" wire:click="togglePin({{ $popupTask['task_id'] }})"
+                                            wire:loading.attr="disabled"
+                                            class="text-[11px] font-semibold text-amber-700 hover:text-amber-900 disabled:opacity-50">
+                                            {{ in_array((int) $popupTask['task_id'], $pinnedTaskIds, true) ? '★ Lepas pin' : '☆ Pin tugas' }}
+                                        </button>
+                                        <a href="{{ route('change-requests.show', ['rfc' => $popupTask['rfc_id']]) }}#progres-pengerjaan"
+                                            wire:navigate class="text-[11px] font-bold text-blue-700 hover:text-blue-900">Buka detail →</a>
+                                    </div>
+                                </div>
+                            @empty
+                                <p class="px-4 py-5 text-center text-xs text-slate-400">Tidak ada tiket yang sedang dikerjakan.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Melewati estimasi --}}
+            <div class="group/status-card relative z-0 min-w-0 hover:z-20 focus-within:z-20">
+                <div class="flex min-h-[88px] w-full min-w-0 items-center gap-4 rounded-2xl border px-5 py-3 shadow-sm {{ $overview['counts']['late'] > 0 ? 'border-rose-200 bg-rose-50/70' : 'border-slate-200 bg-slate-50/70' }}">
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl {{ $overview['counts']['late'] > 0 ? 'bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-500' }}">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M12 9v4m0 4h.01M10.29 3.86 2.82 17a1.5 1.5 0 0 0 1.3 2.25h15.76a1.5 1.5 0 0 0 1.3-2.25L13.71 3.86a1.5 1.5 0 0 0-2.42 0Z" />
+                        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="text-sm font-semibold text-slate-700">Melewati estimasi</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['late'] }}</p>
+    </div>
+    
+</div>
+
+                <div class="invisible pointer-events-none absolute left-0 top-full z-50 w-full min-w-0 max-w-full pt-2 opacity-0 transition-opacity duration-150 group-hover/status-card:visible group-hover/status-card:pointer-events-auto group-hover/status-card:opacity-100 group-focus-within/status-card:visible group-focus-within/status-card:pointer-events-auto group-focus-within/status-card:opacity-100">
+                    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                        
+                        <div class="max-h-72 overflow-y-auto overscroll-contain">
+                            @forelse ($statusPopupTasks['late'] as $popupTask)
+                                <div wire:key="popup-late-{{ $popupTask['task_id'] }}" class="border-b border-slate-100 p-3 last:border-0">
+                                    <p class="text-[11px] font-bold text-rose-700">{{ $popupTask['rfc_number'] ?: 'RFC' }}</p>
+                                    <p class="mt-1 line-clamp-2 text-xs font-semibold text-slate-800">{{ $popupTask['title'] }}</p>
+                                    <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                        <button type="button" wire:click="togglePin({{ $popupTask['task_id'] }})"
+                                            wire:loading.attr="disabled"
+                                            class="text-[11px] font-semibold text-amber-700 hover:text-amber-900 disabled:opacity-50">
+                                            {{ in_array((int) $popupTask['task_id'], $pinnedTaskIds, true) ? '★ Lepas pin' : '☆ Pin tugas' }}
+                                        </button>
+                                        <a href="{{ route('change-requests.show', ['rfc' => $popupTask['rfc_id']]) }}#progres-pengerjaan"
+                                            wire:navigate class="text-[11px] font-bold text-blue-700 hover:text-blue-900">Buka detail →</a>
+                                    </div>
+                                </div>
+                            @empty
+                                <p class="px-4 py-5 text-center text-xs text-slate-400">Tidak ada tiket terlambat.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Tugas selesai --}}
+            <div class="group/status-card relative z-0 min-w-0 hover:z-20 focus-within:z-20">
+                <div class="flex min-h-[88px] w-full min-w-0 items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-5 py-3 shadow-sm">
+    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="m9 12.75 2.25 2.25L15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        </svg>
+    </span>
+    <div class="min-w-0 flex-1">
+        <p class="text-sm font-semibold text-slate-700">Tugas selesai</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['done_this_month'] }}</p>
+    </div>
+</div>
+
+                <div class="invisible pointer-events-none absolute left-0 top-full z-50 w-full min-w-0 max-w-full pt-2 opacity-0 transition-opacity duration-150 group-hover/status-card:visible group-hover/status-card:pointer-events-auto group-hover/status-card:opacity-100 group-focus-within/status-card:visible group-focus-within/status-card:pointer-events-auto group-focus-within/status-card:opacity-100">
+                    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+
+                        <div class="max-h-72 overflow-y-auto overscroll-contain">
+                            @forelse ($statusPopupTasks['done_this_month'] as $popupTask)
+                                <div wire:key="popup-done-{{ $popupTask['task_id'] }}" class="border-b border-slate-100 p-3 last:border-0">
+                                    <p class="text-[11px] font-bold text-emerald-700">{{ $popupTask['rfc_number'] ?: 'RFC' }}</p>
+                                    <p class="mt-1 line-clamp-2 text-xs font-semibold text-slate-800">{{ $popupTask['title'] }}</p>
+                                    <p class="mt-1 text-[10px] font-semibold {{ $popupTask['state'] === 'successful' ? 'text-emerald-700' : 'text-rose-600' }}">
+                                        {{ $popupTask['state'] === 'successful' ? 'Berhasil' : 'Rolled back' }}
+                                    </p>
+                                    <div class="mt-2 flex justify-end">
+                                        <a href="{{ route('change-requests.show', ['rfc' => $popupTask['rfc_id']]) }}#progres-pengerjaan"
+                                            wire:navigate class="text-[11px] font-bold text-blue-700 hover:text-blue-900">Buka detail →</a>
+                                    </div>
+                                </div>
+                            @empty
+                                <p class="px-4 py-5 text-center text-xs text-slate-400">Belum ada tugas selesai.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </section>
 
@@ -317,11 +424,30 @@
                                     @endif
                                 </div>
 
-                                <a href="{{ route('change-requests.show', ['rfc' => $task['rfc_id']]) }}#progres-pengerjaan"
-                                    wire:navigate
-                                    class="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-slate-500 transition hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
-                                    Buka detail
-                                </a>
+                                <div class="flex flex-wrap items-center justify-end gap-2">
+                                    <button type="button"
+                                        wire:click="togglePin({{ $task['task_id'] }})"
+                                        wire:loading.attr="disabled"
+                                        wire:target="togglePin({{ $task['task_id'] }})"
+                                        class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 disabled:cursor-wait
+                                            {{ in_array((int) $task['task_id'], $pinnedTaskIds, true)
+                                                ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                                : 'border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800' }}">
+                                        @if (in_array((int) $task['task_id'], $pinnedTaskIds, true))
+                                            <span aria-hidden="true">★</span>
+                                            Lepas pin
+                                        @else
+                                            <span aria-hidden="true">☆</span>
+                                            Pin tugas
+                                        @endif
+                                    </button>
+
+                                    <a href="{{ route('change-requests.show', ['rfc' => $task['rfc_id']]) }}#progres-pengerjaan"
+                                        wire:navigate
+                                        class="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-slate-500 transition hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                                        Buka detail
+                                    </a>
+                                </div>
                             </div>
                         </div>
 

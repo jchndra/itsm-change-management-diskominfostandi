@@ -17,6 +17,7 @@ class ReleaseTeamMember extends Model
         'name',
         'nip_or_nik',
         'role_title',
+        'team_group',
         'phone_number',
         'is_active',
     ];

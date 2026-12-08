@@ -735,8 +735,7 @@
                                     </x-ui.fact>
                                     @if (filled($implementation->failure_notes))
                                         <x-ui.fact label="Catatan Belum Berhasil" class="sm:col-span-2">
-                                            <p class="whitespace-pre-wrap leading-relaxed text-slate-700">
-                                                {{ $implementation->failure_notes }}</p>
+                                            <p class="whitespace-pre-wrap leading-relaxed text-slate-700">{{ $implementation->failure_notes }}</p>
                                         </x-ui.fact>
                                     @endif
                                     <x-ui.fact label="Tindak Lanjut">
@@ -744,8 +743,7 @@
                                     </x-ui.fact>
                                     @if (filled($implementation->follow_up_notes))
                                         <x-ui.fact label="Keterangan Tindak Lanjut">
-                                            <p class="whitespace-pre-wrap leading-relaxed text-slate-700">
-                                                {{ $implementation->follow_up_notes }}</p>
+                                            <p class="whitespace-pre-wrap leading-relaxed text-slate-700">{{ $implementation->follow_up_notes }}</p>
                                         </x-ui.fact>
                                     @endif
                                 </dl>
@@ -801,8 +799,7 @@
                                     </x-ui.fact>
                                     @if (filled($implementation->failure_notes))
                                         <x-ui.fact label="Catatan Belum Berhasil" class="sm:col-span-2">
-                                            <p class="whitespace-pre-wrap leading-relaxed text-slate-700">
-                                                {{ $implementation->failure_notes }}</p>
+                                            <p class="whitespace-pre-wrap leading-relaxed text-slate-700">{{ $implementation->failure_notes }}</p>
                                         </x-ui.fact>
                                     @endif
                                     <x-ui.fact label="Tindak Lanjut">
@@ -810,8 +807,7 @@
                                     </x-ui.fact>
                                     @if (filled($implementation->follow_up_notes))
                                         <x-ui.fact label="Keterangan Tindak Lanjut">
-                                            <p class="whitespace-pre-wrap leading-relaxed text-slate-700">
-                                                {{ $implementation->follow_up_notes }}</p>
+                                            <p class="whitespace-pre-wrap leading-relaxed text-slate-700">{{ $implementation->follow_up_notes }}</p>
                                         </x-ui.fact>
                                     @endif
                                     <x-ui.fact label="Dokumen perubahan dan bukti dukung" class="sm:col-span-2">

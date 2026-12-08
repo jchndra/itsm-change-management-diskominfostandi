@@ -40,7 +40,7 @@
     @if (filled($implementation->failure_notes))
         <div class="md:col-span-2">
             <span class="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">Catatan Belum Berhasil</span>
-            <p class="whitespace-pre-wrap text-slate-800">{{ $implementation->failure_notes }}</p>
+            <p class="whitespace-pre-wrap text-slate-800">{{ ltrim($implementation->failure_notes) }}</p>
         </div>
     @endif
     <div>
@@ -52,7 +52,7 @@
     @if (filled($implementation->follow_up_notes))
         <div>
             <span class="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">Keterangan Tindak Lanjut</span>
-            <p class="whitespace-pre-wrap text-slate-800">{{ $implementation->follow_up_notes }}</p>
+            <p class="whitespace-pre-wrap text-slate-800">{{ ltrim($implementation->follow_up_notes) }}</p>
         </div>
     @endif
 </div>

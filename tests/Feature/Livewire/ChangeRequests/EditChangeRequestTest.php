@@ -247,3 +247,34 @@ it('links edit actions from the requester dashboard and list to the edit page', 
     Livewire::test(ListChangeRequests::class)
         ->assertSee(route('change-requests.edit', $draft));
 });
+it('forbids another requester from deleting an attachment on someone elses RFC', function () {
+    $rfc = editableRfc($this->pemohon, $this->application, RfcStatus::DRAFT);
+
+    $attachment = $rfc->attachments()->create([
+        'uploaded_by_id' => $this->pemohon->id,
+        'document_type' => ChangeRequestAttachment::TYPE_SUPPORTING,
+        'original_name' => 'lampiran-rahasia.pdf',
+        'path' => 'rfc-attachments/'.$rfc->id.'/lampiran-rahasia.pdf',
+        'mime_type' => 'application/pdf',
+        'size' => 1024,
+    ]);
+
+    $this->actingAs($this->pemohonLain);
+
+    Livewire::test(EditChangeRequest::class, ['rfc' => $rfc])
+        ->assertForbidden();
+
+    expect(ChangeRequestAttachment::find($attachment->id))->not->toBeNull();
+});
+
+it('prevents the owner from deleting a signed approval letter', function () {
+    $rfc = editableRfc($this->pemohon, $this->application, RfcStatus::DRAFT);
+    $attachment = attachApprovalLetterForTests($rfc, $this->pemohon);
+
+    Livewire::test(EditChangeRequest::class, ['rfc' => $rfc])
+        ->call('deleteAttachment', $attachment->id)
+        ->assertHasErrors('attachment')
+        ->assertSee('Surat persetujuan bertanda tangan tidak dapat dihapus.');
+
+    expect(ChangeRequestAttachment::find($attachment->id))->not->toBeNull();
+});
