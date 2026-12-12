@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class DashboardBanner extends Model
 {
@@ -16,6 +17,7 @@ class DashboardBanner extends Model
         'description',
         'button_text',
         'button_url',
+        'button_action',
         'highlight_text',
         'quote_text',
         'background_color',
@@ -58,5 +60,17 @@ class DashboardBanner extends Model
     public function targets(): HasMany
     {
         return $this->hasMany(DashboardBannerTarget::class);
+    }
+
+    public function detail(): HasOne
+    {
+        return $this->hasOne(DashboardBannerDetail::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(DashboardBannerAttachment::class)
+            ->orderBy('position')
+            ->orderBy('id');
     }
 }

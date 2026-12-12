@@ -28,7 +28,8 @@ class DashboardBannerDisplayService
         $now = now();
 
         $query = DashboardBanner::query()
-            ->with('targets')
+            ->with(['targets', 'detail', 'attachments', 'creator'])
+            ->whereIn('template', DashboardBannerService::TEMPLATES)
             ->where('is_active', true)
             ->whereHas('targets', function (Builder $targetQuery) use ($audience): void {
                 $targetQuery->where('audience', $audience);

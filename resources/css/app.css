@@ -233,3 +233,12 @@
 .dashboard-focus-card.is-center {
     box-shadow: 0 18px 40px -12px rgb(15 23 42 / 0.25);
 }
+
+
+/* Kunci scroll halaman ketika modal Kelola Banner terbuka */
+@layer base {
+    html:has(.dashboard-banner-modal),
+    body:has(.dashboard-banner-modal) {
+        overflow: hidden;
+    }
+}

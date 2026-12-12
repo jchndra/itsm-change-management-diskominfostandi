@@ -50,7 +50,6 @@
                 ready: false,
                 autoplay: {{ $bannerCount > 1 ? 'true' : 'false' }},
                 paused: false,
-                mediaPaused: false,
                 scrolling: false,
                 reducedMotion: false,
                 resetting: false,
@@ -62,7 +61,7 @@
 
                     if (this.count <= 1) {
                         this.ready = true;
-                        this.$nextTick(() => this.syncActiveAudio());
+                        this.$nextTick(() => this.syncBannerAudio());
                         return;
                     }
 
@@ -83,7 +82,7 @@
 
                     this.$nextTick(() => {
                         this.ready = true;
-                        this.syncActiveAudio();
+                        this.syncBannerAudio();
                     });
                 },
                 destroy() {
@@ -148,36 +147,6 @@
                             ? 0
                             : raw - 1;
                 },
-                syncActiveAudio() {
-                    const scroller = this.$refs.scroller;
-
-                    if (!scroller) {
-                        return;
-                    }
-
-                    const slides = Array.from(scroller.children)
-                        .filter((slide) => !slide.hasAttribute('data-banner-clone'));
-
-                    const activeSlide = slides[this.index];
-                    const activeAudio = activeSlide
-                        ? activeSlide.querySelector('audio')
-                        : null;
-
-                    scroller.querySelectorAll('audio').forEach((audio) => {
-                        if (audio !== activeAudio && !audio.paused) {
-                            audio.pause();
-                            audio.currentTime = 0;
-                        }
-                    });
-
-                    if (activeAudio && activeAudio.paused) {
-                        const playback = activeAudio.play();
-
-                        if (playback && typeof playback.catch === 'function') {
-                            playback.catch(() => {});
-                        }
-                    }
-                },
                 onScroll() {
                     if (this.resetting) {
                         return;
@@ -199,8 +168,6 @@
                     } else if (raw === this.count + 1) {
                         this.jumpTo(1);
                     }
-
-                    this.syncActiveAudio();
                 },
                 jumpTo(raw) {
                     const width = this.currentWidth();
@@ -275,6 +242,49 @@
 
                     this.scrollToRaw(target + 1);
                 },
+                syncBannerAudio() {
+                    const scroller = this.$refs.scroller;
+
+                    if (!scroller) {
+                        return;
+                    }
+
+                    const slides = Array.from(scroller.children);
+                    const hasClones = slides.some((slide) => slide.hasAttribute('data-banner-clone'));
+                    const activeSlideIndex = hasClones ? this.index + 1 : this.index;
+
+                    slides.forEach((slide, slideIndex) => {
+                        slide.querySelectorAll('audio[data-banner-audio]').forEach((audio) => {
+                            if (slideIndex !== activeSlideIndex) {
+                                audio.pause();
+
+                                try {
+                                    audio.currentTime = 0;
+                                } catch (_) {
+                                    // Metadata audio mungkin belum tersedia.
+                                }
+                            }
+                        });
+                    });
+
+                    const activeSlide = slides[activeSlideIndex];
+
+                    if (!activeSlide) {
+                        return;
+                    }
+
+                    const activeAudio = activeSlide.querySelector('audio[data-banner-audio]');
+
+                    if (!activeAudio || !activeAudio.paused) {
+                        return;
+                    }
+
+                    const playAttempt = activeAudio.play();
+
+                    if (playAttempt && typeof playAttempt.catch === 'function') {
+                        playAttempt.catch(() => {});
+                    }
+                },
                 startAutoplay() {
                     this.stopAutoplay();
 
@@ -283,7 +293,7 @@
                     }
 
                     this.autoTimer = setInterval(() => {
-                        if (!this.paused && !this.mediaPaused && !this.scrolling && !document.hidden) {
+                        if (!this.paused && !this.scrolling && !document.hidden) {
                             this.next();
                         }
                     }, 7000);
@@ -312,13 +322,11 @@
                     this.paused = false;
                 },
             }"
+            x-effect="syncBannerAudio(index)"
             x-on:mouseenter="pauseAutoplay()"
             x-on:mouseleave="resumeAutoplay()"
             x-on:focusin="pauseAutoplay()"
             x-on:focusout="$nextTick(() => { if (!$el.contains(document.activeElement)) resumeAutoplay() })"
-            x-on:play.capture="mediaPaused = true"
-            x-on:pause.capture="mediaPaused = false"
-            x-on:ended.capture="mediaPaused = false"
             x-on:resize.window="measure()"
             class="relative z-10"
             role="region"
@@ -342,14 +350,6 @@
                         $bannerText = preg_match('/\A#[0-9A-Fa-f]{6}\z/', (string) $banner->text_color)
                             ? $banner->text_color
                             : '#FFFFFF';
-
-                        $buttonScheme = is_string($banner->button_url)
-                            ? parse_url($banner->button_url, PHP_URL_SCHEME)
-                            : null;
-
-                        $safeButtonUrl = in_array(strtolower((string) $buttonScheme), ['http', 'https'], true)
-                            ? $banner->button_url
-                            : null;
                     @endphp
 
                     <div class="relative isolate flex h-full w-full min-w-0 shrink-0 snap-start items-center"
@@ -358,150 +358,52 @@
                         aria-label="{{ $loop->iteration }} dari {{ $bannerCount }}"
                         style="background-color: {{ $bannerBackground }}; color: {{ $bannerText }};">
 
-                        @if ($banner->image_path)
-                            <div class="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
-                                <img
-                                    src="{{ route('dashboard-banners.media', ['banner' => $banner->id, 'type' => 'image']) }}"
-                                    alt=""
-                                    loading="lazy"
-                                    class="h-full w-full object-cover"
-                                >
-                                <div class="absolute inset-0 bg-slate-950/55"></div>
-                            </div>
+                        @if ($banner->template === 'invitation')
+                            <x-dashboard.banner-invitation :title="$banner->title" :description="$banner->description"
+                                :content="$banner->detail?->content ?? []" :design="$banner->detail?->design_settings ?? []"
+                                :background-color="$banner->background_color" :text-color="$banner->text_color"
+                                :label="$banner->label" :button-text="$banner->button_text"
+                                :button-action="$banner->button_action" :button-url="$banner->button_url"
+                                :attachments="$banner->attachments" :banner-id="$banner->id" />
+                        @elseif ($banner->template === 'system_update')
+                            <x-dashboard.banner-system-update :title="$banner->title" :description="$banner->description"
+                                :content="$banner->detail?->content ?? []" :design="$banner->detail?->design_settings ?? []"
+                                :label="$banner->label" :button-text="$banner->button_text"
+                                :button-action="$banner->button_action" :button-url="$banner->button_url"
+                                :attachments="$banner->attachments" :banner-id="$banner->id" />
+                        @elseif ($banner->template === 'announcement')
+                            <x-dashboard.banner-announcement :title="$banner->title"
+                                :content="$banner->detail?->content ?? []" :design="$banner->detail?->design_settings ?? []"
+                                :label="$banner->label" :button-text="$banner->button_text"
+                                :button-action="$banner->button_action" :button-url="$banner->button_url"
+                                :attachments="$banner->attachments" :banner-id="$banner->id"
+                                :download-attachment-id="data_get($banner->detail?->design_settings, 'download_attachment_id')" />
+                        @elseif ($banner->template === 'quote_motivation')
+    @if (data_get($banner->detail?->design_settings, 'quote_layout', '1') === '2')
+        <x-dashboard.banner-quote-two
+            :content="[
+                'quote2_text' => data_get($banner->detail?->content, 'quote_text'),
+                'quote2_author_name' => data_get($banner->detail?->content, 'author_name'),
+                'quote2_author_unit' => data_get($banner->detail?->content, 'author_unit'),
+            ]"
+            :design="$banner->detail?->design_settings ?? []"
+            :background-color="$banner->background_color" :text-color="$banner->text_color"
+            :attachments="$banner->attachments" :banner-id="$banner->id"
+            :creator="$banner->creator" />
+    @else
+        <x-dashboard.banner-quote-motivation
+            :content="$banner->detail?->content ?? []" :design="$banner->detail?->design_settings ?? []"
+            :background-color="$banner->background_color" :text-color="$banner->text_color"
+            :attachments="$banner->attachments" :banner-id="$banner->id"
+            :creator="$banner->creator" />
+    @endif
+                        @elseif ($banner->template === 'quote_2')
+                            <x-dashboard.banner-quote-two
+                                :content="$banner->detail?->content ?? []" :design="$banner->detail?->design_settings ?? []"
+                                :background-color="$banner->background_color" :text-color="$banner->text_color"
+                                :attachments="$banner->attachments" :banner-id="$banner->id"
+                                :creator="$banner->creator" />
                         @endif
-
-                        <div class="relative z-10 flex h-full w-full items-center px-6 pb-12 pt-4 sm:px-8">
-                            <div class="max-h-full w-full min-w-0 max-w-3xl overflow-y-auto overflow-x-hidden overscroll-contain pr-1 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/30">
-                                @if ($banner->label)
-                                    <p class="mb-2 inline-flex rounded-full border border-current/25 bg-white/10 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
-                                        {{ $banner->label }}
-                                    </p>
-                                @endif
-
-                                <h2 class="line-clamp-2 max-w-3xl text-[26px] font-bold leading-[1.08] tracking-[-0.03em] sm:text-[32px]">
-                                    {{ $banner->title }}
-                                </h2>
-
-                                @if ($banner->description)
-                                    <p class="mt-2 line-clamp-2 max-w-2xl text-xs leading-relaxed opacity-90 sm:text-sm">
-                                        {{ $banner->description }}
-                                    </p>
-                                @endif
-
-                                @if ($banner->highlight_text)
-                                    <p class="mt-2.5 line-clamp-1 max-w-full rounded-lg border border-current/25 bg-white/10 px-2.5 py-1.5 text-xs font-semibold">
-                                        {{ $banner->highlight_text }}
-                                    </p>
-                                @endif
-
-                                @if ($banner->quote_text)
-                                    <blockquote class="mt-2.5 line-clamp-2 max-w-2xl border-l-2 border-current/50 pl-3 text-xs italic opacity-90">
-                                        {{ $banner->quote_text }}
-                                    </blockquote>
-                                @endif
-
-                                @if ($banner->audio_path)
-    <div
-        x-data="{
-            open: false,
-            playing: false,
-            currentTime: 0,
-            duration: 0,
-            toggle() {
-                const audio = this.$refs.audio;
-                if (audio.paused) {
-                    audio.play().catch(() => {});
-                } else {
-                    audio.pause();
-                }
-            },
-            seek(value) {
-                if (this.duration) this.$refs.audio.currentTime = Number(value);
-            },
-            formatTime(value) {
-                const seconds = Math.floor(Number(value) || 0);
-                return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-            }
-        }"
-        class="absolute right-4 top-3 z-30"
-    >
-        <audio
-            x-ref="audio"
-            preload="auto"
-            class="hidden"
-            x-on:loadedmetadata="duration = $refs.audio.duration || 0"
-            x-on:timeupdate="currentTime = $refs.audio.currentTime || 0"
-            x-on:play="playing = true"
-            x-on:pause="playing = false"
-            x-on:ended="playing = false; currentTime = 0"
-        >
-            <source src="{{ route('dashboard-banners.media', ['banner' => $banner->id, 'type' => 'audio']) }}">
-        </audio>
-
-        <button
-            type="button"
-            x-on:click="open = !open"
-            :aria-expanded="open.toString()"
-            aria-label="Kontrol audio banner"
-            class="grid h-9 w-9 place-items-center rounded-full border border-white/25 bg-slate-950/40 text-white shadow-sm backdrop-blur-md transition hover:bg-slate-950/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        >
-            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5 6 9H3v6h3l5 4V5Z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>
-            </svg>
-        </button>
-
-        <div
-            x-show="open"
-            x-transition
-            style="display:none"
-            class="absolute right-0 top-11 w-64 rounded-xl border border-white/20 bg-slate-950/85 p-3 text-white shadow-xl backdrop-blur-xl"
-        >
-            <div class="flex items-center gap-3">
-                <button
-                    type="button"
-                    x-on:click="toggle()"
-                    :aria-label="playing ? 'Jeda audio' : 'Putar audio'"
-                    class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
-                >
-                    <svg x-show="!playing" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z"/>
-                    </svg>
-                    <svg x-show="playing" style="display:none" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M7 5h3v14H7zM14 5h3v14h-3z"/>
-                    </svg>
-                </button>
-
-                <div class="min-w-0 flex-1">
-                    <input type="range" min="0" step="0.1"
-                        :max="duration || 0"
-                        :value="currentTime"
-                        x-on:input="seek($event.target.value)"
-                        :disabled="!duration"
-                        aria-label="Posisi audio"
-                        class="h-1 w-full cursor-pointer accent-white disabled:cursor-default"
-                    >
-                    <div class="mt-1 flex justify-between text-[10px] tabular-nums text-white/75">
-                        <span x-text="formatTime(currentTime)">0:00</span>
-                        <span x-text="formatTime(duration)">0:00</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-@endif
-
-                                @if ($banner->button_text && $safeButtonUrl)
-                                    <div class="mt-2.5">
-                                        <a href="{{ $safeButtonUrl }}" target="_blank" rel="noopener noreferrer"
-                                            class="inline-flex min-h-8 items-center justify-center rounded-lg border border-current/40 bg-white/10 px-3 py-1.5 text-[11px] font-bold transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-current">
-                                            {{ $banner->button_text }}
-                                            <span class="ml-2" aria-hidden="true">&rarr;</span>
-                                        </a>
-                                    </div>
-                                @endif
-                            </div>
-                        </div>
                     </div>
                 @endforeach
             </div>
@@ -509,20 +411,19 @@
             <p class="sr-only" aria-live="polite" x-text="`Banner ${index + 1} dari ${count}`"></p>
 
             @if ($bannerCount > 1)
-                <div class="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-t from-slate-950/45 via-slate-950/10 to-transparent px-4 pb-3 pt-8 sm:px-6">
-                    
+                <div class="pointer-events-none absolute inset-x-0 bottom-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center gap-3 bg-gradient-to-t from-slate-950/45 via-slate-950/10 to-transparent px-4 pb-3 pt-8 sm:px-6">
 
-                    <div class="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/30 px-2.5 py-1.5 backdrop-blur-sm">
+                    <div class="pointer-events-auto col-start-2 flex items-center gap-2 justify-self-center">
                         <template x-for="dot in count" :key="dot">
                             <button type="button" x-on:click="goTo(dot - 1)"
                                 :aria-label="`Banner ${dot}`"
                                 :aria-current="index === dot - 1 ? 'true' : 'false'"
-                                :class="index === dot - 1 ? 'w-5 bg-white' : 'w-1.5 bg-white/45 hover:bg-white/75'"
+                                :class="index === dot - 1 ? 'w-7 bg-white' : 'w-1.5 bg-white/45 hover:bg-white/75'"
                                 class="h-1.5 rounded-full transition-all duration-300"></button>
                         </template>
                     </div>
 
-                    <div class="pointer-events-auto flex items-center gap-1.5">
+                    <div class="pointer-events-auto col-start-3 flex items-center gap-1.5 justify-self-end">
                         <button type="button" x-on:click="prev()" aria-label="Banner sebelumnya"
                             class="grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-slate-950/35 text-white/80 backdrop-blur-sm transition hover:bg-slate-950/55 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
                             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"

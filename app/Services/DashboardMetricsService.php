@@ -138,7 +138,7 @@ class DashboardMetricsService
      * Ringkasan tugas Tim Rilis untuk pengguna yang sedang masuk.
      *
      * @return array{
-     *     counts: array{pending: int, doing: int, late: int, done_this_month: int, needs_action: int},
+     *     counts: array{pending: int, doing: int, late: int, done_total: int, needs_action: int},
      *     tasks: array<int, array{
      *         task_id: int,
      *         rfc_id: int,
@@ -176,7 +176,8 @@ class DashboardMetricsService
                     ->orWhere(function (Builder $done): void {
                         $done->whereIn('execution_status', ['successful', 'rolled_back'])
                             ->whereNotNull('executed_at');
-                    });
+                    })
+                    ->orWhere('execution_status', 'cancelled');
             })
             ->get();
 
@@ -204,8 +205,10 @@ class DashboardMetricsService
         $doing = $active->filter(fn (ReleaseTask $task): bool => $this->releaseTaskState($task, $now) === 'doing')->count();
         $pending = $active->filter(fn (ReleaseTask $task): bool => $this->releaseTaskState($task, $now) === 'pending')->count();
         $doneTasks = $tasks
-            ->filter(fn (ReleaseTask $task): bool => in_array($task->execution_status, ['successful', 'rolled_back'], true)
-                && $task->executed_at !== null)
+            ->filter(fn (ReleaseTask $task): bool => (
+                in_array($task->execution_status, ['successful', 'rolled_back'], true)
+                    && $task->executed_at !== null
+            ) || $task->execution_status === 'cancelled')
             ->count();
 
         $items = $active->map(function (ReleaseTask $task) use ($now, $today): array {
@@ -258,7 +261,7 @@ class DashboardMetricsService
                 'pending' => $pending,
                 'doing' => $doing,
                 'late' => $late,
-                'done_this_month' => $doneTasks,
+                'done_total' => $doneTasks,
                 'needs_action' => $late + $pending,
             ],
             'tasks' => $items,

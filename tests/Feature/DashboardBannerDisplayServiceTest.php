@@ -20,16 +20,16 @@ beforeEach(function () {
 function displayBannerData(array $overrides = []): array
 {
     return array_merge([
-        'template' => 'standard',
+        'template' => 'invitation',
         'label' => 'Informasi',
         'title' => 'Banner Display',
         'description' => 'Informasi untuk pengguna dashboard.',
-        'button_text' => null,
-        'button_url' => null,
-        'highlight_text' => null,
-        'quote_text' => null,
+        'button_text' => 'Lihat Detail',
+        'button_action' => 'url',
+        'button_url' => 'https://example.com/detail',
         'background_color' => '#1D4ED8',
         'text_color' => '#FFFFFF',
+        'gradient_end_color' => '#9A3412',
         'starts_at' => null,
         'ends_at' => null,
         'position' => 0,
@@ -210,4 +210,27 @@ test('Akun nonaktif dan Tim Rilis tanpa anggota aktif tidak mendapat banner', fu
 
     expect($service->forUser($inactiveUser))->toBeEmpty()
         ->and($service->forUser($unlinkedUser))->toBeEmpty();
+});
+
+test('Banner template lama yang tersisa di database tidak ditampilkan', function () {
+    $requester = User::factory()->create();
+    $requester->assignRole('Pemohon');
+
+    foreach (['standard', 'highlight', 'quote'] as $template) {
+        $banner = DashboardBanner::create([
+            'template' => $template,
+            'label' => 'Informasi',
+            'title' => "Banner {$template} Tersisa",
+            'description' => 'Banner lama yang harus disembunyikan sambil menunggu purge.',
+            'background_color' => '#1D4ED8',
+            'text_color' => '#FFFFFF',
+            'is_active' => true,
+        ]);
+
+        $banner->targets()->create(['audience' => 'pemohon']);
+    }
+
+    $banners = app(DashboardBannerDisplayService::class)->forUser($requester);
+
+    expect($banners)->toBeEmpty();
 });

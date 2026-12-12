@@ -78,7 +78,7 @@ it('memberi setiap akun Tim Rilis tugas yang dapat dikerjakan', function () {
         return [
             $member->name => [
                 'states' => collect($overview['tasks'])->pluck('state')->all(),
-                'done_this_month' => $overview['counts']['done_this_month'],
+                'done_total' => $overview['counts']['done_total'],
             ],
         ];
     });
@@ -89,7 +89,7 @@ it('memberi setiap akun Tim Rilis tugas yang dapat dikerjakan', function () {
 
     $this->releaseTeamMembers->each(function (ReleaseTeamMember $member) use ($states): void {
         expect($states[$member->name]['states'])->not->toBeEmpty()
-            ->and($states[$member->name]['done_this_month'])->toBeGreaterThanOrEqual(1);
+            ->and($states[$member->name]['done_total'])->toBeGreaterThanOrEqual(1);
     });
 });
 

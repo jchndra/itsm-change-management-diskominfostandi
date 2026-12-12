@@ -3,6 +3,8 @@
 use App\Enums\RfcStatus;
 use App\Livewire\ChangeRequests\ListChangeRequests;
 use App\Models\ChangeRequest;
+use App\Models\ReleaseTask;
+use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -176,6 +178,56 @@ it('menolak request Livewire lanjutan dari pengguna tanpa hak', function () {
     $component->refresh()->assertForbidden();
 });
 
+it('menampilkan ringkasan RFC hanya untuk penugasan anggota Tim Rilis aktif', function () {
+    $staff = listAccessUser(['Tim Rilis']);
+    $member = ReleaseTeamMember::factory()->linkedTo($staff)->active()->create();
+
+    $otherStaff = listAccessUser(['Tim Rilis']);
+    $otherMember = ReleaseTeamMember::factory()->linkedTo($otherStaff)->active()->create();
+
+    $requester = listAccessUser(['Pemohon']);
+
+    $statuses = [
+        RfcStatus::APPROVED->value,
+        RfcStatus::IN_PROGRESS->value,
+        RfcStatus::IN_PROGRESS->value,
+        RfcStatus::IMPLEMENTED->value,
+        RfcStatus::FAILED->value,
+        RfcStatus::CLOSED->value,
+        RfcStatus::REJECTED->value,
+    ];
+
+    foreach ($statuses as $status) {
+        $rfc = listAccessRfc($requester, ['status' => $status]);
+        ReleaseTask::factory()->forRfc($rfc)->assignedTo($member)->create();
+    }
+
+    $otherRfc = listAccessRfc($requester, [
+        'status' => RfcStatus::IN_PROGRESS->value,
+    ]);
+
+    ReleaseTask::factory()->forRfc($otherRfc)->assignedTo($otherMember)->create();
+
+    $this->actingAs($staff)
+        ->get(route('change-requests.index'))
+        ->assertOk();
+
+    Livewire::actingAs($staff)
+        ->test(ListChangeRequests::class)
+        ->assertOk()
+        ->assertViewHas('roleView', 'release_team')
+        ->assertViewHas('stats', fn (array $stats): bool => $stats === [
+            'assigned' => 7,
+            'in_progress' => 2,
+            'waiting_evaluation' => 2,
+            'closed' => 2,
+        ])
+        ->assertSee('Distribusi Status Pengerjaan')
+        ->assertDontSee('RFC Ditugaskan')
+        ->assertSee('Sedang Dikerjakan')
+        ->assertSee('Menunggu Evaluasi')
+        ->assertSee('Ditutup');
+});
 it('menentukan akses dari gabungan izin dua role', function (array $roles, bool $seesAll, string $roleView) {
     $user = listAccessUser($roles);
     $pemohonLain = listAccessUser(['Pemohon']);

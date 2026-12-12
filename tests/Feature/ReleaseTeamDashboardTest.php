@@ -124,6 +124,11 @@ it('menghitung ringkasan dan mengurutkan tugas aktif milik anggota sendiri', fun
         'executed_at' => now()->subMonthNoOverflow()->startOfMonth()->addDay(),
     ]);
 
+    releaseTeamDashboardTask(releaseTeamDashboardRfc(), $member, [
+        'execution_status' => 'cancelled',
+        'executed_at' => null,
+    ]);
+
     releaseTeamDashboardTask(releaseTeamDashboardRfc(), $otherMember);
 
     $trashedRfc = releaseTeamDashboardRfc();
@@ -136,7 +141,7 @@ it('menghitung ringkasan dan mengurutkan tugas aktif milik anggota sendiri', fun
         'pending' => 1,
         'doing' => 1,
         'late' => 1,
-        'done_this_month' => 1,
+        'done_total' => 3,
         'needs_action' => 2,
     ])->and(collect($overview['tasks'])->pluck('task_id')->all())
         ->toBe([$late->id, $doing->id, $pending->id]);
@@ -189,14 +194,16 @@ it('memfilter daftar tugas berdasarkan status', function () {
     ]);
     releaseTeamDashboardTask(releaseTeamDashboardRfc(['title' => 'Pembaruan Basis Data']), $member);
 
-    Livewire::actingAs($user)
+    $component = Livewire::actingAs($user)
         ->test(ReleaseTeamDashboard::class)
         ->assertSee('Perbaikan Jaringan Kantor')
         ->assertSee('Pembaruan Basis Data')
         ->set('filter', 'late')
         ->assertSet('filter', 'late')
-        ->assertSee('Perbaikan Jaringan Kantor')
-        ->assertDontSee('Pembaruan Basis Data');
+        ->assertSee('Perbaikan Jaringan Kantor');
+
+    expect(collect($component->viewData('visibleTasks'))->pluck('title')->all())
+        ->toBe(['Perbaikan Jaringan Kantor']);
 });
 
 it('memulai pengerjaan tugas dan mengubah status RFC', function () {
@@ -355,18 +362,22 @@ it('menyaring daftar tugas berdasarkan kata kunci pencarian', function () {
     releaseTeamDashboardTask(releaseTeamDashboardRfc(['title' => 'Perbaikan Jaringan Kantor']), $member);
     releaseTeamDashboardTask(releaseTeamDashboardRfc(['title' => 'Pembaruan Basis Data']), $member);
 
-    Livewire::actingAs($user)
+    $component = Livewire::actingAs($user)
         ->test(ReleaseTeamDashboard::class)
         ->assertSee('Perbaikan Jaringan Kantor')
         ->assertSee('Pembaruan Basis Data')
         ->set('search', 'jaringan')
         ->assertSet('search', 'jaringan')
-        ->assertSee('Perbaikan Jaringan Kantor')
-        ->assertDontSee('Pembaruan Basis Data')
-        ->set('search', 'tidak ditemukan')
+        ->assertSee('Perbaikan Jaringan Kantor');
+
+    expect(collect($component->viewData('visibleTasks'))->pluck('title')->all())
+        ->toBe(['Perbaikan Jaringan Kantor']);
+
+    $component->set('search', 'tidak ditemukan')
         ->assertSee('Tidak ada tugas yang cocok')
-        ->assertDontSee('Belum ada tugas')
         ->assertDontSee('Tidak ada tugas pada filter ini');
+
+    expect($component->viewData('visibleTasks'))->toBe([]);
 });
 
 it('membatasi riwayat pada tugas selesai, belum berhasil, atau dibatalkan milik sendiri maksimal 30', function () {

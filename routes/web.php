@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Controllers\ChangeRequestAttachmentController;
-use App\Http\Controllers\DashboardBannerMediaController;
+use App\Http\Controllers\DashboardBannerAttachmentController;
 use App\Http\Controllers\ImplementationEvidenceController;
 use App\Http\Controllers\RfcDocumentController;
 use App\Http\Controllers\RfcExportController;
@@ -28,6 +28,7 @@ use App\Livewire\ChangeRequests\ShowDeletedChangeRequest;
 use App\Livewire\Dashboard\AdminDashboard;
 use App\Livewire\Dashboard\ChangeManagerDashboard;
 use App\Livewire\Dashboard\ReleaseTeamDashboard;
+use App\Livewire\DashboardBanners\Index;
 use App\Livewire\Disposition\Assign as AssignDisposition;
 use App\Livewire\Disposition\Index as DispositionIndex;
 use App\Livewire\Notifications;
@@ -64,13 +65,13 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('/dashboard-banners/{banner}/{type}', [DashboardBannerMediaController::class, 'show'])
+    Route::get('/dashboard-banners/{banner}/attachments/{attachment}', [DashboardBannerAttachmentController::class, 'show'])
         ->where([
             'banner' => '[0-9]+',
-            'type' => 'image|audio',
+            'attachment' => '[0-9]+',
         ])
-        ->name('dashboard-banners.media');
-    Route::get('/dashboard-banners', \App\Livewire\DashboardBanners\Index::class)
+        ->name('dashboard-banners.attachments.show');
+    Route::get('/dashboard-banners', Index::class)
         ->middleware('can:viewAny,App\Models\DashboardBanner')
         ->name('dashboard-banners.index');
     Route::post('/logout', function () {

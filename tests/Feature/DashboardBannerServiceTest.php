@@ -2,14 +2,15 @@
 
 use App\Exceptions\DashboardBannerException;
 use App\Models\DashboardBanner;
-use App\Models\DashboardBannerTarget;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Services\DashboardBannerService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
@@ -22,16 +23,16 @@ beforeEach(function () {
 function bannerValidData(array $overrides = []): array
 {
     return array_merge([
-        'template' => 'standard',
+        'template' => 'invitation',
         'label' => 'Informasi',
         'title' => 'Pemeliharaan Sistem',
         'description' => 'Informasi pemeliharaan layanan sistem.',
-        'button_text' => null,
-        'button_url' => null,
-        'highlight_text' => null,
-        'quote_text' => null,
+        'button_text' => 'Lihat Detail',
+        'button_action' => 'url',
+        'button_url' => 'https://example.com/detail',
         'background_color' => '#1D4ED8',
         'text_color' => '#FFFFFF',
+        'gradient_end_color' => '#9A3412',
         'starts_at' => null,
         'ends_at' => null,
         'position' => 0,
@@ -208,294 +209,62 @@ test('Tim Rilis tidak dapat memperbarui banner milik anggota lain', function () 
     expect($banner->fresh()->title)->toBe('Pemeliharaan Sistem');
 });
 
-test('Change Manager dapat mengunggah gambar banner yang valid', function () {
-    $actor = User::factory()->create();
-    $actor->assignRole('Change Manager');
-
-    $image = Illuminate\Http\UploadedFile::fake()
-        ->image('banner.jpg', 1280, 720);
-
-    $banner = app(DashboardBannerService::class)->create(
-        $actor,
-        bannerValidData(['image' => $image])
-    );
-
-    expect($banner->image_path)->not->toBeNull()
-        ->and($banner->image_path)->toStartWith('dashboard-banners/')
-        ->and(pathinfo($banner->image_path, PATHINFO_EXTENSION))->toBe('jpg');
-
-    Storage::disk('local')->assertExists($banner->image_path);
-});
-
-test('SVG ditolak sebagai gambar banner', function () {
-    $actor = User::factory()->create();
-    $actor->assignRole('Change Manager');
-
-    $svg = Illuminate\Http\UploadedFile::fake()->createWithContent(
-        'banner.svg',
-        '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'
-    );
-
-    expect(fn () => app(DashboardBannerService::class)->create(
-        $actor,
-        bannerValidData(['image' => $svg])
-    ))->toThrow(DashboardBannerException::class);
-
-    expect(DashboardBanner::query()->count())->toBe(0);
-});
-
-test('Gambar banner yang melebihi batas dimensi ditolak', function () {
-    $actor = User::factory()->create();
-    $actor->assignRole('Change Manager');
-
-    $image = Illuminate\Http\UploadedFile::fake()
-        ->image('banner.jpg', 1921, 1080);
-
-    expect(fn () => app(DashboardBannerService::class)->create(
-        $actor,
-        bannerValidData(['image' => $image])
-    ))->toThrow(DashboardBannerException::class);
-
-    expect(DashboardBanner::query()->count())->toBe(0);
-});
-test('Penggantian gambar banner menghapus file gambar lama', function () {
-    $actor = User::factory()->create();
-    $actor->assignRole('Change Manager');
-
-    $service = app(DashboardBannerService::class);
-
-    $banner = $service->create(
-        $actor,
-        bannerValidData([
-            'image' => Illuminate\Http\UploadedFile::fake()
-                ->image('lama.jpg', 800, 600),
-        ])
-    );
-
-    $oldPath = $banner->image_path;
-
-    Storage::disk('local')->assertExists($oldPath);
-
-    $updated = $service->update(
-        $actor,
-        $banner,
-        bannerValidData([
-            'image' => Illuminate\Http\UploadedFile::fake()
-                ->image('baru.jpg', 1280, 720),
-        ])
-    );
-
-    expect($updated->image_path)->not->toBe($oldPath)
-        ->and($updated->image_path)->not->toBeNull();
-
-    Storage::disk('local')->assertMissing($oldPath);
-    Storage::disk('local')->assertExists($updated->image_path);
-});
-
-test('Penghapusan gambar banner menghapus file dari storage', function () {
-    $actor = User::factory()->create();
-    $actor->assignRole('Change Manager');
-
-    $service = app(DashboardBannerService::class);
-
-    $banner = $service->create(
-        $actor,
-        bannerValidData([
-            'image' => Illuminate\Http\UploadedFile::fake()
-                ->image('banner.jpg', 800, 600),
-        ])
-    );
-
-    $oldPath = $banner->image_path;
-
-    Storage::disk('local')->assertExists($oldPath);
-
-    $updated = $service->update(
-        $actor,
-        $banner,
-        bannerValidData(['remove_image' => true])
-    );
-
-    expect($updated->image_path)->toBeNull();
-
-    Storage::disk('local')->assertMissing($oldPath);
-});
-
-test('Gambar banner lebih dari 2 MB tetap dapat diunggah', function () {
-    $actor = User::factory()->create();
-    $actor->assignRole('Change Manager');
-
-    $imagePath = tempnam(sys_get_temp_dir(), 'banner-large-');
-    $imageResource = imagecreatetruecolor(1200, 1200);
-
-    try {
-        ob_start();
-        imagejpeg($imageResource, null, 100);
-        $jpeg = ob_get_clean();
-
-        while (strlen($jpeg) <= 2 * 1024 * 1024) {
-            imagefilledrectangle(
-                $imageResource,
-                random_int(0, 1199),
-                random_int(0, 1199),
-                random_int(0, 1199),
-                random_int(0, 1199),
-                imagecolorallocate(
-                    $imageResource,
-                    random_int(0, 255),
-                    random_int(0, 255),
-                    random_int(0, 255)
-                )
-            );
-
-            ob_start();
-            imagejpeg($imageResource, null, 100);
-            $jpeg = ob_get_clean();
-        }
-
-        file_put_contents($imagePath, $jpeg);
-
-        $image = new Illuminate\Http\UploadedFile(
-            $imagePath,
-            'large.jpg',
-            'image/jpeg',
-            null,
-            true
-        );
-
-        $banner = app(DashboardBannerService::class)->create(
-            $actor,
-            bannerValidData(['image' => $image])
-        );
-
-        expect(filesize($imagePath))->toBeGreaterThan(2 * 1024 * 1024)
-            ->and($banner->image_path)->not->toBeNull();
-
-        Storage::disk('local')->assertExists($banner->image_path);
-    } finally {
-        imagedestroy($imageResource);
-
-        if (file_exists($imagePath)) {
-            unlink($imagePath);
-        }
-    }
-});
-function bannerValidWavUpload(): Illuminate\Http\UploadedFile
-{
-    $sampleRate = 8000;
-    $channels = 1;
-    $bits = 16;
-    $sample = pack('v', 0);
-
-    $dataSize = strlen($sample);
-    $byteRate = $sampleRate * $channels * $bits / 8;
-    $blockAlign = $channels * $bits / 8;
-
-    $wav = 'RIFF'
-        . pack('V', 36 + $dataSize)
-        . 'WAVEfmt '
-        . pack('V', 16)
-        . pack('v', 1)
-        . pack('v', $channels)
-        . pack('V', $sampleRate)
-        . pack('V', $byteRate)
-        . pack('v', $blockAlign)
-        . pack('v', $bits)
-        . 'data'
-        . pack('V', $dataSize)
-        . $sample;
-
-    return Illuminate\Http\UploadedFile::fake()->createWithContent(
-        'banner.wav',
-        $wav
-    );
-}
-
-test('Change Manager dapat mengunggah audio WAV yang valid', function () {
+test('Input gambar dan audio diabaikan pada template baru', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Change Manager');
 
     $banner = app(DashboardBannerService::class)->create(
         $actor,
-        bannerValidData(['audio' => bannerValidWavUpload()])
+        bannerValidData([
+            'image' => UploadedFile::fake()->image('banner.jpg', 800, 600),
+            'audio' => UploadedFile::fake()->createWithContent('banner.mp3', 'bukan audio asli'),
+            'highlight_text' => 'Tidak boleh tersimpan',
+            'quote_text' => 'Tidak boleh tersimpan',
+        ])
     );
 
-    expect($banner->audio_path)->not->toBeNull()
-        ->and($banner->audio_path)->toStartWith('dashboard-banners/')
-        ->and(pathinfo($banner->audio_path, PATHINFO_EXTENSION))->toBe('wav');
-
-    Storage::disk('local')->assertExists($banner->audio_path);
+    expect($banner->image_path)->toBeNull()
+        ->and($banner->audio_path)->toBeNull()
+        ->and($banner->highlight_text)->toBeNull()
+        ->and($banner->quote_text)->toBeNull()
+        ->and(Storage::disk('local')->allFiles('dashboard-banners'))->toBe([]);
 });
 
-test('Format audio yang tidak didukung ditolak', function () {
+test('Memperbarui banner membersihkan file image dan audio lama', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Change Manager');
 
-    $audio = Illuminate\Http\UploadedFile::fake()->createWithContent(
-        'banner.txt',
-        'Ini bukan file audio.'
-    );
+    $service = app(DashboardBannerService::class);
+    $banner = $service->create($actor, bannerValidData());
 
-    expect(fn () => app(DashboardBannerService::class)->create(
+    $imagePath = 'dashboard-banners/sisa-lama.jpg';
+    $audioPath = 'dashboard-banners/sisa-lama.mp3';
+
+    Storage::disk('local')->put($imagePath, 'image lama');
+    Storage::disk('local')->put($audioPath, 'audio lama');
+
+    $banner->forceFill([
+        'image_path' => $imagePath,
+        'audio_path' => $audioPath,
+        'highlight_text' => 'Sisa highlight lama',
+        'quote_text' => 'Sisa quote lama',
+    ])->save();
+
+    $updated = $service->update(
         $actor,
-        bannerValidData(['audio' => $audio])
-    ))->toThrow(DashboardBannerException::class);
+        $banner,
+        bannerValidData(['title' => 'Judul Setelah Pembersihan'])
+    );
 
-    expect(DashboardBanner::query()->count())->toBe(0);
+    expect($updated->image_path)->toBeNull()
+        ->and($updated->audio_path)->toBeNull()
+        ->and($updated->highlight_text)->toBeNull()
+        ->and($updated->quote_text)->toBeNull();
+
+    Storage::disk('local')->assertMissing($imagePath);
+    Storage::disk('local')->assertMissing($audioPath);
 });
 
-test('Audio banner lebih dari 3 MB tetap dapat diunggah', function () {
-    $actor = User::factory()->create();
-    $actor->assignRole('Change Manager');
-
-    $audioPath = tempnam(sys_get_temp_dir(), 'banner-audio-');
-
-    try {
-        $sampleRate = 8000;
-        $channels = 1;
-        $bits = 16;
-        $dataSize = 3 * 1024 * 1024;
-        $dataSize += $dataSize % 2;
-
-        $wav = 'RIFF'
-            . pack('V', 36 + $dataSize)
-            . 'WAVEfmt '
-            . pack('V', 16)
-            . pack('v', 1)
-            . pack('v', $channels)
-            . pack('V', $sampleRate)
-            . pack('V', $sampleRate * $channels * $bits / 8)
-            . pack('v', $channels * $bits / 8)
-            . pack('v', $bits)
-            . 'data'
-            . pack('V', $dataSize)
-            . str_repeat("\0", $dataSize);
-
-        file_put_contents($audioPath, $wav);
-
-        $audio = new Illuminate\Http\UploadedFile(
-            $audioPath,
-            'large.wav',
-            'audio/x-wav',
-            null,
-            true
-        );
-
-        $banner = app(DashboardBannerService::class)->create(
-            $actor,
-            bannerValidData(['audio' => $audio])
-        );
-
-        expect(filesize($audioPath))->toBeGreaterThan(3 * 1024 * 1024)
-            ->and($banner->audio_path)->not->toBeNull();
-
-        Storage::disk('local')->assertExists($banner->audio_path);
-    } finally {
-        if (file_exists($audioPath)) {
-            unlink($audioPath);
-        }
-    }
-});
 test('Kombinasi warna biru dan putih memenuhi kontras minimal', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Change Manager');
@@ -503,6 +272,14 @@ test('Kombinasi warna biru dan putih memenuhi kontras minimal', function () {
     $banner = app(DashboardBannerService::class)->create(
         $actor,
         bannerValidData([
+            'template' => 'quote_motivation',
+            'quote_layout' => '1',
+            'background_mode' => 'color',
+            'background_position' => 'center',
+            'content' => [
+                'quote_text' => 'Kutipan pengujian warna.',
+                'author_name' => 'Kepala Dinas',
+            ],
             'background_color' => '#1D4ED8',
             'text_color' => '#FFFFFF',
         ])
@@ -519,10 +296,18 @@ test('Kombinasi warna kontras rendah ditolak', function () {
     expect(fn () => app(DashboardBannerService::class)->create(
         $actor,
         bannerValidData([
+            'template' => 'quote_motivation',
+            'quote_layout' => '1',
+            'background_mode' => 'color',
+            'background_position' => 'center',
+            'content' => [
+                'quote_text' => 'Kutipan pengujian warna.',
+                'author_name' => 'Kepala Dinas',
+            ],
             'background_color' => '#CCCCCC',
             'text_color' => '#FFFFFF',
         ])
-    ))->toThrow(Illuminate\Validation\ValidationException::class);
+    ))->toThrow(ValidationException::class);
 
     expect(DashboardBanner::query()->count())->toBe(0);
 });

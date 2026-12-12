@@ -324,7 +324,10 @@ class ListChangeRequests extends Component
                     RfcStatus::IMPLEMENTED->value,
                     RfcStatus::FAILED->value,
                 ])->count(),
-                'closed' => (clone $baseQuery)->where('status', RfcStatus::CLOSED->value)->count(),
+                'closed' => (clone $baseQuery)->whereIn('status', [
+                    RfcStatus::CLOSED->value,
+                    RfcStatus::REJECTED->value,
+                ])->count(),
             ];
 
             $rfcs = $this->orderFilteredRfcs($this->applyFilters((clone $baseQuery)->with([

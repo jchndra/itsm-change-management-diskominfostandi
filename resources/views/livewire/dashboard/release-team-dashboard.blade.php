@@ -1,4 +1,48 @@
-<div class="space-y-5 sm:space-y-6" wire:poll.60s.visible>
+<div
+    class="space-y-5 sm:space-y-6"
+    wire:poll.60s.visible
+    x-data="{
+        pinToast: '',
+        pinToastType: 'pinned',
+        pinToastTimer: null,
+        showPinToast(event) {
+            this.pinToast = event.detail.message || '';
+            this.pinToastType = event.detail.type || 'pinned';
+            clearTimeout(this.pinToastTimer);
+            this.pinToastTimer = setTimeout(() => this.pinToast = '', 3500);
+        }
+    }"
+    x-on:task-pin-updated.window="showPinToast($event)"
+>
+    <div
+        x-cloak
+        x-show="pinToast"
+        x-transition.opacity.duration.200ms
+        class="fixed right-4 top-4 z-[95] w-[calc(100%-2rem)] max-w-sm"
+        role="status"
+        aria-live="polite"
+    >
+        <div class="flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold shadow-lg" :class="pinToastType === 'unpinned' ? 'border-slate-200 bg-slate-50 text-slate-700' : 'border-emerald-200 bg-white text-emerald-800'">
+            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full" :class="pinToastType === 'unpinned' ? 'bg-slate-200 text-slate-600' : 'bg-emerald-50 text-emerald-600'">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="m5 12 4 4L19 6" />
+                </svg>
+            </span>
+            <span class="min-w-0 flex-1" x-text="pinToast"></span>
+            <button
+                type="button"
+                x-on:click="pinToast = ''; clearTimeout(pinToastTimer)"
+                class="rounded-lg p-1 transition" :class="pinToastType === 'unpinned' ? 'text-slate-500 hover:bg-slate-200 hover:text-slate-700' : 'text-emerald-700/60 hover:bg-emerald-50 hover:text-emerald-800'"
+                aria-label="Tutup notifikasi"
+            >
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+    </div>
 
     {{-- Header --}}
     <x-dashboard.hero-banner class="dashboard-rise" :title="'Selamat datang, '.$teamName" :user-name="$user->name"
@@ -25,9 +69,9 @@
                 <span class="mt-0.5 h-10 w-1 rounded-full bg-gradient-to-b from-blue-500 via-sky-400 to-amber-300"
                     aria-hidden="true"></span>
                 <div>
-                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Ikhtisar Tugas</p>
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Aktivitas Tugas</p>
                     <h2 id="metrik-tim-rilis" class="mt-0.5 text-lg font-bold tracking-tight text-slate-900">
-                        Ringkasan Pengerjaan
+                        Ringkasan Tugas Tim Rilis
                     </h2>
                     <p class="mt-1 text-xs text-slate-500">Posisi tugas Tim Rilis per {{ $dateTime }} WIB.</p>
                 </div>
@@ -85,18 +129,31 @@
 
                 <div class="invisible pointer-events-none absolute left-0 top-full z-50 w-full min-w-0 max-w-full pt-2 opacity-0 transition-opacity duration-150 group-hover/status-card:visible group-hover/status-card:pointer-events-auto group-hover/status-card:opacity-100 group-focus-within/status-card:visible group-focus-within/status-card:pointer-events-auto group-focus-within/status-card:opacity-100">
                     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-                        
+
                         <div class="max-h-72 overflow-y-auto overscroll-contain">
                             @forelse ($statusPopupTasks['doing'] as $popupTask)
                                 <div wire:key="popup-doing-{{ $popupTask['task_id'] }}" class="border-b border-slate-100 p-3 last:border-0">
                                     <p class="text-[11px] font-bold text-indigo-700">{{ $popupTask['rfc_number'] ?: 'RFC' }}</p>
                                     <p class="mt-1 line-clamp-2 text-xs font-semibold text-slate-800">{{ $popupTask['title'] }}</p>
                                     <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                        <button type="button" wire:click="togglePin({{ $popupTask['task_id'] }})"
-                                            wire:loading.attr="disabled"
-                                            class="text-[11px] font-semibold text-amber-700 hover:text-amber-900 disabled:opacity-50">
-                                            {{ in_array((int) $popupTask['task_id'], $pinnedTaskIds, true) ? '★ Lepas pin' : '☆ Pin tugas' }}
-                                        </button>
+                                        <button type="button"
+    wire:click="togglePin({{ $popupTask['task_id'] }})"
+    wire:loading.attr="disabled"
+    wire:target="togglePin({{ $popupTask['task_id'] }})"
+    title="{{ in_array((int) $popupTask['task_id'], $pinnedTaskIds, true) ? 'Lepas pin' : 'Pin tugas' }}"
+    aria-label="{{ in_array((int) $popupTask['task_id'], $pinnedTaskIds, true) ? 'Lepas pin' : 'Pin tugas' }}"
+    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 disabled:cursor-wait
+        {{ in_array((int) $popupTask['task_id'], $pinnedTaskIds, true)
+            ? 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'
+            : 'border-slate-200 bg-white text-slate-400 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700' }}">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+        fill="none" stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round"
+        class="h-[18px] w-[18px]" aria-hidden="true">
+        <path d="m16 3 5 5-9.5 9.5-5-5L16 3Z" />
+        <path d="m14.5 4.5 5 5M5.5 13.5l5 5M3 21l6.5-6.5" />
+    </svg>
+</button>
                                         <a href="{{ route('change-requests.show', ['rfc' => $popupTask['rfc_id']]) }}#progres-pengerjaan"
                                             wire:navigate class="text-[11px] font-bold text-blue-700 hover:text-blue-900">Buka detail →</a>
                                     </div>
@@ -122,23 +179,36 @@
         <p class="text-sm font-semibold text-slate-700">Melewati estimasi</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['late'] }}</p>
     </div>
-    
+
 </div>
 
                 <div class="invisible pointer-events-none absolute left-0 top-full z-50 w-full min-w-0 max-w-full pt-2 opacity-0 transition-opacity duration-150 group-hover/status-card:visible group-hover/status-card:pointer-events-auto group-hover/status-card:opacity-100 group-focus-within/status-card:visible group-focus-within/status-card:pointer-events-auto group-focus-within/status-card:opacity-100">
                     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-                        
+
                         <div class="max-h-72 overflow-y-auto overscroll-contain">
                             @forelse ($statusPopupTasks['late'] as $popupTask)
                                 <div wire:key="popup-late-{{ $popupTask['task_id'] }}" class="border-b border-slate-100 p-3 last:border-0">
                                     <p class="text-[11px] font-bold text-rose-700">{{ $popupTask['rfc_number'] ?: 'RFC' }}</p>
                                     <p class="mt-1 line-clamp-2 text-xs font-semibold text-slate-800">{{ $popupTask['title'] }}</p>
                                     <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                        <button type="button" wire:click="togglePin({{ $popupTask['task_id'] }})"
-                                            wire:loading.attr="disabled"
-                                            class="text-[11px] font-semibold text-amber-700 hover:text-amber-900 disabled:opacity-50">
-                                            {{ in_array((int) $popupTask['task_id'], $pinnedTaskIds, true) ? '★ Lepas pin' : '☆ Pin tugas' }}
-                                        </button>
+                                        <button type="button"
+    wire:click="togglePin({{ $popupTask['task_id'] }})"
+    wire:loading.attr="disabled"
+    wire:target="togglePin({{ $popupTask['task_id'] }})"
+    title="{{ in_array((int) $popupTask['task_id'], $pinnedTaskIds, true) ? 'Lepas pin' : 'Pin tugas' }}"
+    aria-label="{{ in_array((int) $popupTask['task_id'], $pinnedTaskIds, true) ? 'Lepas pin' : 'Pin tugas' }}"
+    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 disabled:cursor-wait
+        {{ in_array((int) $popupTask['task_id'], $pinnedTaskIds, true)
+            ? 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'
+            : 'border-slate-200 bg-white text-slate-400 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700' }}">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+        fill="none" stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round"
+        class="h-[18px] w-[18px]" aria-hidden="true">
+        <path d="m16 3 5 5-9.5 9.5-5-5L16 3Z" />
+        <path d="m14.5 4.5 5 5M5.5 13.5l5 5M3 21l6.5-6.5" />
+    </svg>
+</button>
                                         <a href="{{ route('change-requests.show', ['rfc' => $popupTask['rfc_id']]) }}#progres-pengerjaan"
                                             wire:navigate class="text-[11px] font-bold text-blue-700 hover:text-blue-900">Buka detail →</a>
                                     </div>
@@ -162,7 +232,7 @@
     </span>
     <div class="min-w-0 flex-1">
         <p class="text-sm font-semibold text-slate-700">Tugas selesai</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['done_this_month'] }}</p>
+        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['done_total'] }}</p>
     </div>
 </div>
 
@@ -170,12 +240,17 @@
                     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
 
                         <div class="max-h-72 overflow-y-auto overscroll-contain">
-                            @forelse ($statusPopupTasks['done_this_month'] as $popupTask)
+                            @forelse ($statusPopupTasks['done_total'] as $popupTask)
                                 <div wire:key="popup-done-{{ $popupTask['task_id'] }}" class="border-b border-slate-100 p-3 last:border-0">
                                     <p class="text-[11px] font-bold text-emerald-700">{{ $popupTask['rfc_number'] ?: 'RFC' }}</p>
                                     <p class="mt-1 line-clamp-2 text-xs font-semibold text-slate-800">{{ $popupTask['title'] }}</p>
-                                    <p class="mt-1 text-[10px] font-semibold {{ $popupTask['state'] === 'successful' ? 'text-emerald-700' : 'text-rose-600' }}">
-                                        {{ $popupTask['state'] === 'successful' ? 'Berhasil' : 'Rolled back' }}
+                                    <p class="mt-1 text-[10px] font-semibold {{ match ($popupTask['state']) { 'successful' => 'text-emerald-700', 'cancelled' => 'text-slate-500', default => 'text-amber-700' } }}">
+                                        {{ match ($popupTask['state']) {
+                                            'successful' => 'Berhasil',
+                                            'rolled_back' => 'Belum Berhasil',
+                                            'cancelled' => 'Dibatalkan',
+                                            default => 'Status tidak diketahui',
+                                        } }}
                                     </p>
                                     <div class="mt-2 flex justify-end">
                                         <a href="{{ route('change-requests.show', ['rfc' => $popupTask['rfc_id']]) }}#progres-pengerjaan"
@@ -294,9 +369,27 @@
 
                     <li wire:key="tugas-tim-rilis-{{ $task['task_id'] }}"
                         class="p-5 transition-colors duration-200 hover:bg-blue-50/30">
-                        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-6">
+                        <div class="flex flex-col gap-4 lg:flex-row lg:items-stretch lg:gap-6">
                             <div class="min-w-0 flex-1 space-y-2">
                                 <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button"
+                                        wire:click="togglePin({{ $task['task_id'] }})"
+                                        wire:loading.attr="disabled"
+                                        wire:target="togglePin({{ $task['task_id'] }})"
+                                        title="{{ in_array((int) $task['task_id'], $pinnedTaskIds, true) ? 'Lepas pin' : 'Pin tugas' }}"
+                                        aria-label="{{ in_array((int) $task['task_id'], $pinnedTaskIds, true) ? 'Lepas pin' : 'Pin tugas' }}"
+                                        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 disabled:cursor-wait
+                                            {{ in_array((int) $task['task_id'], $pinnedTaskIds, true)
+                                                ? 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                                : 'border-slate-200 bg-white text-slate-400 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700' }}">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                            fill="none" stroke="currentColor" stroke-width="1.8"
+                                            stroke-linecap="round" stroke-linejoin="round"
+                                            class="h-[18px] w-[18px]" aria-hidden="true">
+                                            <path d="m16 3 5 5-9.5 9.5-5-5L16 3Z" />
+                                            <path d="m14.5 4.5 5 5M5.5 13.5l5 5M3 21l6.5-6.5" />
+                                        </svg>
+                                    </button>
                                     <span
                                         class="inline-flex items-center rounded-lg border border-blue-100 bg-blue-50 px-2 py-1 text-xs font-bold text-blue-800">
                                         {{ $task['rfc_number'] ?: 'RFC' }}
@@ -386,19 +479,21 @@
                                     @endif
                                 </p>
 
-                                <div class="flex flex-wrap items-center justify-end gap-2">
-                                    @if ($task['primary_action'] === 'finish')
+                                <a href="{{ route('change-requests.show', ['rfc' => $task['rfc_id']]) }}#progres-pengerjaan"
+                                    wire:navigate
+                                    class="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-slate-500 transition hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 lg:translate-y-[10px]">
+                                    Buka detail
+                                </a>
+
+                                @if ($task['primary_action'] !== 'open')
+                                    <div class="flex flex-wrap items-center justify-end gap-2">
+                                        @if ($task['primary_action'] === 'finish')
                                         <a href="{{ route('change-requests.implement', ['rfc' => $task['rfc_id'], 'hasil' => 'success']) }}"
                                             wire:navigate
                                             class="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-rose-600 to-orange-500 min-h-10 px-3 py-2 text-xs font-bold text-white shadow-sm shadow-rose-500/20 transition duration-200 hover:-translate-y-0.5 hover:from-rose-700 hover:to-orange-600 focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-200">
                                             Selesaikan
                                         </a>
                                     @elseif ($task['primary_action'] === 'open')
-                                        <a href="{{ route('change-requests.show', ['rfc' => $task['rfc_id']]) }}#progres-pengerjaan"
-                                            wire:navigate
-                                            class="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-600 min-h-10 px-3 py-2 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition duration-200 hover:-translate-y-0.5 hover:from-blue-700 hover:to-sky-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200">
-                                            Buka
-                                        </a>
                                     @elseif ($task['primary_action'] === 'set_estimate')
                                         <button type="button"
                                             wire:click="openQuick({{ $task['task_id'] }}, 'estimate')"
@@ -412,42 +507,10 @@
                                             class="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-500 min-h-10 px-3 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-500/20 transition duration-200 hover:-translate-y-0.5 hover:from-emerald-700 hover:to-teal-600 focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200">
                                             Mulai
                                         </button>
-                                    @endif
-
-                                    @if (in_array($state, ['doing', 'late'], true))
-                                        <button type="button"
-                                            wire:click="openQuick({{ $task['task_id'] }}, 'note')"
-                                            wire:loading.attr="disabled"
-                                            class="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white min-h-10 px-3 py-2 text-xs font-bold text-blue-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 disabled:cursor-wait">
-                                            Rencana perubahan
-                                        </button>
-                                    @endif
-                                </div>
-
-                                <div class="flex flex-wrap items-center justify-end gap-2">
-                                    <button type="button"
-                                        wire:click="togglePin({{ $task['task_id'] }})"
-                                        wire:loading.attr="disabled"
-                                        wire:target="togglePin({{ $task['task_id'] }})"
-                                        class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 disabled:cursor-wait
-                                            {{ in_array((int) $task['task_id'], $pinnedTaskIds, true)
-                                                ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                                                : 'border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800' }}">
-                                        @if (in_array((int) $task['task_id'], $pinnedTaskIds, true))
-                                            <span aria-hidden="true">★</span>
-                                            Lepas pin
-                                        @else
-                                            <span aria-hidden="true">☆</span>
-                                            Pin tugas
                                         @endif
-                                    </button>
+                                    </div>
+                                @endif
 
-                                    <a href="{{ route('change-requests.show', ['rfc' => $task['rfc_id']]) }}#progres-pengerjaan"
-                                        wire:navigate
-                                        class="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-slate-500 transition hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
-                                        Buka detail
-                                    </a>
-                                </div>
                             </div>
                         </div>
 
