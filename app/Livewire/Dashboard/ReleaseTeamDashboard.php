@@ -78,9 +78,7 @@ class ReleaseTeamDashboard extends Component
         $overview = app(DashboardMetricsService::class)->releaseTeamOverview($user);
         $tasks = $overview['tasks'];
 
-        // Siapkan tiket selesai bulan ini untuk popup.
-        $now = now()->timezone(config('app.timezone'));
-
+        // Siapkan seluruh riwayat tugas terminal untuk popup.
         $donePopupTasks = $this->tab === 'active'
             ? ReleaseTask::query()
                 ->with(['changeRequest.application'])
@@ -89,11 +87,14 @@ class ReleaseTeamDashboard extends Component
                         ->where('is_active', true);
                 })
                 ->whereHas('changeRequest')
-                ->whereIn('execution_status', ['successful', 'rolled_back'])
-                ->whereNotNull('executed_at')
-                ->whereYear('executed_at', $now->year)
-                ->whereMonth('executed_at', $now->month)
-                ->orderByDesc('executed_at')
+                ->where(function ($query): void {
+                    $query->where(function ($completed): void {
+                        $completed->whereIn('execution_status', ['successful', 'rolled_back'])
+                            ->whereNotNull('executed_at');
+                    })->orWhere('execution_status', 'cancelled');
+                })
+                ->orderByRaw('COALESCE(executed_at, updated_at) DESC')
+                ->orderByDesc('id')
                 ->get()
                 ->map(fn (ReleaseTask $task): array => [
                     'task_id' => (int) $task->id,
@@ -143,7 +144,7 @@ class ReleaseTeamDashboard extends Component
                 $visibleTasks,
                 fn (array $task): bool => $task['state'] === 'late'
             )),
-            'done_this_month' => $donePopupTasks,
+            'done_total' => $donePopupTasks,
         ];
 
         return view('livewire.dashboard.release-team-dashboard', [
@@ -190,12 +191,16 @@ class ReleaseTeamDashboard extends Component
         if ($pin !== null) {
             $pin->delete();
 
+            $this->dispatch('task-pin-updated', message: 'Pin tugas berhasil dilepas.', type: 'unpinned');
+
             return;
         }
 
         $task->pins()->create([
             'user_id' => $user->id,
         ]);
+
+        $this->dispatch('task-pin-updated', message: 'Tugas berhasil dipin.', type: 'pinned');
     }
 
     public function startTask(int $taskId): void

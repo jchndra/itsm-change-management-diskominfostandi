@@ -386,7 +386,7 @@
 
             <button type="button" wire:click="$set('statusGroupFilter', 'not_successful')"
                 class="block h-full rounded-2xl text-left transition focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-200 {{ $statusGroupFilter === 'not_successful' ? 'ring-2 ring-amber-400' : '' }}"
-                title="{{ $item['label'] }}: {{ number_format($item['count'], 0, ',', '.') }} RFC ({{ number_format($statusDistributionTotal > 0 ? ($item['count'] / $statusDistributionTotal) * 100 : 0, 1, '.', '') }}%)" aria-pressed="{{ $statusGroupFilter === 'not_successful' ? 'true' : 'false' }}">
+                aria-pressed="{{ $statusGroupFilter === 'not_successful' ? 'true' : 'false' }}">
                 <x-dashboard.stat-card :label="\App\Enums\RfcStatus::groupLabel('not_successful')"
                     :value="$stats['not_successful']" hint="Pelaksanaan belum berhasil" tone="amber"
                     class="h-full">
@@ -410,47 +410,77 @@
             </x-dashboard.stat-card>
         </div>
     @elseif ($roleView === 'release_team')
-        <div class="dashboard-rise dashboard-rise-1 grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <x-dashboard.stat-card label="RFC Ditugaskan" :value="$stats['assigned']"
-                hint="Seluruh tugas yang tercatat" tone="blue">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9 5.25h6M9 5.25V3.75h6v1.5M9 5.25H6.75A1.5 1.5 0 0 0 5.25 6.75v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V6.75a1.5 1.5 0 0 0-1.5-1.5H15M8.25 12l2.25 2.25 5.25-5.25" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+        @php
+            $rfcBarTotal = (int) $stats['in_progress']
+                + (int) $stats['waiting_evaluation']
+                + (int) $stats['closed'];
 
-            <x-dashboard.stat-card label="Sedang Dikerjakan" :value="$stats['in_progress']"
-                hint="Implementasi sedang berjalan" tone="indigo">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+            $rfcStatusItems = collect([
+                ['label' => 'Sedang Dikerjakan', 'count' => (int) $stats['in_progress'], 'color' => 'bg-indigo-500'],
+                ['label' => 'Menunggu Evaluasi', 'count' => (int) $stats['waiting_evaluation'], 'color' => 'bg-amber-400'],
+                ['label' => 'Ditutup', 'count' => (int) $stats['closed'], 'color' => 'bg-emerald-500'],
+            ]);
 
-            <x-dashboard.stat-card label="Menunggu Evaluasi" :value="$stats['waiting_evaluation']"
-                hint="Perlu evaluasi dan penutupan" tone="amber">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M12 8.25v3.75l2.25 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+            $rfcBarItems = $rfcStatusItems->filter(
+                fn (array $item): bool => $item['count'] > 0
+            )->values();
+        @endphp
 
-            <x-dashboard.stat-card label="Ditutup" :value="$stats['closed']" hint="RFC telah ditutup"
-                tone="emerald">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 0h10.5A2.25 2.25 0 0 1 19.5 12.75v6A2.25 2.25 0 0 1 17.25 21H6.75a2.25 2.25 0 0 1-2.25-2.25v-6a2.25 2.25 0 0 1 2.25-2.25Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
-        </div>
+        <section class="dashboard-rise dashboard-rise-1 mt-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-5 shadow-sm sm:px-6">
+                        <div>
+                <h3 class="text-sm font-semibold text-slate-800">Distribusi Status Pengerjaan</h3>
+                <p class="mt-0.5 text-xs text-slate-500">Sebaran status RFC yang ditugaskan kepada Anda</p>
+            </div>
+
+            <div class="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-stretch">
+                <div class="flex flex-col justify-center rounded-xl border border-slate-200 bg-slate-50/70 px-5 py-5">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Total RFC</span>
+                    <span class="mt-2 text-3xl font-bold tracking-tight text-slate-800 tabular-nums">{{ number_format($rfcBarTotal, 0, ',', '.') }}</span>
+                    <span class="mt-1 text-xs text-slate-500">RFC ditugaskan kepada Anda</span>
+                </div>
+<div class="relative min-w-0" x-data="{ tooltipText: '' }">
+                <div class="mb-2.5 flex items-center justify-between gap-3">
+                    <h4 class="text-xs font-semibold text-slate-700">Berdasarkan Status</h4>
+
+                </div>
+
+                @php $distributionOffset = 0; @endphp
+                <div class="relative flex h-5 w-full overflow-hidden rounded-full" role="img" aria-label="Distribusi status RFC Tim Rilis">
+                    @foreach ($rfcBarItems as $item)
+                        @php
+                            $segmentWidth = $rfcBarTotal > 0 ? ($item['count'] / $rfcBarTotal) * 100 : 0;
+                        @endphp
+                        <div class="relative h-full shrink-0 {{ $item['color'] }} transition-all duration-500 {{ $distributionOffset <= 0 ? 'rounded-l-full' : '' }} {{ ($distributionOffset + $segmentWidth) >= 99.999 ? 'rounded-r-full' : '' }}"
+                            data-tooltip="{{ $item['label'] }}: {{ number_format($item['count'], 0, ',', '.') }} RFC ({{ number_format($rfcBarTotal > 0 ? ($item['count'] / $rfcBarTotal) * 100 : 0, 1, '.', '') }}%)"
+                            x-on:mouseenter="tooltipText = $el.dataset.tooltip"
+                            x-on:mouseleave="tooltipText = ''"
+                            style="width: {{ $segmentWidth }}%;">
+                        </div>
+                        @php $distributionOffset += $segmentWidth; @endphp
+                    @endforeach
+                </div>
+
+                <div class="mt-2 flex min-h-5 items-center">
+                    <div x-show="tooltipText" x-cloak x-transition.opacity.duration.100ms
+                        class="pointer-events-none text-[11px] font-semibold whitespace-nowrap text-slate-600"
+                        x-text="tooltipText"></div>
+                </div>
+
+                <div class="mt-3 flex flex-wrap gap-3">
+                    @foreach ($rfcStatusItems as $item)
+                        <div data-tooltip="{{ $item['label'] }}: {{ number_format($item['count'], 0, ',', '.') }} RFC ({{ number_format($rfcBarTotal > 0 ? ($item['count'] / $rfcBarTotal) * 100 : 0, 1, '.', '') }}%)"
+                            x-on:mouseenter="tooltipText = $el.dataset.tooltip"
+                            x-on:mouseleave="tooltipText = ''"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1.5">
+                            <span class="h-2 w-2 shrink-0 rounded-full {{ $item['color'] }}"></span>
+                            <span class="text-[11px] text-slate-500">{{ $item['label'] }}</span>
+                            <span class="text-[11px] font-bold tabular-nums text-slate-700">{{ number_format($item['count'], 0, ',', '.') }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+                    </div>
+</section>
     @else
         @php
             $statusDistributionItems = collect([
