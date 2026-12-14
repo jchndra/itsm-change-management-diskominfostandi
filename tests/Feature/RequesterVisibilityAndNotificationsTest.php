@@ -126,7 +126,7 @@ it('menyembunyikan penilaian risiko dan identitas pejabat dari Pemohon tetapi me
             ->assertSee('Klasifikasi-Intern-Uji')
             ->assertSee('Pejabat Penyetuju A')
             ->assertSee('Kepala Bidang IT Sample')
-            ->assertSee('Ditetapkan Petugas');
+            ->assertDontSee('Ditetapkan Petugas');
     }
 });
 

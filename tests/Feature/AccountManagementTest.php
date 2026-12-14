@@ -77,7 +77,7 @@ test('membuat akun Tim Rilis menautkan anggota dan memberi role Tim Rilis', func
         'user_id' => null,
         'is_active' => true,
         'name' => 'Anggota Baru',
-        'role_title' => 'Pelaksana',
+        'role_title' => 'Aplikasi',
     ]);
 
     $result = app(UserAccountService::class)->createAccount($actor, [
@@ -88,7 +88,7 @@ test('membuat akun Tim Rilis menautkan anggota dan memberi role Tim Rilis', func
         'position' => 'Pelaksana',
         'role' => 'Tim Rilis',
         'release_team_member_id' => $member->id,
-        'role_title' => 'Pelaksana',
+        'role_title' => 'Aplikasi',
     ]);
 
     $user = $result['user'];
@@ -112,7 +112,7 @@ test('gagal membuat akun Tim Rilis di tengah tidak meninggalkan User baru', func
         'user_id' => null,
         'is_active' => true,
         'name' => 'Anggota Gagal',
-        'role_title' => 'Pelaksana',
+        'role_title' => 'Aplikasi',
     ]);
 
     // Tautkan member ke user lain dulu agar link gagal
@@ -130,7 +130,7 @@ test('gagal membuat akun Tim Rilis di tengah tidak meninggalkan User baru', func
             'position' => 'Pelaksana',
             'role' => 'Tim Rilis',
             'release_team_member_id' => $member->id,
-            'role_title' => 'Pelaksana',
+            'role_title' => 'Aplikasi',
         ]);
     } catch (Throwable $e) {
         // expected
@@ -291,6 +291,25 @@ test('changeRole menolak Change Manager aktif terakhir (R15)', function () {
 
     expect(fn () => app(UserAccountService::class)->changeRole($caller, $only, 'Pemohon'))
         ->toThrow(UserAccountException::class);
+});
+
+test('changeRole mengizinkan akun Change Manager tidak aktif meski menjadi terakhir Change Manager', function () {
+    $actor = amUser('Super Admin');
+    $inactiveChangeManager = amUser('Change Manager', ['is_active' => false]);
+
+    $updated = app(UserAccountService::class)->changeRole($actor, $inactiveChangeManager, 'Pemohon');
+
+    expect($updated->hasRole('Change Manager'))->toBeFalse()
+        ->and($updated->fresh()->is_active)->toBeFalse();
+});
+
+test('softDelete mengizinkan akun Change Manager tidak aktif meski menjadi terakhir Change Manager', function () {
+    $actor = amUser('Super Admin');
+    $inactiveChangeManager = amUser('Change Manager', ['is_active' => false]);
+
+    app(UserAccountService::class)->softDelete($actor, $inactiveChangeManager, 'alasan');
+
+    expect($inactiveChangeManager->fresh()->trashed())->toBeTrue();
 });
 
 test('setActive(false) menolak akun sendiri (R6) dan mencatat deactivation_reason', function () {

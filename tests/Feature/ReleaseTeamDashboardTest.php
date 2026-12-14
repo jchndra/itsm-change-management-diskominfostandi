@@ -365,7 +365,7 @@ it('menyaring daftar tugas berdasarkan kata kunci pencarian', function () {
         ->assertDontSee('Pembaruan Basis Data')
         ->set('search', 'tidak ditemukan')
         ->assertSee('Tidak ada tugas yang cocok')
-        ->assertDontSee('Belum ada tugas')
+        ->assertDontSee('Tugas baru dari Change Manager akan muncul di sini')
         ->assertDontSee('Tidak ada tugas pada filter ini');
 });
 

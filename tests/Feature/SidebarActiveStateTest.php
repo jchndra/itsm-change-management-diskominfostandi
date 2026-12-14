@@ -111,7 +111,7 @@ it('menandai menu Daftar RFC aktif pada detail RFC staf', function () {
         ->and(sidebarActiveLink($html, route('change-manager.dashboard')))->toBeFalse();
 });
 
-it('tidak menandai menu Buat Tiket Change maupun Daftar RFC pada antrean masuk', function () {
+it('menandai menu Daftar RFC aktif pada antrean masuk', function () {
     $admin = User::factory()->create();
     $admin->assignRole('Change Manager');
 
@@ -120,7 +120,7 @@ it('tidak menandai menu Buat Tiket Change maupun Daftar RFC pada antrean masuk',
         ->assertOk()
         ->getContent();
 
-    expect(substr_count($html, 'aria-current="page"'))->toBe(0)
-        ->and(sidebarActiveLink($html, route('change-requests.index', ['queue' => 'incoming'])))->toBeFalse()
-        ->and(sidebarActiveLink($html, route('change-requests.index')))->toBeFalse();
+    expect(substr_count($html, 'aria-current="page"'))->toBe(1)
+        ->and(sidebarActiveLink($html, route('change-requests.index')))->toBeTrue()
+        ->and(sidebarActiveLink($html, route('change-manager.dashboard')))->toBeFalse();
 });

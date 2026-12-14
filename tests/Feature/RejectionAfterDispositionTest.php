@@ -270,11 +270,7 @@ test('RFC yang ditolak adalah final: implementasi, evaluasi, dan penutupan tidak
         ->assertForbidden();
 
     $this->actingAs($cm)
-        ->get(route('change-requests.evaluate', $rfc))
-        ->assertForbidden();
-
-    $this->actingAs($cm)
-        ->get(route('change-requests.close', $rfc))
+        ->get(route('change-requests.evaluate-and-close', $rfc))
         ->assertForbidden();
 });
 

@@ -44,7 +44,7 @@ test('request Livewire yang dimanipulasi (target diri sendiri) ditolak', functio
         ->test(Users::class);
 
     try {
-        $component->call('toggleActive', $superAdmin->id);
+        $component->call('activate', $superAdmin->id);
     } catch (Throwable $e) {
         // expected rejection
     }

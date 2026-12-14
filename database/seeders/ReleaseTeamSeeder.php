@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\ReleaseTeamDivision;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -32,19 +33,19 @@ class ReleaseTeamSeeder extends Seeder
             [
                 'name' => 'Tim Rilis Aplikasi',
                 'email' => 'aplikasi@gmail.com',
-                'role_title' => 'DevOps Engineer',
+                'role_title' => ReleaseTeamDivision::APLIKASI->value,
                 'team_group' => 'aplikasi',
             ],
             [
                 'name' => 'Tim Rilis Pusat Data',
                 'email' => 'database@gmail.com',
-                'role_title' => 'Data Center Engineer',
+                'role_title' => ReleaseTeamDivision::PUSAT_DATA->value,
                 'team_group' => 'database',
             ],
             [
                 'name' => 'Tim Rilis Infrastruktur Jaringan',
                 'email' => 'jaringan@gmail.com',
-                'role_title' => 'System Administrator',
+                'role_title' => ReleaseTeamDivision::INFRASTRUKTUR_JARINGAN->value,
                 'team_group' => 'jaringan',
             ],
         ];

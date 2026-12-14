@@ -4,9 +4,11 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Policies\ChangeRequestPolicy;
+use App\Policies\RolePolicy;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Spatie\Permission\Models\Role;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -42,6 +44,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::define('viewDisposition', [ChangeRequestPolicy::class, 'viewDisposition']);
+
+        // Policy role berada di namespace aplikasi, bukan namespace paket Spatie,
+        // sehingga harus didaftarkan secara eksplisit.
+        Gate::policy(Role::class, RolePolicy::class);
 
         // Dokumen RFC statis hanya untuk pengguna yang berhak mengakses RFC.
         Gate::define('downloadRfcDocument', function (User $user): bool {

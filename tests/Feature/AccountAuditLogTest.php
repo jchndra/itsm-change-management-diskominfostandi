@@ -99,7 +99,7 @@ test('halaman audit log hanya bisa dibuka dengan audit_log.view', function () {
 test('log dari alur RFC tidak ikut tampil', function () {
     $superAdmin = aalUser('Super Admin');
 
-    // buat activity RFC (log_name default / rfc)
+    activity('auth')->log('Login berhasil');
     activity('rfc')->log('RFC diajukan');
 
     $component = Livewire::actingAs($superAdmin)
@@ -107,9 +107,23 @@ test('log dari alur RFC tidak ikut tampil', function () {
 
     $events = $component->viewData('activities')->pluck('log_name')->unique()->all();
 
-    foreach ($events as $logName) {
-        expect($logName)->toBeIn(['account', 'auth']);
-    }
+    expect($events)->toContain('auth')
+        ->not->toContain('rfc');
+});
+
+test('log pengelolaan Tim Rilis ditampilkan pada audit log', function () {
+    $superAdmin = aalUser('Super Admin');
+
+    activity('release_team')
+        ->withProperties(['event' => 'release_team_account_linked'])
+        ->log('Akun Tim Rilis ditautkan.');
+
+    $component = Livewire::actingAs($superAdmin)
+        ->test(AccountAuditLog::class);
+
+    $events = $component->viewData('activities')->pluck('log_name')->unique()->all();
+
+    expect($events)->toContain('release_team');
 });
 
 test('komponen tidak memiliki aksi hapus atau edit log', function () {

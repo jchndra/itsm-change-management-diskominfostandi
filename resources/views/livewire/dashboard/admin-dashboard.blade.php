@@ -348,14 +348,14 @@
                                     <x-status-badge :status="$item['status']" />
                                 </td>
                                 <td data-label="Aksi" class="whitespace-nowrap px-5 py-4 text-right">
-                                    <a href="{{ route('change-requests.review', $item['id']) }}" wire:navigate
+                                    <a href="{{ route('change-requests.cm-review', $item['id']) }}" wire:navigate
                                         class="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition duration-200 hover:-translate-y-0.5 hover:from-blue-700 hover:to-sky-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200">
                                         <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor"
                                             viewBox="0 0 24 24" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                 d="M3.75 7.5h16.5v9H3.75v-9Zm0 4.5h4.5l1.5 2.25h4.5l1.5-2.25h4.5" />
                                         </svg>
-                                        Buat Tiket
+                                        Tinjau &amp; Putuskan
                                     </a>
                                 </td>
                             </tr>

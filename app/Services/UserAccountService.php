@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ReleaseTeamDivision;
 use App\Enums\RfcStatus;
 use App\Exceptions\ReleaseTeamAccountException;
 use App\Exceptions\UserAccountException;
@@ -40,7 +41,10 @@ class UserAccountService
             activity('account')
                 ->performedOn($target)
                 ->causedBy($actor)
-                ->withProperties(['event' => 'password_reset_by_admin'])
+                ->withProperties([
+                    'event' => 'password_reset_by_admin',
+                    'ip' => request()->ip(),
+                ])
                 ->log("{$actor->name} mereset kata sandi pengguna {$target->name}.");
 
             return $temporaryPassword;
@@ -78,6 +82,7 @@ class UserAccountService
                 ->withProperties([
                     'event' => $active ? 'account_activated_by_admin' : 'account_deactivated_by_admin',
                     'reason' => $reason,
+                    'ip' => request()->ip(),
                 ])
                 ->log(
                     $active
@@ -113,7 +118,11 @@ class UserAccountService
             activity('account')
                 ->performedOn($target)
                 ->causedBy($actor)
-                ->withProperties(['event' => 'account_deleted', 'reason' => $reason])
+                ->withProperties([
+                    'event' => 'account_deleted',
+                    'reason' => $reason,
+                    'ip' => request()->ip(),
+                ])
                 ->log("{$actor->name} menghapus (soft delete) akun pengguna {$target->name}.");
         });
     }
@@ -138,7 +147,10 @@ class UserAccountService
             activity('account')
                 ->performedOn($target)
                 ->causedBy($actor)
-                ->withProperties(['event' => 'account_restored'])
+                ->withProperties([
+                    'event' => 'account_restored',
+                    'ip' => request()->ip(),
+                ])
                 ->log("{$actor->name} memulihkan akun pengguna {$target->name}.");
         });
     }
@@ -180,6 +192,7 @@ class UserAccountService
                     'event' => 'role_changed',
                     'old' => ['role' => $oldRole],
                     'new' => ['role' => $role],
+                    'ip' => request()->ip(),
                 ]))
                 ->log("{$actor->name} mengubah role {$target->name} dari {$oldRole} menjadi {$role}.");
 
@@ -193,11 +206,14 @@ class UserAccountService
             $this->ensureAllowed($target, $actor, 'update');
             $this->ensureNotSelf($target, $actor);
 
+            $data = $this->normalizeIdentity($data);
+            $this->ensureIdentityAvailable($data, $target);
+
             $old = [];
             $new = [];
 
             foreach (['name', 'nip', 'email', 'opd_id', 'position', 'phone_number'] as $field) {
-                if (array_key_exists($field, $data) && $target->{$field} !== $data[$field]) {
+                if (array_key_exists($field, $data) && (string) $target->{$field} !== (string) $data[$field]) {
                     $old[$field] = $target->{$field};
                     $new[$field] = $data[$field];
                 }
@@ -213,6 +229,7 @@ class UserAccountService
                         'event' => 'account_updated',
                         'old' => $old,
                         'new' => $new,
+                        'ip' => request()->ip(),
                     ]))
                     ->log("{$actor->name} memperbarui akun pengguna {$target->name}.");
             }
@@ -234,6 +251,9 @@ class UserAccountService
             if (! in_array($role, $allowedRoles, true)) {
                 throw new UserAccountException('Role yang dipilih tidak valid.');
             }
+
+            $data = $this->normalizeIdentity($data);
+            $this->ensureIdentityAvailable($data);
 
             $temporaryPassword = Str::password(config('account.temporary_password_length', 12), symbols: false);
 
@@ -262,7 +282,10 @@ class UserAccountService
                 activity('account')
                     ->performedOn($user)
                     ->causedBy($actor)
-                    ->withProperties(['event' => 'release_team_account_created'])
+                    ->withProperties([
+                        'event' => 'release_team_account_created',
+                        'ip' => request()->ip(),
+                    ])
                     ->log("{$actor->name} membuat akun Tim Rilis {$user->name}.");
 
                 return ['user' => $user->fresh(), 'temporary_password' => $temporaryPassword];
@@ -286,7 +309,10 @@ class UserAccountService
             activity('account')
                 ->performedOn($user)
                 ->causedBy($actor)
-                ->withProperties(['event' => 'account_created'])
+                ->withProperties([
+                    'event' => 'account_created',
+                    'ip' => request()->ip(),
+                ])
                 ->log("{$actor->name} membuat akun pengguna {$user->name}.");
 
             return ['user' => $user->fresh(), 'temporary_password' => $temporaryPassword];
@@ -308,7 +334,11 @@ class UserAccountService
             activity('account')
                 ->performedOn($target)
                 ->causedBy($actor)
-                ->withProperties(['event' => 'sessions_revoked', 'count' => $count])
+                ->withProperties([
+                    'event' => 'sessions_revoked',
+                    'count' => $count,
+                    'ip' => request()->ip(),
+                ])
                 ->log("{$actor->name} memutus semua sesi pengguna {$target->name}.");
 
             return $count;
@@ -332,9 +362,70 @@ class UserAccountService
             activity('account')
                 ->performedOn($target)
                 ->causedBy($actor)
-                ->withProperties(['event' => 'session_revoked', 'session_id' => $sessionId])
+                ->withProperties([
+                    'event' => 'session_revoked',
+                    'session_id' => $sessionId,
+                    'ip' => request()->ip(),
+                ])
                 ->log("{$actor->name} memutus satu sesi pengguna {$target->name}.");
         });
+    }
+
+    /**
+     * Rapikan data identitas akun sebelum validasi dan penyimpanan.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalizeIdentity(array $data): array
+    {
+        foreach (['name', 'nip', 'email', 'position', 'phone_number'] as $field) {
+            if (array_key_exists($field, $data) && is_string($data[$field])) {
+                $data[$field] = trim($data[$field]);
+            }
+        }
+
+        if (array_key_exists('email', $data) && is_string($data['email'])) {
+            $data['email'] = Str::lower($data['email']);
+        }
+
+        if (array_key_exists('nip', $data) && $data['nip'] === '') {
+            $data['nip'] = null;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Pastikan email dan NIP belum dipakai, termasuk oleh akun terhapus.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function ensureIdentityAvailable(array $data, ?User $ignore = null): void
+    {
+        if (! empty($data['email'])) {
+            $emailExists = User::withTrashed()
+                ->where('email', Str::lower((string) $data['email']))
+                ->when($ignore !== null, fn ($query) => $query->whereKeyNot($ignore->getKey()))
+                ->exists();
+
+            if ($emailExists) {
+                throw new UserAccountException(
+                    'Email sudah dipakai akun lain, termasuk akun yang sudah dihapus. Pulihkan akun tersebut atau gunakan email berbeda.'
+                );
+            }
+        }
+
+        if (! empty($data['nip'])) {
+            $nipExists = User::withTrashed()
+                ->where('nip', (string) $data['nip'])
+                ->when($ignore !== null, fn ($query) => $query->whereKeyNot($ignore->getKey()))
+                ->exists();
+
+            if ($nipExists) {
+                throw new UserAccountException('NIP sudah dipakai akun lain, termasuk akun yang sudah dihapus.');
+            }
+        }
     }
 
     private function resolveReleaseTeamMember(array $data, User $actor): ReleaseTeamMember
@@ -353,11 +444,19 @@ class UserAccountService
             return $member;
         }
 
+        $roleTitle = is_string($data['role_title'] ?? null)
+            ? trim($data['role_title'])
+            : '';
+
+        if (! ReleaseTeamDivision::isValid($roleTitle)) {
+            throw new UserAccountException('Bagian Tim Rilis tidak valid.');
+        }
+
         return ReleaseTeamMember::create([
             'user_id' => null,
             'name' => $data['name'],
             'nip_or_nik' => $data['nip'] ?? null,
-            'role_title' => $data['role_title'],
+            'role_title' => $roleTitle,
             'phone_number' => $data['phone_number'] ?? null,
             'is_active' => true,
         ]);
@@ -379,14 +478,19 @@ class UserAccountService
 
     private function ensureLastSuperAdmin(User $target, User $actor): void
     {
-        if (! $target->hasRole('Super Admin')) {
+        if (! $target->hasRole('Super Admin') || ! $target->is_active) {
             return;
         }
 
-        $remaining = User::role('Super Admin')
+        $activeSuperAdminIds = User::role('Super Admin')
             ->where('is_active', true)
-            ->whereKeyNot($target->id)
+            ->orderBy('users.id')
             ->lockForUpdate()
+            ->pluck('users.id')
+            ->map(fn ($id): int => (int) $id);
+
+        $remaining = $activeSuperAdminIds
+            ->reject(fn (int $id): bool => $id === (int) $target->getKey())
             ->count();
 
         if ($remaining < 1) {
@@ -396,14 +500,19 @@ class UserAccountService
 
     private function ensureLastChangeManager(User $target, User $actor): void
     {
-        if (! $target->hasRole('Change Manager')) {
+        if (! $target->hasRole('Change Manager') || ! $target->is_active) {
             return;
         }
 
-        $remaining = User::role('Change Manager')
+        $activeChangeManagerIds = User::role('Change Manager')
             ->where('is_active', true)
-            ->whereKeyNot($target->id)
+            ->orderBy('users.id')
             ->lockForUpdate()
+            ->pluck('users.id')
+            ->map(fn ($id): int => (int) $id);
+
+        $remaining = $activeChangeManagerIds
+            ->reject(fn (int $id): bool => $id === (int) $target->getKey())
             ->count();
 
         if ($remaining < 1) {

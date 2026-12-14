@@ -164,7 +164,7 @@ it('label opsi tidak menyebut CAB atau ECAB dan nilai opsi tetap', function () {
         ->and($content)->toContain('value="Emergency Change"');
 });
 
-it('menampilkan usulan dan klasifikasi terpisah untuk staf tanpa membocorkannya ke Pemohon', function () {
+it('menampilkan klasifikasi akhir untuk staf tanpa membocorkannya ke Pemohon', function () {
     $rfc = ($this->makeRfc)([
         'change_type' => 'emergency',
         'emergency_unconfirmed' => true,
@@ -174,8 +174,7 @@ it('menampilkan usulan dan klasifikasi terpisah untuk staf tanpa membocorkannya 
 
     Livewire::actingAs($this->cm)
         ->test(ShowChangeRequest::class, ['rfc' => $rfc->fresh()])
-        ->assertSee('Kategori diusulkan Pemohon')
-        ->assertSee('Klasifikasi ditetapkan Change Manager')
+        ->assertSee('Penilaian Risiko (Change Manager)')
         ->assertSee('Normal Change');
 
     $staffHistory = app(RfcHistoryService::class)->build($rfc->fresh(), true);
@@ -186,8 +185,8 @@ it('menampilkan usulan dan klasifikasi terpisah untuk staf tanpa membocorkannya 
 
     Livewire::actingAs($this->pemohon)
         ->test(ShowChangeRequest::class, ['rfc' => $rfc->fresh()])
-        ->assertDontSee('Kategori diusulkan Pemohon')
-        ->assertDontSee('Klasifikasi ditetapkan Change Manager')
+        ->assertDontSee('Penilaian Risiko (Change Manager)')
+        ->assertDontSee('Normal Change')
         ->assertDontSee('Usulan Emergency diubah Change Manager menjadi Normal Change');
 
     $ownerHistory = app(RfcHistoryService::class)->build($rfc->fresh(), false);

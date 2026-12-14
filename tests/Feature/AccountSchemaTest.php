@@ -23,6 +23,23 @@ test('migrasi menambahkan kolom pelacakan akun pada tabel users', function () {
     }
 });
 
+test('migrasi akun dapat di-rollback lalu dijalankan ulang', function () {
+    $deactivation = require database_path('migrations/2026_12_01_115001_add_deactivation_fields_to_users_table.php');
+    $tracking = require database_path('migrations/2026_12_01_112657_add_account_tracking_columns_to_users_table.php');
+
+    $deactivation->down();
+    $tracking->down();
+
+    expect(Schema::hasColumn('users', 'deleted_at'))->toBeFalse()
+        ->and(Schema::hasColumn('users', 'deactivated_at'))->toBeFalse();
+
+    $tracking->up();
+    $deactivation->up();
+
+    expect(Schema::hasColumn('users', 'deleted_at'))->toBeTrue()
+        ->and(Schema::hasColumn('users', 'deactivated_at'))->toBeTrue();
+});
+
 test('login berhasil mengisi last_login_at dan last_login_ip', function () {
     $user = User::factory()->create([
         'email' => 'pengguna.login@example.test',

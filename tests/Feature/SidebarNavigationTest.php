@@ -51,7 +51,7 @@ function sidebarNavigationActiveLink(string $html, string $url): bool
     );
 }
 
-it('membuka submenu Change Request otomatis pada halaman anak yang aktif', function () {
+it('menampilkan menu Daftar RFC sebagai tautan aktif tanpa grup Change Request', function () {
     $manager = sidebarNavigationUser(['Change Manager']);
 
     $html = $this->actingAs($manager)
@@ -61,13 +61,13 @@ it('membuka submenu Change Request otomatis pada halaman anak yang aktif', funct
 
     $sidebar = sidebarNavigationHtml($html);
 
-    expect($sidebar)->toContain('aria-controls="sidebar-submenu-change-request"')
-        ->and(sidebarGroupButton($sidebar, 'change-request'))->toContain('aria-expanded="true"')
+    expect($sidebar)->not->toContain('aria-controls="sidebar-submenu-change-request"')
+        ->and($sidebar)->toContain('Daftar RFC')
         ->and(sidebarNavigationActiveLink($sidebar, route('change-requests.index')))->toBeTrue()
         ->and(substr_count($html, 'aria-current="page"'))->toBe(1);
 });
 
-it('menutup submenu Change Request saat tidak ada halaman anak yang aktif', function () {
+it('tidak menandai menu Daftar RFC pada halaman lain', function () {
     $manager = sidebarNavigationUser(['Change Manager']);
 
     $sidebar = sidebarNavigationHtml(
@@ -77,7 +77,8 @@ it('menutup submenu Change Request saat tidak ada halaman anak yang aktif', func
             ->getContent()
     );
 
-    expect(sidebarGroupButton($sidebar, 'change-request'))->toContain('aria-expanded="false"');
+    expect($sidebar)->not->toContain('aria-controls="sidebar-submenu-change-request"')
+        ->and(sidebarNavigationActiveLink($sidebar, route('change-requests.index')))->toBeFalse();
 });
 
 it('menampilkan submenu Administrasi hanya untuk pengguna yang berwenang', function () {

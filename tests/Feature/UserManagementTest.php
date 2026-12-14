@@ -57,6 +57,7 @@ test('Admin dapat mereset kata sandi dan kata sandi sementara hanya ditampilkan 
     $component = Livewire::actingAs($admin)
         ->test(Users::class)
         ->call('openResetModal', $target->id)
+        ->set('confirmPassword', 'kata-sandi-lama')
         ->call('resetPassword');
 
     $temporaryPassword = $component->get('temporaryPassword');

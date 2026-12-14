@@ -39,6 +39,29 @@
   .theme-sky .holo-card:hover::after {
     animation: holo-sheen 1.1s ease;
   }
+  .theme-sky .holo-shine {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .theme-sky .holo-shine::after {
+    content: "";
+    position: absolute;
+    top: -60%;
+    bottom: -60%;
+    left: -45%;
+    width: 32%;
+    z-index: 30;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
+    transform: rotate(18deg);
+    opacity: 0;
+    pointer-events: none;
+    animation: holo-shine-sweep 11s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .theme-sky .holo-shine:hover::after,
+  .theme-sky .holo-shine:focus-within::after {
+    animation: holo-sheen 1.1s ease;
+  }
   .theme-sky .holo-badge {
     border: 1px solid transparent;
     border-radius: 9999px;
@@ -66,8 +89,14 @@
   30% { opacity: 1; }
   to { transform: translateX(700%) rotate(18deg); opacity: 0; }
 }
+@keyframes holo-shine-sweep {
+  0%, 64% { transform: translateX(0) rotate(18deg); opacity: 0; }
+  70% { opacity: 0.85; }
+  90%, 100% { transform: translateX(700%) rotate(18deg); opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .theme-sky .holo-card::before,
   .theme-sky .holo-card:hover::after,
+  .theme-sky .holo-shine::after,
   .theme-sky .holo-rule { animation: none; }
 }

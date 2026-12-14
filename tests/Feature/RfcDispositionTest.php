@@ -139,8 +139,8 @@ it('menyembunyikan peran anggota pada pilihan penerima disposisi', function () {
     $manager = dispositionUser(['Change Manager']);
     $requester = dispositionUser(['Pemohon']);
     $member = dispositionMember(
-        dispositionUser(['Tim Rilis'], ['name' => 'Tim Rilis Aplikasi']),
-        ['role_title' => 'DevOps Engineer'],
+        dispositionUser(['Tim Rilis'], ['name' => 'Tim Rilis Uji']),
+        ['role_title' => 'Pusat Data'],
     );
     $rfc = dispositionRfc($requester);
 
@@ -148,7 +148,7 @@ it('menyembunyikan peran anggota pada pilihan penerima disposisi', function () {
         ->get(route('disposition.assign', $rfc))
         ->assertOk()
         ->assertSee($member->name)
-        ->assertDontSee('DevOps Engineer');
+        ->assertDontSee('Pusat Data');
 });
 
 it('mengalihkan tamu ke login dari halaman disposisi', function () {
@@ -688,6 +688,7 @@ it('membuat role Tim Rilis dengan izin yang benar tanpa rfc.view_all dan tidak m
     $releaseTeamRole = Role::findByName('Tim Rilis');
 
     expect($releaseTeamRole->permissions->pluck('name')->sort()->values()->all())->toBe([
+        'banner.manage-own',
         'rfc.record_execution',
         'rfc.view_assigned',
     ])->and($releaseTeamRole->hasPermissionTo('rfc.view_all'))->toBeFalse();

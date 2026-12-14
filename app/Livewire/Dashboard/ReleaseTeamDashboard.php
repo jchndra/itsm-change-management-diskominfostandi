@@ -79,6 +79,7 @@ class ReleaseTeamDashboard extends Component
         $tasks = $overview['tasks'];
 
         // Siapkan tiket selesai bulan ini untuk popup.
+        $now = now()->timezone(config('app.timezone'));
 
         $donePopupTasks = $this->tab === 'active'
             ? ReleaseTask::query()
@@ -90,6 +91,8 @@ class ReleaseTeamDashboard extends Component
                 ->whereHas('changeRequest')
                 ->whereIn('execution_status', ['successful', 'rolled_back'])
                 ->whereNotNull('executed_at')
+                ->whereYear('executed_at', $now->year)
+                ->whereMonth('executed_at', $now->month)
                 ->orderByDesc('executed_at')
                 ->get()
                 ->map(fn (ReleaseTask $task): array => [
@@ -102,22 +105,6 @@ class ReleaseTeamDashboard extends Component
                 ])
                 ->all()
             : [];
-
-        $statusPopupTasks = [
-            'pending' => array_values(array_filter(
-                $tasks,
-                fn (array $task): bool => $task['state'] === 'pending'
-            )),
-            'doing' => array_values(array_filter(
-                $tasks,
-                fn (array $task): bool => $task['state'] === 'doing'
-            )),
-            'late' => array_values(array_filter(
-                $tasks,
-                fn (array $task): bool => $task['state'] === 'late'
-            )),
-            'done_this_month' => $donePopupTasks,
-        ];
 
         $keyword = trim($this->search);
         $matchingTasks = $keyword === ''
@@ -140,6 +127,24 @@ class ReleaseTeamDashboard extends Component
             'pending' => array_values(array_filter($matchingTasks, fn (array $task): bool => $task['state'] === 'pending')),
             default => $matchingTasks,
         };
+
+        // Popup kartu status mengikuti filter dan kata kunci yang sedang aktif
+        // agar isinya konsisten dengan daftar tugas yang tampil.
+        $statusPopupTasks = [
+            'pending' => array_values(array_filter(
+                $visibleTasks,
+                fn (array $task): bool => $task['state'] === 'pending'
+            )),
+            'doing' => array_values(array_filter(
+                $visibleTasks,
+                fn (array $task): bool => $task['state'] === 'doing'
+            )),
+            'late' => array_values(array_filter(
+                $visibleTasks,
+                fn (array $task): bool => $task['state'] === 'late'
+            )),
+            'done_this_month' => $donePopupTasks,
+        ];
 
         return view('livewire.dashboard.release-team-dashboard', [
             'user' => $user,

@@ -169,13 +169,13 @@ it('menampilkan menu sidebar staf sesuai izin', function (array $roles, array $p
     'change manager' => [
         ['Change Manager'],
         [],
-        ['Dashboard', 'Daftar RFC', 'Buat Tiket Change', 'Riwayat Penghapusan', 'Profil'],
+        ['Dashboard', 'Daftar RFC', 'Riwayat Penghapusan', 'Profil'],
         ['Ringkasan Akun', 'Kelola Pengguna', 'Akun Tim Rilis', 'Ajukan RFC', 'RFC Saya'],
     ],
     'dua peran' => [
         ['Super Admin', 'Change Manager'],
         [],
-        ['Ringkasan Akun', 'Kelola Pengguna', 'Dashboard', 'Daftar RFC', 'Buat Tiket Change'],
+        ['Ringkasan Akun', 'Kelola Pengguna', 'Dashboard', 'Daftar RFC'],
         ['Ajukan RFC', 'RFC Saya'],
     ],
     'staf tanpa izin dashboard' => [
@@ -209,7 +209,7 @@ it('tidak menampilkan menu Dashboard lama pada sidebar staf', function (array $r
     'staf tanpa izin dashboard' => [[], ['rfc.view_all']],
 ]);
 
-it('menampilkan kerangka dashboard Super Admin dengan tanggal dan jam WIB dinamis', function () {
+it('menampilkan kerangka dashboard Super Admin tanpa tanggal dan tombol muat ulang', function () {
     Carbon::setTestNow(Carbon::create(2026, 10, 26, 14, 5, 0, 'Asia/Jakarta'));
 
     $superAdmin = staffDashboardUser(['Super Admin']);
@@ -219,7 +219,8 @@ it('menampilkan kerangka dashboard Super Admin dengan tanggal dan jam WIB dinami
         ->assertOk()
         ->assertSee('Selamat datang, '.$superAdmin->name)
         ->assertSee('Ringkasan Akun')
-        ->assertSee('Senin, 26 Oktober 2026 pukul 14:05 WIB')
+        ->assertDontSee('Senin, 26 Oktober 2026 pukul 14:05 WIB')
+        ->assertDontSee('Muat ulang')
         ->assertSee('Ringkasan Pengguna')
         ->assertSee('Total Akun')
         ->assertSee('Distribusi Role')

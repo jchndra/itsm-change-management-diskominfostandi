@@ -40,12 +40,6 @@
             )
             : null;
         $status = \App\Enums\RfcStatus::fromValue($rfc->status);
-        $submittedChangeType = match ((string) $rfc->change_type) {
-            'standard' => 'Standar',
-            'normal' => 'Normal',
-            'emergency' => 'Emergency',
-            default => null,
-        };
         $targetDateIndicator = $rfc->targetDateIndicator();
         $runningDays = $rfc->runningDays();
         $currentPosition = $rfc->currentPosition();
@@ -106,21 +100,10 @@
         $implementationEvidences = $implementation
             ? $rfc->evidences->where('evidence_type', 'implementation')->values()
             : collect();
-        $canEvaluate = ! $rfc->trashed()
-            && (auth()->user()?->can('evaluate', $rfc) ?? false)
-            && in_array($status, [\App\Enums\RfcStatus::IMPLEMENTED, \App\Enums\RfcStatus::FAILED], true)
-            && $implementation
-            && $implementation->evaluated_at === null;
-        $canClose = ! $rfc->trashed()
-            && (auth()->user()?->can('close', $rfc) ?? false)
-            && $implementation
-            && $implementation->evaluated_at !== null;
+        $canEvaluateAndClose = ! $rfc->trashed()
+            && (auth()->user()?->can('evaluateAndClose', $rfc) ?? false);
         $canReject = ! $rfc->trashed()
             && (auth()->user()?->can('reject', $rfc) ?? false);
-        $awaitingEvaluation = $isStaff
-            && in_array($status, [\App\Enums\RfcStatus::IMPLEMENTED, \App\Enums\RfcStatus::FAILED], true)
-            && $implementation
-            && $implementation->evaluated_at === null;
         $approvalLetters = $rfc->attachments
             ->filter(fn ($attachment) => $attachment->isApprovalLetter())
             ->sortByDesc('id')
@@ -242,15 +225,9 @@
                     </x-ui.button>
                 @endif
 
-                @if ($canEvaluate)
-                    <x-ui.button :href="route('change-requests.evaluate', $rfc)" navigate>
-                        Catat Evaluasi
-                    </x-ui.button>
-                @endif
-
-                @if ($canClose)
-                    <x-ui.button :href="route('change-requests.close', $rfc)" variant="navy" navigate>
-                        Tutup RFC
+                @if ($canEvaluateAndClose)
+                    <x-ui.button :href="route('change-requests.evaluate-and-close', $rfc)" navigate>
+                        Evaluasi & Tutup RFC
                     </x-ui.button>
                 @endif
 
@@ -273,18 +250,6 @@
                         Unduh PDF Hasil RFC
                     </x-ui.button>
                 @endcan
-
-                @if ($awaitingEvaluation && $canEvaluate)
-                    <span
-                        class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800">
-                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M12 9v3.75m0 3.75h.008v.008H12v-.008Z" />
-                        </svg>
-                        Tutup RFC aktif setelah evaluasi dicatat
-                    </span>
-                @endif
 
                 @if (auth()->user()?->can('update', $rfc))
                     <x-ui.button :href="route('change-requests.edit', $rfc)" variant="secondary" navigate>
@@ -332,25 +297,78 @@
     @endif
 
     {{-- Navigasi cepat antarbagian --}}
-    <nav class="flex items-center gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm"
+    <nav x-data="{
+            activeSection: (window.location.hash || '#informasi').replace('#', ''),
+            goTo(section) {
+                this.activeSection = section;
+                const target = document.getElementById(section);
+
+                if (! target) {
+                    return;
+                }
+
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                history.replaceState(null, '', '#' + section);
+            },
+            init() {
+                this.refreshActive = () => {
+                    const threshold = window.scrollY + 160;
+                    const targets = Array.from(this.$el.querySelectorAll('a'))
+                        .map((link) => (link.getAttribute('href') || '').replace('#', ''))
+                        .filter((id) => id !== '' && id !== 'riwayat')
+                        .map((id) => document.getElementById(id))
+                        .filter(Boolean);
+
+                    let current = targets[0]?.id ?? 'informasi';
+
+                    targets.forEach((target) => {
+                        const top = target.getBoundingClientRect().top + window.scrollY;
+
+                        if (top <= threshold) {
+                            current = target.id;
+                        }
+                    });
+
+                    this.activeSection = current;
+                };
+
+                this.refreshActive();
+                this.$nextTick(() => this.refreshActive());
+                window.addEventListener('scroll', this.refreshActive, { passive: true });
+                window.addEventListener('resize', this.refreshActive);
+            },
+            destroy() {
+                window.removeEventListener('scroll', this.refreshActive);
+                window.removeEventListener('resize', this.refreshActive);
+            },
+        }"
+        class="sticky top-[72px] z-20 flex items-center gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-sm backdrop-blur"
         aria-label="Navigasi bagian detail RFC">
         @php
             $detailNavItems = array_values(array_filter([
                 ['href' => '#informasi', 'label' => 'Informasi', 'visible' => true],
+                ['href' => '#keputusan', 'label' => 'Keputusan', 'visible' => $hasDecisionSection],
                 ['href' => '#disposisi', 'label' => 'Disposisi', 'visible' => $hasDispositionSection],
                 ['href' => '#progres-tim-rilis', 'label' => 'Progres', 'visible' => $hasReleaseProgressSection],
                 ['href' => '#lampiran', 'label' => 'Lampiran', 'visible' => $hasAttachmentSection],
                 ['href' => '#implementasi', 'label' => 'Implementasi', 'visible' => $implementation !== null],
                 ['href' => '#evaluasi', 'label' => 'Evaluasi', 'visible' => $hasEvaluationSection],
-                ['href' => '#keputusan', 'label' => 'Keputusan', 'visible' => $hasDecisionSection],
                 ['href' => '#diskusi', 'label' => 'Diskusi', 'visible' => true],
                 ['href' => '#riwayat', 'label' => 'Riwayat', 'visible' => true],
             ], fn (array $item): bool => $item['visible']));
         @endphp
 
         @foreach ($detailNavItems as $detailNavItem)
+            @php
+                $detailNavTarget = ltrim($detailNavItem['href'], '#');
+            @endphp
             <a href="{{ $detailNavItem['href'] }}"
-                class="inline-flex shrink-0 items-center rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
+                x-on:click.prevent="goTo('{{ $detailNavTarget }}')"
+                x-bind:class="activeSection === '{{ $detailNavTarget }}'
+                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                x-bind:aria-current="activeSection === '{{ $detailNavTarget }}' ? 'location' : null"
+                class="inline-flex shrink-0 items-center rounded-xl px-3 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
                 {{ $detailNavItem['label'] }}
             </a>
         @endforeach
@@ -360,7 +378,7 @@
         <!-- Kolom Kiri: Informasi Utama -->
         <div class="space-y-6 lg:col-span-3">
             {{-- Detail Informasi --}}
-            <div id="informasi" class="scroll-mt-24">
+            <div id="informasi" class="scroll-mt-36">
                 <x-dashboard.panel title="Informasi Permintaan Perubahan"
                     description="Identitas permohonan, target pelaksanaan, dan detail teknis perubahan.">
                     <x-slot:icon>
@@ -382,7 +400,7 @@
                             </x-ui.fact>
                         @endif
 
-                        @if (! $isStaff && ! $isReleaseTeam && filled($rfc->ticket_number))
+                        @if (! $isReleaseTeam && filled($rfc->ticket_number))
                             <x-ui.fact label="Nomor Tiket">{{ $rfc->ticket_number }}</x-ui.fact>
                         @endif
 
@@ -567,9 +585,104 @@
                 </x-dashboard.panel>
             @endif
 
+            {{-- Panel Keputusan --}}
+            @if ($hasDecisionSection)
+                <div id="keputusan" class="scroll-mt-36">
+                    <x-dashboard.panel title="Hasil Evaluasi & Keputusan"
+                        description="Penilaian risiko dan keputusan Change Manager atas permohonan ini.">
+                        <x-slot:icon>
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
+                                    d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0 0 12 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 0 1-2.031.352 5.988 5.988 0 0 1-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971Zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 0 1-2.031.352 5.989 5.989 0 0 1-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971Z" />
+                            </svg>
+                        </x-slot:icon>
+
+                        <div class="space-y-6 p-5 sm:p-6">
+                            @if ($showRiskAssessment)
+                                <div>
+                                    <h4 class="mb-3 text-sm font-bold text-slate-700">Penilaian Risiko (Change Manager)</h4>
+                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                                            <span class="block text-xs text-slate-500">Tingkat Risiko</span>
+                                            <div class="mt-1">
+                                                <x-risk-badge :risiko="$rfc->riskAssessment->risk_level" />
+                                            </div>
+                                        </div>
+                                        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                                            <span class="block text-xs text-slate-500">Dampak</span>
+                                            <span
+                                                class="mt-1 block font-bold text-slate-800">{{ $rfc->riskAssessment->impact_level }}</span>
+                                        </div>
+                                        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                                            <span class="block text-xs text-slate-500">Klasifikasi</span>
+                                            <span
+                                                class="mt-1 block font-bold text-blue-700">{{ $rfc->riskAssessment->classification }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if ($decisionList->isNotEmpty())
+                                <div>
+                                    <h4 class="mb-3 text-sm font-bold text-slate-700">Keputusan Change Manager</h4>
+                                    <div class="space-y-3">
+                                        @foreach ($decisionList as $decision)
+                                            @php
+                                                $decisionCard = match ($decision->decision_status) {
+                                                    \App\Enums\DecisionStatus::APPROVED->value => 'bg-emerald-50 border-emerald-100',
+                                                    \App\Enums\DecisionStatus::REJECTED->value => 'bg-rose-50 border-rose-100',
+                                                    \App\Enums\DecisionStatus::REVISION_REQUIRED->value,
+                                                    \App\Enums\DecisionStatus::RETURNED_TO_VERIFIER->value => 'bg-amber-50 border-amber-100',
+                                                    default => 'bg-slate-50 border-slate-200',
+                                                };
+                                                $decisionBadge = match ($decision->decision_status) {
+                                                    \App\Enums\DecisionStatus::APPROVED->value => 'bg-emerald-200 text-emerald-800',
+                                                    \App\Enums\DecisionStatus::REJECTED->value => 'bg-rose-200 text-rose-800',
+                                                    \App\Enums\DecisionStatus::REVISION_REQUIRED->value,
+                                                    \App\Enums\DecisionStatus::RETURNED_TO_VERIFIER->value => 'bg-amber-200 text-amber-800',
+                                                    default => 'bg-slate-200 text-slate-700',
+                                                };
+                                                // Status lama "RETURNED_TO_VERIFIER" hanya ada pada data
+                                                // historis; labelnya dibuat netral di halaman detail.
+                                                $decisionLabel = $decision->decision_status === \App\Enums\DecisionStatus::RETURNED_TO_VERIFIER->value
+                                                    ? 'Dikembalikan untuk pemeriksaan'
+                                                    : \App\Enums\DecisionStatus::labelFor($decision->decision_status);
+                                            @endphp
+                                            <div class="rounded-xl border p-4 {{ $decisionCard }}">
+                                                <div class="mb-2 flex items-start justify-between gap-3">
+                                                    @if ($isStaff || $isReleaseTeamView)
+                                                        <div>
+                                                            <span
+                                                                class="font-bold text-slate-800">{{ $decision->snapshot_authority_name ?? 'Change Manager' }}</span>
+                                                            @if (filled($decision->snapshot_authority_position))
+                                                                <span
+                                                                    class="block text-xs text-slate-500">{{ $decision->snapshot_authority_position }}</span>
+                                                            @endif
+                                                        </div>
+                                                    @endif
+                                                    <span
+                                                        class="ml-auto rounded-full px-2.5 py-1 text-xs font-bold {{ $decisionBadge }}">
+                                                        {{ $decisionLabel }}
+                                                    </span>
+                                                </div>
+                                                <p class="mt-2 text-sm text-slate-700"><span
+                                                        class="font-semibold">Catatan/Alasan:</span>
+                                                    {{ $decision->reason ?? '-' }}
+                                                </p>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    </x-dashboard.panel>
+                </div>
+            @endif
+
             {{-- Disposisi untuk Tim Rilis --}}
             @if ($releaseTeamDispositionTask)
-                <div id="disposisi" class="scroll-mt-24">
+                <div id="disposisi" class="scroll-mt-36">
                     <x-dashboard.panel title="Disposisi"
                         description="Tugas dan instruksi yang diberikan Change Manager kepada Anda.">
                         <x-slot:icon>
@@ -609,7 +722,7 @@
 
             {{-- Disposisi untuk staf --}}
             @if ($isStaff && $rfc->releaseTasks->isNotEmpty())
-                <div id="disposisi" class="scroll-mt-24">
+                <div id="disposisi" class="scroll-mt-36">
                     <x-dashboard.panel title="Disposisi" description="Anggota Tim Rilis yang menerima tugas beserta instruksinya.">
                         <x-slot:icon>
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
@@ -649,7 +762,7 @@
 
             {{-- Lampiran Pendukung --}}
             @if ($supportingAttachments->isNotEmpty())
-                <div id="lampiran" class="scroll-mt-24">
+                <div id="lampiran" class="scroll-mt-36">
                     <x-dashboard.panel title="Lampiran Pendukung"
                         description="Dokumen pendukung yang diunggah bersama permohonan perubahan.">
                         <x-slot:icon>
@@ -700,7 +813,7 @@
 
             {{-- Hasil Implementasi --}}
             @if ($implementation)
-                <div id="implementasi" class="scroll-mt-24">
+                <div id="implementasi" class="scroll-mt-36">
                     <x-dashboard.panel title="Hasil Implementasi"
                         description="Catatan pelaksanaan perubahan oleh Tim Rilis.">
                         <x-slot:icon>
@@ -822,7 +935,7 @@
 
             {{-- Evaluasi dan Penutupan --}}
             @if ($hasEvaluationSection)
-                <div id="evaluasi" class="scroll-mt-24">
+                <div id="evaluasi" class="scroll-mt-36">
                     <x-dashboard.panel title="Evaluasi dan Penutupan"
                         description="Hasil evaluasi Change Manager dan catatan penutupan RFC.">
                         <x-slot:icon>
@@ -834,37 +947,27 @@
                         </x-slot:icon>
 
                         <div class="space-y-4 p-5 sm:p-6">
-                            @if ($implementation?->evaluated_at)
+                            @php
+                                $evaluationNotes = trim((string) ($implementation?->evaluation_notes ?? ''));
+                                $closureNotes = trim((string) ($rfc->closure_notes ?? ''));
+                                $combinedNotes = $evaluationNotes !== '' ? $evaluationNotes : $closureNotes;
+                            @endphp
+
+                            @if ($implementation?->evaluated_at || $rfc->closed_at || filled($rfc->closure_notes))
                                 <div class="rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
                                     <div class="flex flex-wrap items-start justify-between gap-2">
-                                        <h4 class="text-sm font-bold text-emerald-900">Catatan Evaluasi</h4>
+                                        <h4 class="text-sm font-bold text-emerald-900">Catatan Evaluasi & Penutupan</h4>
                                         <span class="text-[11px] text-emerald-800">
-                                            {{ $implementation->evaluated_at->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
+                                            {{ ($implementation?->evaluated_at ?? $rfc->closed_at)?->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
                                         </span>
                                     </div>
-                                    <p class="mt-2 whitespace-pre-wrap text-sm text-emerald-950">{{ trim($implementation->evaluation_notes ?? '') }}</p>
+                                    <p class="mt-2 whitespace-pre-wrap text-sm text-emerald-950">{{ $combinedNotes }}</p>
                                     <p class="mt-3 text-xs text-emerald-800">
-                                        Dievaluasi oleh {{ $implementation->evaluatedBy?->name ?? 'Change Manager' }}
-                                    </p>
-                                </div>
-                            @endif
-
-                            @if ($rfc->closed_at || filled($rfc->closure_notes))
-                                <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                                    <div class="flex flex-wrap items-start justify-between gap-2">
-                                        <h4 class="text-sm font-bold text-slate-800">Catatan Penutupan</h4>
+                                        Dievaluasi oleh {{ $implementation?->evaluatedBy?->name ?? 'Change Manager' }}
                                         @if ($rfc->closed_at)
-                                            <span class="text-[11px] text-slate-500">
-                                                {{ $rfc->closed_at->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
-                                            </span>
+                                            &middot; Ditutup oleh {{ $rfc->closedBy?->name ?? '-' }}
                                         @endif
-                                    </div>
-                                    <p class="mt-2 whitespace-pre-wrap text-sm text-slate-700">{{ trim($rfc->closure_notes ?: '-') }}</p>
-                                    @if ($rfc->closedBy || $rfc->closed_at)
-                                        <p class="mt-3 text-xs text-slate-500">
-                                            Ditutup oleh {{ $rfc->closedBy?->name ?? '-' }}
-                                        </p>
-                                    @endif
+                                    </p>
                                 </div>
                             @endif
                         </div>
@@ -1010,86 +1113,6 @@
                 @endif
             @endcan
 
-            {{-- Ditetapkan Petugas --}}
-            @php
-                // Nilai di blok ini adalah hasil penetapan staf. Untuk Pemohon,
-                // nomor tiket tampil di Informasi Permintaan Perubahan tanpa
-                // membocorkan prioritas, kategori layanan, atau catatan internal.
-                $officerTicketNumber = $isStaff ? ($rfc->ticket_number ?? null) : null;
-                $officerCategory = null;
-                $officerPriority = null;
-
-                if ($isStaff && filled($rfc->category)) {
-                    $category = $rfc->category instanceof \App\Enums\ServiceCategory
-                        ? $rfc->category
-                        : \App\Enums\ServiceCategory::tryFrom((string) $rfc->category);
-                    $officerCategory = $category?->label() ?? (string) $rfc->category;
-                }
-
-                if ($isStaff && filled($rfc->priority)) {
-                    $priority = $rfc->priority instanceof \App\Enums\TicketPriority
-                        ? $rfc->priority
-                        : \App\Enums\TicketPriority::tryFrom((string) $rfc->priority);
-                    $officerPriority = $priority?->label() ?? (string) $rfc->priority;
-                }
-
-                $officerAdminNote = $isStaff ? ($rfc->verification_note ?? null) : null;
-                $officerSubmittedChangeType = $isStaff && filled($rfc->change_type)
-                    ? ($submittedChangeType ?: (string) $rfc->change_type)
-                    : null;
-                $officerFinalClassification = $isStaff ? $rfc->riskAssessment?->classification : null;
-                $submittedClassification = match ((string) $rfc->change_type) {
-                    'standard' => 'Standard Change',
-                    'normal' => 'Normal Change',
-                    'emergency' => 'Emergency Change',
-                    default => null,
-                };
-                $showSubmittedChangeType = filled($officerSubmittedChangeType)
-                    && (blank($officerFinalClassification) || $submittedClassification !== $officerFinalClassification);
-            @endphp
-            @if (filled($officerTicketNumber) || filled($officerCategory) || filled($officerPriority) || filled($officerSubmittedChangeType) || filled($officerFinalClassification) || filled($officerAdminNote))
-                <x-dashboard.panel title="Ditetapkan Petugas"
-                    description="Klasifikasi dan penetapan Change Manager.">
-                    <x-slot:icon>
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
-                                d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
-                        </svg>
-                    </x-slot:icon>
-
-                    <dl class="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 sm:p-6">
-                        @if (filled($officerTicketNumber))
-                            <x-ui.fact label="Nomor Tiket">{{ $officerTicketNumber }}</x-ui.fact>
-                        @endif
-                        @if (filled($officerCategory))
-                            <x-ui.fact label="Kategori Layanan">{{ $officerCategory }}</x-ui.fact>
-                        @endif
-                        @if (filled($officerPriority))
-                            <x-ui.fact label="Prioritas">
-                                <x-priority-badge :prioritas="$rfc->priority" />
-                            </x-ui.fact>
-                        @endif
-                        @if ($showSubmittedChangeType)
-                            <x-ui.fact label="Kategori diusulkan Pemohon">
-                                <x-category-badge :kategori="$rfc->change_type" />
-                            </x-ui.fact>
-                        @endif
-                        @if (filled($officerFinalClassification))
-                            <x-ui.fact label="Klasifikasi ditetapkan Change Manager">
-                                {{ $officerFinalClassification }}
-                            </x-ui.fact>
-                        @endif
-                        @if (filled($officerAdminNote))
-                            <x-ui.fact label="Catatan Pemeriksaan Awal" class="sm:col-span-2">
-                                <p class="whitespace-pre-wrap leading-relaxed text-slate-700">
-                                    {{ $officerAdminNote }}</p>
-                            </x-ui.fact>
-                        @endif
-                    </dl>
-                </x-dashboard.panel>
-            @endif
-
             {{-- Alasan Penolakan / Permintaan Revisi --}}
             @php
                 $isRejected = $status === \App\Enums\RfcStatus::REJECTED;
@@ -1122,103 +1145,8 @@
                 </x-ui.alert>
             @endif
 
-            {{-- Panel Keputusan --}}
-            @if ($hasDecisionSection)
-                <div id="keputusan" class="scroll-mt-24">
-                    <x-dashboard.panel title="Hasil Evaluasi & Keputusan"
-                        description="Penilaian risiko dan keputusan Change Manager atas permohonan ini.">
-                        <x-slot:icon>
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
-                                    d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0 0 12 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 0 1-2.031.352 5.988 5.988 0 0 1-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971Zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 0 1-2.031.352 5.989 5.989 0 0 1-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971Z" />
-                            </svg>
-                        </x-slot:icon>
-
-                        <div class="space-y-6 p-5 sm:p-6">
-                            @if ($showRiskAssessment)
-                                <div>
-                                    <h4 class="mb-3 text-sm font-bold text-slate-700">Penilaian Risiko (Change Manager)</h4>
-                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                                            <span class="block text-xs text-slate-500">Tingkat Risiko</span>
-                                            <div class="mt-1">
-                                                <x-risk-badge :risiko="$rfc->riskAssessment->risk_level" />
-                                            </div>
-                                        </div>
-                                        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                                            <span class="block text-xs text-slate-500">Dampak</span>
-                                            <span
-                                                class="mt-1 block font-bold text-slate-800">{{ $rfc->riskAssessment->impact_level }}</span>
-                                        </div>
-                                        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                                            <span class="block text-xs text-slate-500">Klasifikasi</span>
-                                            <span
-                                                class="mt-1 block font-bold text-blue-700">{{ $rfc->riskAssessment->classification }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            @endif
-
-                            @if ($decisionList->isNotEmpty())
-                                <div>
-                                    <h4 class="mb-3 text-sm font-bold text-slate-700">Keputusan Change Manager</h4>
-                                    <div class="space-y-3">
-                                        @foreach ($decisionList as $decision)
-                                            @php
-                                                $decisionCard = match ($decision->decision_status) {
-                                                    \App\Enums\DecisionStatus::APPROVED->value => 'bg-emerald-50 border-emerald-100',
-                                                    \App\Enums\DecisionStatus::REJECTED->value => 'bg-rose-50 border-rose-100',
-                                                    \App\Enums\DecisionStatus::REVISION_REQUIRED->value,
-                                                    \App\Enums\DecisionStatus::RETURNED_TO_VERIFIER->value => 'bg-amber-50 border-amber-100',
-                                                    default => 'bg-slate-50 border-slate-200',
-                                                };
-                                                $decisionBadge = match ($decision->decision_status) {
-                                                    \App\Enums\DecisionStatus::APPROVED->value => 'bg-emerald-200 text-emerald-800',
-                                                    \App\Enums\DecisionStatus::REJECTED->value => 'bg-rose-200 text-rose-800',
-                                                    \App\Enums\DecisionStatus::REVISION_REQUIRED->value,
-                                                    \App\Enums\DecisionStatus::RETURNED_TO_VERIFIER->value => 'bg-amber-200 text-amber-800',
-                                                    default => 'bg-slate-200 text-slate-700',
-                                                };
-                                                // Status lama "RETURNED_TO_VERIFIER" hanya ada pada data
-                                                // historis; labelnya dibuat netral di halaman detail.
-                                                $decisionLabel = $decision->decision_status === \App\Enums\DecisionStatus::RETURNED_TO_VERIFIER->value
-                                                    ? 'Dikembalikan untuk pemeriksaan'
-                                                    : \App\Enums\DecisionStatus::labelFor($decision->decision_status);
-                                            @endphp
-                                            <div class="rounded-xl border p-4 {{ $decisionCard }}">
-                                                <div class="mb-2 flex items-start justify-between gap-3">
-                                                    @if ($isStaff || $isReleaseTeamView)
-                                                        <div>
-                                                            <span
-                                                                class="font-bold text-slate-800">{{ $decision->snapshot_authority_name ?? 'Change Manager' }}</span>
-                                                            @if (filled($decision->snapshot_authority_position))
-                                                                <span
-                                                                    class="block text-xs text-slate-500">{{ $decision->snapshot_authority_position }}</span>
-                                                            @endif
-                                                        </div>
-                                                    @endif
-                                                    <span
-                                                        class="ml-auto rounded-full px-2.5 py-1 text-xs font-bold {{ $decisionBadge }}">
-                                                        {{ $decisionLabel }}
-                                                    </span>
-                                                </div>
-                                                <p class="mt-2 text-sm text-slate-700"><span
-                                                        class="font-semibold">Catatan/Alasan:</span>
-                                                    {{ $decision->reason ?? '-' }}
-                                                </p>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            @endif
-                        </div>
-                    </x-dashboard.panel>
-                </div>
-            @endif
-
             {{-- Diskusi --}}
-            <div id="diskusi" class="scroll-mt-24">
+            <div id="diskusi" class="scroll-mt-36">
                 <x-dashboard.panel title="Diskusi"
                     description="Tanyakan detail, minta klarifikasi, atau catat tindak lanjut.">
                     <x-slot:icon>
@@ -1239,7 +1167,7 @@
         <!-- Kolom Kanan: Riwayat Proses -->
         <aside class="lg:col-span-2 lg:self-stretch">
             <div id="riwayat"
-                class="scroll-mt-24 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+                class="scroll-mt-36 lg:sticky lg:top-36 lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
                 <livewire:change-requests.process-history-timeline :rfc="$rfc" :key="'process-history-'.$rfc->id" />
             </div>
         </aside>

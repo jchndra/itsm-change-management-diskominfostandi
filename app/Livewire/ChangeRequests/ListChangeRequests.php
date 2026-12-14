@@ -41,8 +41,6 @@ class ListChangeRequests extends Component
 
     public string $statusMessage = '';
 
-    public string $queueFilter = '';
-
     #[On('rfc-deleted')]
     public function handleRfcDeleted(string $message = ''): void
     {
@@ -58,7 +56,6 @@ class ListChangeRequests extends Component
 
     public function updatedStatusFilter(): void
     {
-        $this->queueFilter = '';
         $this->resetPage();
     }
 
@@ -130,10 +127,6 @@ class ListChangeRequests extends Component
 
         $this->{$property} = $property === 'statusSetFilter' ? [] : '';
 
-        if ($property === 'statusFilter') {
-            $this->queueFilter = '';
-        }
-
         $this->resetPage();
     }
 
@@ -194,11 +187,6 @@ class ListChangeRequests extends Component
 
         if ($group !== '' && array_key_exists($group, RfcStatus::groups())) {
             $this->statusGroupFilter = $group;
-        }
-
-        if (request()->query('queue') === 'incoming'
-            && (Auth::user()?->can('rfc.review_completeness') ?? false)) {
-            $this->queueFilter = 'incoming';
         }
 
         if ($rfc && $rfc->exists) {
@@ -345,18 +333,12 @@ class ListChangeRequests extends Component
 
     private function orderFilteredRfcs(Builder $query): Builder
     {
-        return $this->queueFilter === 'incoming'
-            ? $query->oldest()
-            : $query->latest();
+        return $query->latest();
     }
 
     private function applyFilters(Builder $query, bool $includeTicketNumber = true, bool $includeOpdFilter = true): Builder
     {
         return $query
-            ->when($this->queueFilter === 'incoming', fn (Builder $q) => $q->whereIn('status', [
-                RfcStatus::SUBMITTED->value,
-                RfcStatus::RETURNED_TO_VERIFIER->value,
-            ]))
             ->when($this->search !== '', function (Builder $query) use ($includeTicketNumber): void {
                 $draftId = ChangeRequest::draftIdFromSearch($this->search);
 

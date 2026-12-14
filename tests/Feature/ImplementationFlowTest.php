@@ -6,8 +6,7 @@ use App\Enums\RfcStatus;
 use App\Exceptions\RfcClosureException;
 use App\Exceptions\RfcEvaluationException;
 use App\Exceptions\RfcImplementationException;
-use App\Livewire\ChangeRequests\CloseRfc;
-use App\Livewire\ChangeRequests\EvaluateRfc;
+use App\Livewire\ChangeRequests\EvaluateAndCloseRfc;
 use App\Livewire\ChangeRequests\ImplementChange;
 use App\Livewire\ChangeRequests\ShowChangeRequest;
 use App\Models\ChangeRequest;
@@ -18,6 +17,7 @@ use App\Models\ReleaseTaskUpdate;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Services\RfcClosureService;
+use App\Services\RfcEvaluationClosureService;
 use App\Services\RfcEvaluationService;
 use App\Services\RfcHistoryService;
 use App\Services\RfcImplementationService;
@@ -827,7 +827,7 @@ test('CM mencatat evaluasi untuk RFC implemented dan failed tanpa mengubah statu
     }
 });
 
-test('CM mencatat evaluasi lewat halaman evaluasi dengan ringkasan implementasi baca-saja', function () {
+test('Change Manager mencatat evaluasi dan menutup RFC lewat halaman gabungan', function () {
     $cm = implementationUser('Change Manager');
     $rfc = implementationRfc(RfcStatus::IMPLEMENTED);
 
@@ -849,11 +849,11 @@ test('CM mencatat evaluasi lewat halaman evaluasi dengan ringkasan implementasi 
         'checksum_sha256' => str_repeat('b', 64),
     ]);
 
-    $notes = evaluationNotes('implementasi halaman evaluasi');
+    $notes = evaluationNotes('implementasi halaman gabungan');
 
     $this->actingAs($cm);
 
-    Livewire::test(EvaluateRfc::class, ['rfc' => $rfc->fresh()])
+    Livewire::test(EvaluateAndCloseRfc::class, ['rfc' => $rfc->fresh()])
         ->assertOk()
         ->assertSee('Ringkasan Hasil Implementasi')
         ->assertSee('Tim Rilis Diskominfostandi')
@@ -862,12 +862,17 @@ test('CM mencatat evaluasi lewat halaman evaluasi dengan ringkasan implementasi 
         ->assertSee('Eskalasi atau investigasi')
         ->assertSee('Tindak lanjut evaluasi untuk staf.')
         ->assertSee('bukti-evaluasi.pdf')
-        ->set('evaluation_notes', $notes)
-        ->call('saveEvaluation')
+        ->set('notes', $notes)
+        ->set('confirmed', true)
+        ->call('save')
         ->assertHasNoErrors()
         ->assertRedirect(route('change-requests.show', $rfc->id));
 
-    expect($rfc->fresh()->implementation->evaluation_notes)->toBe($notes);
+    $fresh = $rfc->fresh();
+
+    expect($fresh->status)->toBe(RfcStatus::CLOSED->value)
+        ->and($fresh->implementation->evaluation_notes)->toBe($notes)
+        ->and($fresh->closure_notes)->toBe($notes);
 });
 
 test('evaluasi ganda tanpa implementasi status salah dan catatan pendek ditolak', function () {
@@ -905,10 +910,11 @@ test('evaluasi ganda tanpa implementasi status salah dan catatan pendek ditolak'
 
     $this->actingAs($cm);
 
-    Livewire::test(EvaluateRfc::class, ['rfc' => $shortNotesRfc])
-        ->set('evaluation_notes', 'Terlalu pendek')
-        ->call('saveEvaluation')
-        ->assertHasErrors(['evaluation_notes']);
+    Livewire::test(EvaluateAndCloseRfc::class, ['rfc' => $shortNotesRfc])
+        ->set('notes', 'Terlalu pendek')
+        ->set('confirmed', true)
+        ->call('save')
+        ->assertHasErrors(['notes']);
 
     expect(fn () => app(RfcEvaluationService::class)->record(
         $shortNotesRfc->fresh(),
@@ -919,7 +925,7 @@ test('evaluasi ganda tanpa implementasi status salah dan catatan pendek ditolak'
     expect($shortNotesRfc->fresh()->implementation->evaluated_at)->toBeNull();
 });
 
-test('penutupan sebelum evaluasi ditolak lewat komponen URL dan service Super Admin', function () {
+test('penutupan langsung lewat service sebelum evaluasi ditolak, halaman gabungan tetap tersedia bagi Change Manager', function () {
     $cm = implementationUser('Change Manager');
     $superAdmin = implementationUser('Super Admin');
 
@@ -928,12 +934,12 @@ test('penutupan sebelum evaluasi ditolak lewat komponen URL dan service Super Ad
         implementationRecordRow($rfc, $cm);
 
         Livewire::actingAs($cm)
-            ->test(CloseRfc::class, ['rfc' => $rfc])
-            ->assertForbidden();
+            ->test(EvaluateAndCloseRfc::class, ['rfc' => $rfc])
+            ->assertOk();
 
         $this->actingAs($cm)
-            ->get(route('change-requests.close', $rfc))
-            ->assertForbidden();
+            ->get(route('change-requests.evaluate-and-close', $rfc))
+            ->assertOk();
 
         expect(fn () => app(RfcClosureService::class)->close(
             $rfc->fresh(),
@@ -956,26 +962,22 @@ test('penutupan sebelum evaluasi ditolak lewat komponen URL dan service Super Ad
     }
 });
 
-test('penutupan setelah evaluasi menyimpan data dan activity outcome successful', function () {
+test('evaluasi dan penutupan gabungan menyimpan satu catatan serta activity evaluation dan closure', function () {
     $cm = implementationUser('Change Manager');
     $rfc = implementationRfc(RfcStatus::IMPLEMENTED);
 
     implementationRecordRow($rfc, $cm);
-    $evaluationNotes = evaluationNotes('implementasi sukses');
-    $closureNotes = 'RFC ditutup setelah seluruh bukti dan evaluasi diverifikasi.';
-
-    app(RfcEvaluationService::class)->record($rfc->fresh(), $cm, $evaluationNotes);
+    $notes = 'RFC ditutup setelah seluruh bukti dan evaluasi diverifikasi.';
 
     $this->actingAs($cm);
 
-    Livewire::test(CloseRfc::class, ['rfc' => $rfc->fresh()])
+    Livewire::test(EvaluateAndCloseRfc::class, ['rfc' => $rfc->fresh()])
         ->assertSee('Ringkasan Hasil Implementasi')
-        ->assertSee($evaluationNotes)
-        ->set('closure_notes', $closureNotes)
-        ->call('closeTicket')
+        ->set('notes', $notes)
+        ->call('save')
         ->assertHasErrors(['confirmed'])
         ->set('confirmed', true)
-        ->call('closeTicket')
+        ->call('save')
         ->assertHasNoErrors()
         ->assertRedirect(route('change-requests.show', $rfc->id));
 
@@ -984,22 +986,32 @@ test('penutupan setelah evaluasi menyimpan data dan activity outcome successful'
     expect($fresh->status)->toBe(RfcStatus::CLOSED->value)
         ->and($fresh->closed_at)->not->toBeNull()
         ->and($fresh->closed_by_id)->toBe($cm->id)
-        ->and($fresh->closure_notes)->toBe($closureNotes);
+        ->and($fresh->closure_notes)->toBe($notes)
+        ->and($fresh->implementation->evaluation_notes)->toBe($notes)
+        ->and($fresh->implementation->evaluated_by_id)->toBe($cm->id)
+        ->and($fresh->implementation->evaluated_at)->not->toBeNull();
 
-    $activity = Activity::query()
+    $activities = Activity::query()
         ->where('subject_type', $rfc->getMorphClass())
         ->where('subject_id', $rfc->id)
-        ->get()
-        ->first(fn (Activity $activity): bool => data_get($activity->properties, 'event') === 'closure_recorded');
+        ->get();
 
-    expect($activity)->not->toBeNull()
-        ->and($activity->causer_id)->toBe($cm->id)
-        ->and(data_get($activity->properties, 'old_status'))->toBe(RfcStatus::IMPLEMENTED->value)
-        ->and(data_get($activity->properties, 'new_status'))->toBe(RfcStatus::CLOSED->value)
-        ->and(data_get($activity->properties, 'outcome'))->toBe('successful')
-        ->and(data_get($activity->properties, 'implementation_result'))->toBe(ImplementationResult::SUCCESS->value)
-        ->and(data_get($activity->properties, 'closure_notes'))->toBe($closureNotes)
-        ->and(data_get($activity->properties, 'evaluation_notes'))->toBe($evaluationNotes);
+    $evaluationActivity = $activities->first(
+        fn (Activity $activity): bool => data_get($activity->properties, 'event') === 'evaluation_recorded'
+    );
+    $closureActivity = $activities->first(
+        fn (Activity $activity): bool => data_get($activity->properties, 'event') === 'closure_recorded'
+    );
+
+    expect($evaluationActivity)->not->toBeNull()
+        ->and($closureActivity)->not->toBeNull()
+        ->and($closureActivity->causer_id)->toBe($cm->id)
+        ->and(data_get($closureActivity->properties, 'old_status'))->toBe(RfcStatus::IMPLEMENTED->value)
+        ->and(data_get($closureActivity->properties, 'new_status'))->toBe(RfcStatus::CLOSED->value)
+        ->and(data_get($closureActivity->properties, 'outcome'))->toBe('successful')
+        ->and(data_get($closureActivity->properties, 'implementation_result'))->toBe(ImplementationResult::SUCCESS->value)
+        ->and(data_get($closureActivity->properties, 'closure_notes'))->toBe($notes)
+        ->and(data_get($closureActivity->properties, 'evaluation_notes'))->toBe($notes);
 
     $staffHistory = app(RfcHistoryService::class)->build($fresh, true);
     $staffEvaluationEvent = collect($staffHistory['events'])->firstWhere('key', 'evaluation_recorded');
@@ -1007,11 +1019,10 @@ test('penutupan setelah evaluasi menyimpan data dan activity outcome successful'
 
     expect($staffEvaluationEvent)->not->toBeNull()
         ->and($staffEvaluationEvent['label'])->toBe('Evaluasi dicatat')
-        ->and($staffEvaluationEvent['note'])->toContain($evaluationNotes)
+        ->and($staffEvaluationEvent['note'])->toContain($notes)
         ->and($staffClosureEvent)->not->toBeNull()
         ->and($staffClosureEvent['note'])->toContain('Outcome: Berhasil')
-        ->and($staffClosureEvent['note'])->toContain('Catatan penutupan: '.$closureNotes)
-        ->and($staffClosureEvent['note'])->toContain('Ringkasan evaluasi: '.$evaluationNotes);
+        ->and($staffClosureEvent['note'])->toContain('Catatan penutupan: '.$notes);
 
     $ownerHistory = app(RfcHistoryService::class)->build($fresh, false);
     $ownerClosureEvent = collect($ownerHistory['events'])->firstWhere('key', RfcStatus::CLOSED->value);
@@ -1019,8 +1030,7 @@ test('penutupan setelah evaluasi menyimpan data dan activity outcome successful'
     expect(collect($ownerHistory['events'])->firstWhere('key', 'evaluation_recorded'))->toBeNull()
         ->and($ownerClosureEvent)->not->toBeNull()
         ->and($ownerClosureEvent['note'])->toBeNull()
-        ->and(json_encode($ownerHistory))->not->toContain($closureNotes)
-        ->and(json_encode($ownerHistory))->not->toContain($evaluationNotes);
+        ->and(json_encode($ownerHistory))->not->toContain($notes);
 });
 
 test('RFC failed yang ditutup mencatat outcome unsuccessful', function () {
@@ -1068,11 +1078,11 @@ test('Pemohon dan Super Admin mendapat 403 di halaman evaluasi dan penutupan ser
 
     foreach ([$requester, $admin] as $user) {
         $this->actingAs($user)
-            ->get(route('change-requests.evaluate', $pending))
+            ->get(route('change-requests.evaluate-and-close', $pending))
             ->assertForbidden();
 
         $this->actingAs($user)
-            ->get(route('change-requests.close', $evaluated))
+            ->get(route('change-requests.evaluate-and-close', $evaluated))
             ->assertForbidden();
     }
 
@@ -1099,9 +1109,8 @@ test('Pemohon dan Super Admin mendapat 403 di halaman evaluasi dan penutupan ser
         ->assertOk()
         ->assertSee('Evaluasi dan Penutupan')
         ->assertSee($evaluationNotes)
-        ->assertSee($closureNotes)
-        ->assertDontSee('Catat Evaluasi')
-        ->assertDontSee('Tutup RFC');
+        ->assertSeeHtml('Catatan Evaluasi & Penutupan')
+        ->assertDontSee('Evaluasi & Tutup RFC');
 });
 
 test('penutupan kedua dan evaluasi ulang RFC closed ditolak', function () {
@@ -1174,6 +1183,33 @@ test('kegagalan di tengah transaksi penutupan tidak meninggalkan perubahan seten
     expect($closureActivity)->toBeNull();
 });
 
+test('kegagalan penutupan membatalkan evaluasi pada alur gabungan', function () {
+    $cm = implementationUser('Change Manager');
+    $rfc = implementationRfc(RfcStatus::IMPLEMENTED);
+
+    implementationRecordRow($rfc, $cm);
+
+    ChangeRequest::updated(function (ChangeRequest $updated): void {
+        if ($updated->status === RfcStatus::CLOSED->value) {
+            throw new RuntimeException('Simulasi kegagalan penutupan gabungan.');
+        }
+    });
+
+    expect(fn () => app(RfcEvaluationClosureService::class)->recordAndClose(
+        $rfc->fresh(),
+        $cm,
+        evaluationNotes('rollback gabungan'),
+    ))->toThrow(RuntimeException::class);
+
+    $fresh = $rfc->fresh();
+
+    expect($fresh->status)->toBe(RfcStatus::IMPLEMENTED->value)
+        ->and($fresh->closed_at)->toBeNull()
+        ->and($fresh->closure_notes)->toBeNull()
+        ->and($fresh->implementation->evaluated_at)->toBeNull()
+        ->and($fresh->implementation->evaluation_notes)->toBeNull();
+});
+
 test('RFC lama berstatus closed tanpa data implementasi tetap tampil tanpa error', function () {
     $cm = implementationUser('Change Manager');
     $requester = implementationUser('Pemohon');
@@ -1194,7 +1230,7 @@ test('RFC lama berstatus closed tanpa data implementasi tetap tampil tanpa error
         ->assertDontSee('Evaluasi dan Penutupan');
 });
 
-test('tombol evaluasi dan penutupan mengikuti status serta prasyarat evaluasi', function () {
+test('tombol evaluasi dan penutupan mengikuti status serta prasyarat implementasi', function () {
     $cm = implementationUser('Change Manager');
     $rfc = implementationRfc(RfcStatus::IMPLEMENTED);
 
@@ -1204,9 +1240,9 @@ test('tombol evaluasi dan penutupan mengikuti status serta prasyarat evaluasi', 
 
     Livewire::test(ShowChangeRequest::class, ['rfc' => $rfc->fresh()])
         ->assertOk()
-        ->assertSee('Catat Evaluasi')
-        ->assertSee('Tutup RFC aktif setelah evaluasi dicatat')
-        ->assertDontSee(route('change-requests.close', $rfc));
+        ->assertSeeHtml('Evaluasi & Tutup RFC')
+        ->assertSee(route('change-requests.evaluate-and-close', $rfc))
+        ->assertDontSee('Tutup RFC aktif setelah evaluasi dicatat');
 
     app(RfcEvaluationService::class)->record($rfc->fresh(), $cm, evaluationNotes('tombol'));
 
@@ -1214,13 +1250,17 @@ test('tombol evaluasi dan penutupan mengikuti status serta prasyarat evaluasi', 
 
     Livewire::test(ShowChangeRequest::class, ['rfc' => $evaluated])
         ->assertOk()
-        ->assertSee('Tutup RFC')
-        ->assertSee(route('change-requests.close', $evaluated))
-        ->assertDontSee('Catat Evaluasi')
-        ->assertDontSee('Tutup RFC aktif setelah evaluasi dicatat');
+        ->assertSeeHtml('Evaluasi & Tutup RFC')
+        ->assertSee(route('change-requests.evaluate-and-close', $evaluated));
+
+    $withoutImplementation = implementationRfc(RfcStatus::IMPLEMENTED);
+
+    Livewire::test(ShowChangeRequest::class, ['rfc' => $withoutImplementation])
+        ->assertOk()
+        ->assertDontSee(route('change-requests.evaluate-and-close', $withoutImplementation));
 });
 
-test('change manager dapat menutup rfc berstatus failed setelah evaluasi', function () {
+test('change manager dapat mengevaluasi dan menutup rfc berstatus failed', function () {
     $cm = implementationUser('Change Manager');
     $rfc = implementationRfc(RfcStatus::FAILED);
 
@@ -1230,17 +1270,19 @@ test('change manager dapat menutup rfc berstatus failed setelah evaluasi', funct
         'follow_up_action' => FollowUpAction::NONE->value,
     ]);
 
-    app(RfcEvaluationService::class)->record($rfc->fresh(), $cm, evaluationNotes('gagal'));
+    $notes = 'Tiket ditutup setelah rollback diverifikasi melalui evaluasi.';
 
     $this->actingAs($cm);
 
-    Livewire::test(CloseRfc::class, ['rfc' => $rfc->fresh()])
-        ->set('closure_notes', 'Tiket ditutup setelah rollback diverifikasi.')
+    Livewire::test(EvaluateAndCloseRfc::class, ['rfc' => $rfc->fresh()])
+        ->set('notes', $notes)
         ->set('confirmed', true)
-        ->call('closeTicket')
+        ->call('save')
         ->assertHasNoErrors();
 
-    expect($rfc->fresh()->status)->toBe(RfcStatus::CLOSED->value);
+    expect($rfc->fresh()->status)->toBe(RfcStatus::CLOSED->value)
+        ->and($rfc->fresh()->closure_notes)->toBe($notes)
+        ->and($rfc->fresh()->implementation->evaluation_notes)->toBe($notes);
 });
 test('endpoint bukti implementasi hanya dapat diakses Tim Rilis yang ditugaskan', function () {
     $requester = implementationUser('Pemohon');

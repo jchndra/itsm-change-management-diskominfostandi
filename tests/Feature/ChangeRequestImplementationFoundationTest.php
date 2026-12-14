@@ -198,7 +198,7 @@ it('mengizinkan implement hanya untuk Tim Rilis yang ditugaskan pada approved da
     expect($trashedTeam->can('implement', $trashed))->toBeFalse();
 });
 
-it('mengizinkan evaluasi hanya setelah implementasi ada dan belum dievaluasi', function () {
+it('mengizinkan evaluasi dan penutupan gabungan saat implementasi tersedia', function () {
     $cm = foundationUser('Change Manager');
     $pemohon = foundationUser('Pemohon');
     $admin = foundationUser('Super Admin');
@@ -207,9 +207,9 @@ it('mengizinkan evaluasi hanya setelah implementasi ada dan belum dievaluasi', f
         $rfc = foundationRfc($status);
         foundationImplementation($rfc);
 
-        expect($cm->can('evaluate', $rfc))->toBeTrue()
-            ->and($pemohon->can('evaluate', $rfc))->toBeFalse()
-            ->and($admin->can('evaluate', $rfc))->toBeFalse();
+        expect($cm->can('evaluateAndClose', $rfc))->toBeTrue()
+            ->and($pemohon->can('evaluateAndClose', $rfc))->toBeFalse()
+            ->and($admin->can('evaluateAndClose', $rfc))->toBeFalse();
     }
 
     $evaluated = foundationRfc(RfcStatus::IMPLEMENTED);
@@ -220,38 +220,10 @@ it('mengizinkan evaluasi hanya setelah implementasi ada dan belum dievaluasi', f
 
     $withoutImplementation = foundationRfc(RfcStatus::IMPLEMENTED);
 
-    expect($cm->can('evaluate', $evaluated))->toBeFalse()
-        ->and($cm->can('evaluate', $withoutImplementation))->toBeFalse()
-        ->and($cm->can('evaluate', foundationRfc(RfcStatus::APPROVED)))->toBeFalse()
-        ->and($cm->can('evaluate', foundationRfc(RfcStatus::CLOSED)))->toBeFalse();
-});
-
-it('mengizinkan penutupan hanya setelah implementasi dievaluasi', function () {
-    $cm = foundationUser('Change Manager');
-    $pemohon = foundationUser('Pemohon');
-    $admin = foundationUser('Super Admin');
-
-    foreach ([RfcStatus::IMPLEMENTED, RfcStatus::FAILED] as $status) {
-        $rfc = foundationRfc($status);
-        foundationImplementation($rfc, [
-            'evaluated_by_id' => $cm->id,
-            'evaluated_at' => now(),
-        ]);
-
-        expect($cm->can('close', $rfc))->toBeTrue()
-            ->and($pemohon->can('close', $rfc))->toBeFalse()
-            ->and($admin->can('close', $rfc))->toBeFalse();
-    }
-
-    $notEvaluated = foundationRfc(RfcStatus::IMPLEMENTED);
-    foundationImplementation($notEvaluated);
-
-    $withoutImplementation = foundationRfc(RfcStatus::IMPLEMENTED);
-
-    expect($cm->can('close', $notEvaluated))->toBeFalse()
-        ->and($cm->can('close', $withoutImplementation))->toBeFalse()
-        ->and($cm->can('close', foundationRfc(RfcStatus::APPROVED)))->toBeFalse()
-        ->and($cm->can('close', foundationRfc(RfcStatus::CLOSED)))->toBeFalse();
+    expect($cm->can('evaluateAndClose', $evaluated))->toBeTrue()
+        ->and($cm->can('evaluateAndClose', $withoutImplementation))->toBeFalse()
+        ->and($cm->can('evaluateAndClose', foundationRfc(RfcStatus::APPROVED)))->toBeFalse()
+        ->and($cm->can('evaluateAndClose', foundationRfc(RfcStatus::CLOSED)))->toBeFalse();
 });
 
 it('mengizinkan viewEvidence untuk staf yang dapat melihat semua RFC', function () {
@@ -270,7 +242,7 @@ it('mengizinkan viewEvidence untuk staf yang dapat melihat semua RFC', function 
     }
 });
 
-it('menolak seluruh ability implementasi, evaluasi, penutupan, dan bukti untuk RFC terhapus', function () {
+it('menolak seluruh ability implementasi, evaluasi dan penutupan gabungan, dan bukti untuk RFC terhapus', function () {
     $cm = foundationUser('Change Manager');
     $admin = foundationUser('Change Manager');
     $pemohon = foundationUser('Pemohon');
@@ -290,16 +262,13 @@ it('menolak seluruh ability implementasi, evaluasi, penutupan, dan bukti untuk R
         $trashed = ChangeRequest::withTrashed()->findOrFail($deletedRfc->id);
 
         expect($cm->can('implement', $trashed))->toBeFalse()
-            ->and($cm->can('evaluate', $trashed))->toBeFalse()
-            ->and($cm->can('close', $trashed))->toBeFalse()
+            ->and($cm->can('evaluateAndClose', $trashed))->toBeFalse()
             ->and($cm->can('viewEvidence', $trashed))->toBeFalse()
             ->and($admin->can('implement', $trashed))->toBeFalse()
-            ->and($admin->can('evaluate', $trashed))->toBeFalse()
-            ->and($admin->can('close', $trashed))->toBeFalse()
+            ->and($admin->can('evaluateAndClose', $trashed))->toBeFalse()
             ->and($admin->can('viewEvidence', $trashed))->toBeFalse()
             ->and($pemohon->can('implement', $trashed))->toBeFalse()
-            ->and($pemohon->can('evaluate', $trashed))->toBeFalse()
-            ->and($pemohon->can('close', $trashed))->toBeFalse()
+            ->and($pemohon->can('evaluateAndClose', $trashed))->toBeFalse()
             ->and($pemohon->can('viewEvidence', $trashed))->toBeFalse();
     }
 });

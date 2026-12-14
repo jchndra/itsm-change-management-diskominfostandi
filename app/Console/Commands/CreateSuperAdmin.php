@@ -64,7 +64,7 @@ class CreateSuperAdmin extends Command
         if ($this->superAdminCount() >= $maximum) {
             $this->error(
                 "Jumlah Super Admin sudah mencapai batas maksimal ({$maximum}). "
-                .'Nonaktifkan atau hapus salah satu Super Admin terlebih dahulu.'
+                .'Hapus salah satu Super Admin terlebih dahulu.'
             );
 
             return self::FAILURE;
@@ -104,7 +104,10 @@ class CreateSuperAdmin extends Command
 
         activity('account')
             ->performedOn($user)
-            ->withProperties(['event' => 'superadmin_created_via_cli'])
+            ->withProperties([
+                'event' => 'superadmin_created_via_cli',
+                'ip' => request()->ip(),
+            ])
             ->log("Super Admin {$user->name} dibuat melalui perintah artisan.");
 
         $this->info("Akun Super Admin {$user->name} ({$user->email}) berhasil dibuat.");

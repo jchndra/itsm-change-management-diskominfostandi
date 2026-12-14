@@ -9,6 +9,8 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(RefreshDatabase::class);
 
@@ -132,4 +134,20 @@ it('mempertahankan owner dan target banner Tim Rilis saat diedit Change Manager'
         ->and($banner->owner_user_id)->toBe($releaseUser->id)
         ->and($banner->targets()->pluck('audience')->all())
         ->toBe(['jaringan']);
+});
+
+it('tetap memuat dashboard Change Manager saat permission banner belum terdaftar', function () {
+    $manager = User::factory()->create();
+    $manager->assignRole('Change Manager');
+
+    Permission::query()
+        ->whereIn('name', ['banner.manage-any', 'banner.manage-own'])
+        ->delete();
+
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $this->actingAs($manager)
+        ->get(route('change-manager.dashboard'))
+        ->assertOk()
+        ->assertDontSee('Kelola Banner');
 });

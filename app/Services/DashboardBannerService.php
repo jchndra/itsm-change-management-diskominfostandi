@@ -53,7 +53,7 @@ class DashboardBannerService
 
         if (
             $actor->hasRole('Change Manager')
-            && $actor->hasPermissionTo('banner.manage-any')
+            && $actor->checkPermissionTo('banner.manage-any')
         ) {
             if ($requestedAudiences === []) {
                 throw new DashboardBannerException('Pilih minimal satu audiens banner.');
@@ -77,7 +77,7 @@ class DashboardBannerService
 
         if (
             ! $actor->hasRole('Tim Rilis')
-            || ! $actor->hasPermissionTo('banner.manage-own')
+            || ! $actor->checkPermissionTo('banner.manage-own')
         ) {
             throw new DashboardBannerException('Anda tidak memiliki izin mengelola banner.');
         }
@@ -113,7 +113,7 @@ class DashboardBannerService
         // karena CM tidak mengirim ulang audiens banner personal Tim Rilis.
         if (
             $actor->hasRole('Change Manager')
-            && $actor->hasPermissionTo('banner.manage-any')
+            && $actor->checkPermissionTo('banner.manage-any')
             && $banner->owner_user_id !== null
         ) {
             $preservedAudiences = $banner->targets()

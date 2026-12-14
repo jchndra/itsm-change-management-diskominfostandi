@@ -80,7 +80,7 @@ it('menolak Super Admin di seluruh rute RFC', function (string $routeName) {
     'change-requests.index',
     'disposition.index',
     'change-requests.record-decision',
-    'change-requests.close',
+    'change-requests.evaluate-and-close',
 ]);
 
 it('mengizinkan Super Admin membuka dashboard Super Admin', function () {

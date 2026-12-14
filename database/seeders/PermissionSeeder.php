@@ -48,6 +48,19 @@ class PermissionSeeder extends Seeder
     ];
 
     /**
+     * Role bawaan sistem. Nama role ini tidak boleh diubah atau dihapus,
+     * tetapi permission-nya (selain Super Admin) masih dapat disesuaikan.
+     *
+     * @var array<int, string>
+     */
+    public const CORE_ROLES = [
+        'Pemohon',
+        'Change Manager',
+        'Tim Rilis',
+        'Super Admin',
+    ];
+
+    /**
      * Permission teknis Super Admin. Super Admin tidak memiliki permission
      * RFC karena verifikasi dan keputusan sepenuhnya milik Change Manager.
      *

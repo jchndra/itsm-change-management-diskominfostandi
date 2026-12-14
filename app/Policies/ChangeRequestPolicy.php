@@ -96,7 +96,11 @@ class ChangeRequestPolicy
         }
 
         return $user->hasPermissionTo('rfc.record_decision')
-            && RfcStatus::fromValue($rfc->status) === RfcStatus::TICKET_CREATED;
+            && in_array(RfcStatus::fromValue($rfc->status), [
+                RfcStatus::TICKET_CREATED,
+                RfcStatus::SUBMITTED,
+                RfcStatus::RETURNED_TO_VERIFIER,
+            ], true);
     }
 
     public function assignRelease(User $user, ChangeRequest $rfc): bool
@@ -185,7 +189,12 @@ class ChangeRequestPolicy
         return $user->hasAnyPermission(['rfc.view_all', 'rfc.view_own']);
     }
 
-    public function evaluate(User $user, ChangeRequest $rfc): bool
+    /**
+     * Evaluasi dan penutupan RFC menjadi satu tindakan Change Manager.
+     * RFC yang sudah dievaluasi (data lama) tetap boleh ditutup agar tidak
+     * tersangkut tanpa jalan penyelesaian.
+     */
+    public function evaluateAndClose(User $user, ChangeRequest $rfc): bool
     {
         if ($rfc->trashed() || ! $user->hasPermissionTo('rfc.close')) {
             return false;
@@ -195,20 +204,7 @@ class ChangeRequestPolicy
             return false;
         }
 
-        return $rfc->implementation()->whereNull('evaluated_at')->exists();
-    }
-
-    public function close(User $user, ChangeRequest $rfc): bool
-    {
-        if ($rfc->trashed() || ! $user->hasPermissionTo('rfc.close')) {
-            return false;
-        }
-
-        if (! in_array(RfcStatus::fromValue($rfc->status), [RfcStatus::IMPLEMENTED, RfcStatus::FAILED], true)) {
-            return false;
-        }
-
-        return $rfc->implementation()->whereNotNull('evaluated_at')->exists();
+        return $rfc->implementation()->exists();
     }
 
     public function comment(User $user, ChangeRequest $rfc): bool

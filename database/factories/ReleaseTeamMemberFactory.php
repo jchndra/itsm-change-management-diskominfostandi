@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ReleaseTeamDivision;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -22,11 +23,7 @@ class ReleaseTeamMemberFactory extends Factory
             'user_id' => null,
             'name' => fake()->name(),
             'nip_or_nik' => fake()->numerify('################'),
-            'role_title' => fake()->randomElement([
-                'DevOps Engineer',
-                'Data Center Engineer',
-                'Application Support',
-            ]),
+            'role_title' => fake()->randomElement(ReleaseTeamDivision::values()),
             'team_group' => fake()->randomElement(['aplikasi', 'jaringan', 'database']),
             'phone_number' => fake()->numerify('08##########'),
             'is_active' => true,

@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Enums\DecisionStatus;
 use App\Enums\RfcStatus;
+use App\Enums\ServiceCategory;
+use App\Enums\TicketPriority;
 use App\Exceptions\InvalidRfcStatusTransitionException;
 use App\Exceptions\RfcDispositionException;
 use App\Models\ChangeRequest;
@@ -94,14 +96,21 @@ class RfcChangeManagerReviewService
                 throw new RfcDispositionException('RFC tidak ditemukan atau sudah dihapus.');
             }
 
-            if (RfcStatus::fromValue($lockedRfc->status) !== RfcStatus::TICKET_CREATED) {
+            $currentStatus = RfcStatus::fromValue($lockedRfc->status);
+
+            if (! in_array($currentStatus, [
+                RfcStatus::TICKET_CREATED,
+                RfcStatus::SUBMITTED,
+                RfcStatus::RETURNED_TO_VERIFIER,
+            ], true)) {
                 throw new InvalidRfcStatusTransitionException(
-                    'Analisis risiko dan keputusan hanya dapat dilakukan saat RFC berstatus sedang ditinjau.'
+                    'Analisis risiko dan keputusan hanya dapat dilakukan saat RFC sedang ditinjau.'
                 );
             }
 
             $this->guardActor($lockedRfc, $actor, $status);
 
+            $this->ensureTicket($lockedRfc, $actor, $assessment, $currentStatus);
             $this->saveRiskAssessment($lockedRfc, $actor, $assessment);
             $this->recordDecision($lockedRfc, $actor, $status, $targetStatus, $notes);
 
@@ -127,6 +136,84 @@ class RfcChangeManagerReviewService
         if ($hasDisposition) {
             app(RfcNotifier::class)->dispositionAssigned($rfc->fresh() ?? $rfc);
         }
+    }
+
+    /**
+     * Terbitkan nomor tiket dan simpan metadata tiket sebelum keputusan
+     * dicatat. Prioritas diturunkan dari evaluasi risiko, sedangkan kategori
+     * layanan mempertahankan nilai lama atau memakai default aplikasi.
+     * RFC lama yang masih berstatus submitted/dikembalikan ke verifikator
+     * ikut dipindahkan ke ticket_created.
+     *
+     * @param  array<string, mixed>  $assessment
+     */
+    private function ensureTicket(ChangeRequest $rfc, User $actor, array $assessment, RfcStatus $currentStatus): void
+    {
+        $priority = $this->priorityForAssessment($assessment);
+
+        $category = $rfc->category instanceof ServiceCategory
+            ? $rfc->category
+            : ServiceCategory::APPLICATION;
+
+        $verificationNote = trim((string) ($rfc->verification_note ?? ''));
+
+        if (mb_strlen($verificationNote) > 1000) {
+            throw new RfcDispositionException('Catatan pemeriksaan awal maksimal 1000 karakter.');
+        }
+
+        $isNewTicket = blank($rfc->ticket_number);
+        $ticketNumber = $rfc->ticket_number ?: TicketNumberGenerator::generate();
+
+        $rfc->update([
+            'ticket_number' => $ticketNumber,
+            'priority' => $priority->value,
+            'category' => $category->value,
+            'verification_note' => $verificationNote !== '' ? $verificationNote : null,
+            'ticket_created_at' => $rfc->ticket_created_at ?? now(),
+            'ticket_created_by_id' => $rfc->ticket_created_by_id ?? $actor->id,
+            'rejection_note' => null,
+        ]);
+
+        if ($currentStatus !== RfcStatus::TICKET_CREATED) {
+            RfcStatusTransition::transitionTo($rfc, RfcStatus::TICKET_CREATED, $actor);
+        }
+
+        if (! $isNewTicket) {
+            return;
+        }
+
+        activity('rfc')
+            ->performedOn($rfc)
+            ->causedBy($actor)
+            ->withProperties([
+                'event' => 'ticket_created',
+                'ticket_number' => $ticketNumber,
+                'priority' => $priority->value,
+                'category' => $category->value,
+                'verification_note' => $verificationNote !== '' ? $verificationNote : null,
+            ])
+            ->log("Tiket Change {$ticketNumber} dibuat dan diteruskan ke Change Manager.");
+    }
+
+    /**
+     * Petakan hasil evaluasi risiko menjadi prioritas tiket.
+     *
+     * @param  array<string, mixed>  $assessment
+     */
+    private function priorityForAssessment(array $assessment): TicketPriority
+    {
+        $classification = (string) ($assessment['classification'] ?? '');
+        $urgency = $this->normalizeValue($assessment['urgency_level'] ?? null, 'Normal');
+
+        if ($classification === 'Emergency Change' || $urgency === 'Emergency') {
+            return TicketPriority::URGENT;
+        }
+
+        return match ($urgency) {
+            'Rendah' => TicketPriority::LOW,
+            'Tinggi' => TicketPriority::HIGH,
+            default => TicketPriority::MEDIUM,
+        };
     }
 
     private function guardActor(ChangeRequest $rfc, User $actor, DecisionStatus $decisionStatus): void

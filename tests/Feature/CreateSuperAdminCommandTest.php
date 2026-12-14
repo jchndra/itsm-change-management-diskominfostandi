@@ -81,6 +81,28 @@ it('menolak bila batas jumlah Super Admin sudah tercapai', function () {
         ->and(User::query()->where('email', 'superadmin.baru@example.test')->exists())->toBeFalse();
 });
 
+it('menghitung akun Super Admin nonaktif terhadap batas maksimal', function () {
+    config(['account.max_super_admins' => 2]);
+
+    $inactiveSuperAdmin = User::factory()->create([
+        'email' => 'superadmin.inactive@example.test',
+        'is_active' => false,
+    ]);
+    $inactiveSuperAdmin->assignRole('Super Admin');
+    $existingSuperAdmin = User::factory()->create(['email' => 'superadmin.active@example.test']);
+    $existingSuperAdmin->assignRole('Super Admin');
+
+    $this->artisan('paraf:create-superadmin', [
+        '--name' => 'Super Admin Baru',
+        '--email' => 'superadmin.baru@example.test',
+    ])
+        ->expectsOutputToContain('batas maksimal')
+        ->assertFailed();
+
+    expect(User::query()->role('Super Admin')->count())->toBe(2)
+        ->and(User::query()->where('email', 'superadmin.baru@example.test')->exists())->toBeFalse();
+});
+
 it('menolak pembuatan akun bila role Super Admin belum ada', function () {
     Role::query()->where('name', 'Super Admin')->delete();
 

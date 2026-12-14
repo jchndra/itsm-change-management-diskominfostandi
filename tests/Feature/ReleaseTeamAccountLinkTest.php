@@ -21,7 +21,10 @@ beforeEach(function () {
 
 function releaseTeamLinkUser(array $roles = [], array $attributes = []): User
 {
-    $user = User::factory()->create(array_merge(['is_active' => true], $attributes));
+    $user = User::factory()->create(array_merge([
+        'password' => 'kata-sandi-lama',
+        'is_active' => true,
+    ], $attributes));
 
     if ($roles !== []) {
         $user->assignRole($roles);
@@ -81,6 +84,7 @@ it('menautkan akun lewat halaman pengelolaan Tim Rilis', function () {
         ->call('openLinkModal', $member->id)
         ->assertSet('showLinkModal', true)
         ->set('selectedUserId', (string) $target->id)
+        ->set('confirmPassword', 'kata-sandi-lama')
         ->call('link')
         ->assertHasNoErrors()
         ->assertSet('showLinkModal', false)
@@ -142,6 +146,23 @@ it('menolak akun sendiri sebagai target penautan', function () {
     expect($member->fresh()->user_id)->toBeNull();
 });
 
+it('menolak penautan Tim Rilis jika konfirmasi kata sandi salah', function () {
+    $actor = releaseTeamLinkUser(['Super Admin']);
+    $member = releaseTeamLinkMember();
+    $target = releaseTeamLinkUser();
+
+    Livewire::actingAs($actor)
+        ->test(ReleaseTeamAccounts::class)
+        ->call('openLinkModal', $member->id)
+        ->set('selectedUserId', (string) $target->id)
+        ->set('confirmPassword', 'kata-sandi-yang-salah')
+        ->call('link')
+        ->assertHasErrors('confirmPassword');
+
+    expect($member->fresh()->user_id)->toBeNull()
+        ->and($target->fresh()->hasRole('Tim Rilis'))->toBeFalse();
+});
+
 it('menolak target yang tidak aktif', function () {
     $actor = releaseTeamLinkUser(['Super Admin']);
     $member = releaseTeamLinkMember();
@@ -192,6 +213,7 @@ it('menolak request Livewire yang memanipulasi target akun', function () {
         ->test(ReleaseTeamAccounts::class)
         ->call('openLinkModal', $member->id)
         ->set('selectedUserId', (string) $admin->id)
+        ->set('confirmPassword', 'kata-sandi-lama')
         ->call('link')
         ->assertHasErrors('selectedUserId');
 
@@ -229,9 +251,9 @@ it('menyemai tiga akun Tim Rilis dummy secara idempoten', function () {
             'Tim Rilis Pusat Data',
         ])
         ->and($members->pluck('role_title')->sort()->values()->all())->toBe([
-            'Data Center Engineer',
-            'DevOps Engineer',
-            'System Administrator',
+            'Aplikasi',
+            'Infrastruktur Jaringan',
+            'Pusat Data',
         ])
         ->and($members->every(fn (ReleaseTeamMember $member): bool => ! str_contains($member->role_title, 'Sample')))->toBeTrue();
 

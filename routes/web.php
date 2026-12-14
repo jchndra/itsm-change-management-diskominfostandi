@@ -10,17 +10,15 @@ use App\Livewire\Auth\Login;
 // use App\Livewire\Auth\Register; // Registrasi mandiri ditutup; komponen tetap disimpan untuk dipakai ulang.
 use App\Livewire\Calendar\ReleaseCalendar;
 use App\Livewire\ChangeRequests\AssessRisk;
-use App\Livewire\ChangeRequests\CloseRfc;
 use App\Livewire\ChangeRequests\CreateChangeRequest;
 use App\Livewire\ChangeRequests\DeletionHistory;
 use App\Livewire\ChangeRequests\EditChangeRequest;
-use App\Livewire\ChangeRequests\EvaluateRfc;
+use App\Livewire\ChangeRequests\EvaluateAndCloseRfc;
 use App\Livewire\ChangeRequests\ImplementChange;
 use App\Livewire\ChangeRequests\ListChangeRequests;
 use App\Livewire\ChangeRequests\RecordDecision;
 use App\Livewire\ChangeRequests\RejectRfc;
 use App\Livewire\ChangeRequests\ReviewByChangeManager;
-use App\Livewire\ChangeRequests\ReviewCompleteness;
 use App\Livewire\ChangeRequests\ShowChangeRequest;
 use App\Livewire\ChangeRequests\ShowDeletedChangeRequest;
 use App\Livewire\Dashboard\ChangeManagerDashboard;
@@ -183,11 +181,6 @@ Route::middleware('auth')->group(function () {
             ->name('cm-review');
         Route::get('/{rfc}', ShowChangeRequest::class)->name('show'); // <-- SEKARANG MENGARAH KE KOMPONEN BARU
 
-        // Rute Verifikasi Kelengkapan oleh Change Manager
-        Route::get('/{rfc}/review', ReviewCompleteness::class)
-            ->middleware('can:rfc.review_completeness')
-            ->name('review');
-
         // Rute Evaluasi & Otorisasi Change Manager
         Route::get('/{rfc}/assess-risk', AssessRisk::class)
             ->middleware('can:rfc.assess_risk')
@@ -201,12 +194,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/{rfc}/implement', ImplementChange::class)
             ->middleware('can:implement,rfc')
             ->name('implement');
-        Route::get('/{rfc}/evaluate', EvaluateRfc::class)
-            ->middleware('can:evaluate,rfc')
-            ->name('evaluate');
-        Route::get('/{rfc}/close', CloseRfc::class)
-            ->middleware('can:close,rfc')
-            ->name('close');
+        Route::get('/{rfc}/evaluate-and-close', EvaluateAndCloseRfc::class)
+            ->middleware('can:evaluateAndClose,rfc')
+            ->name('evaluate-and-close');
         Route::get('/{rfc}/reject', RejectRfc::class)
             ->middleware('can:reject,rfc')
             ->name('reject');

@@ -174,7 +174,8 @@ class DashboardMetricsService
         $pending = $active->filter(fn (ReleaseTask $task): bool => $this->releaseTaskState($task, $now) === 'pending')->count();
         $doneTasks = $tasks
             ->filter(fn (ReleaseTask $task): bool => in_array($task->execution_status, ['successful', 'rolled_back'], true)
-                && $task->executed_at !== null)
+                && $task->executed_at !== null
+                && $task->executed_at->copy()->timezone(config('app.timezone'))->isSameMonth($now))
             ->count();
 
         $items = $active->map(function (ReleaseTask $task) use ($now, $today): array {
@@ -747,17 +748,13 @@ class DashboardMetricsService
                     : ($latestTransitions->get($rfc->id)?->created_at ?? $rfc->updated_at);
 
                 $waitingSince = Carbon::parse($waitingSince)->timezone($timezone);
-                $needsClosing = in_array($status, [RfcStatus::IMPLEMENTED, RfcStatus::FAILED], true)
-                    && $rfc->implementation?->evaluated_at !== null;
-
                 [$actionLabel, $actionRoute] = match (true) {
-                    $status === RfcStatus::TICKET_CREATED => ['Tinjau Risiko', 'assess-risk'],
+                    $status === RfcStatus::TICKET_CREATED => ['Tinjau & Putuskan', 'cm-review'],
                     $status === RfcStatus::APPROVED => $rfc->releaseTasks->isEmpty()
                         ? ['Disposisi', 'show']
                         : ['Pantau Pelaksanaan', 'show'],
                     $status === RfcStatus::IN_PROGRESS => ['Pantau Pelaksanaan', 'show'],
-                    $needsClosing => ['Tutup RFC', 'close'],
-                    in_array($status, [RfcStatus::IMPLEMENTED, RfcStatus::FAILED], true) => ['Evaluasi RFC', 'evaluate'],
+                    in_array($status, [RfcStatus::IMPLEMENTED, RfcStatus::FAILED], true) => ['Evaluasi & Tutup RFC', 'evaluate-and-close'],
                     default => ['Lihat Detail', 'show'],
                 };
 

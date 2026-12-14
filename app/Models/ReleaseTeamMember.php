@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\ReleaseTeamDivision;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +29,21 @@ class ReleaseTeamMember extends Model
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (ReleaseTeamMember $member): void {
+            $division = ReleaseTeamDivision::tryFrom((string) $member->role_title);
+
+            if ($division === null) {
+                throw new DomainException('Bagian Tim Rilis tidak valid.');
+            }
+
+            if (blank($member->team_group)) {
+                $member->team_group = $division->teamGroup();
+            }
+        });
     }
 
     public function scopeActive(Builder $query): Builder

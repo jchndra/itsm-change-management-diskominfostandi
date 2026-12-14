@@ -9,6 +9,7 @@ use App\Models\ChangeRequest;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Services\RfcChangeManagerReviewService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -76,8 +77,15 @@ class ReviewByChangeManager extends Component
     public function submit(RfcChangeManagerReviewService $service): void
     {
         // Otorisasi diulang agar request Livewire lanjutan tidak melewati policy.
-        $this->authorize('recordDecision', $this->rfc);
-        $this->authorize('assessRisk', $this->rfc);
+        try {
+            $this->authorize('recordDecision', $this->rfc);
+            $this->authorize('assessRisk', $this->rfc);
+        } catch (AuthorizationException) {
+            $this->rfc->refresh();
+            $this->addError('status', 'RFC ini sudah tidak berada pada tahap tinjauan.');
+
+            return;
+        }
 
         $this->resetErrorBag();
 
@@ -123,7 +131,6 @@ class ReviewByChangeManager extends Component
 
     public function render(): View
     {
-        $this->authorize('recordDecision', $this->rfc);
         $this->authorize('assessRisk', $this->rfc);
 
         return view('livewire.change-requests.review-by-change-manager', [

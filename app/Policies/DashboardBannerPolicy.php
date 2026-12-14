@@ -60,7 +60,7 @@ class DashboardBannerPolicy
         return $user->is_active
             && ! $user->hasAnyRole(['Admin', 'Super Admin'])
             && $user->hasRole('Change Manager')
-            && $user->hasPermissionTo('banner.manage-any');
+            && $user->checkPermissionTo('banner.manage-any');
     }
 
     private function canManageOwn(User $user): bool
@@ -69,7 +69,7 @@ class DashboardBannerPolicy
             ! $user->is_active
             || $user->hasAnyRole(['Admin', 'Super Admin'])
             || ! $user->hasRole('Tim Rilis')
-            || ! $user->hasPermissionTo('banner.manage-own')
+            || ! $user->checkPermissionTo('banner.manage-own')
         ) {
             return false;
         }

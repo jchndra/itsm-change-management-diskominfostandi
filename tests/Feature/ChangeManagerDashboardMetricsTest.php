@@ -266,27 +266,27 @@ it('menampilkan antrean tindakan terlama dengan aksi yang sesuai status', functi
             $failed->id,
         ])
         ->and($queue->pluck('wait_days')->all())->toBe([8, 6, 5, 4, 3])
-        ->and($queue->firstWhere('id', $oldest->id)['action_route'])->toBe('assess-risk')
-        ->and($queue->firstWhere('id', $implemented->id)['action_route'])->toBe('evaluate')
+        ->and($queue->firstWhere('id', $oldest->id)['action_route'])->toBe('cm-review')
+        ->and($queue->firstWhere('id', $implemented->id)['action_route'])->toBe('evaluate-and-close')
         ->and($queue->firstWhere('id', $inProgress->id)['action_label'])->toBe('Pantau Pelaksanaan')
         ->and($queue->firstWhere('id', $inProgress->id)['action_route'])->toBe('show')
         ->and($queue->firstWhere('id', $approved->id)['action_label'])->toBe('Disposisi')
         ->and($queue->firstWhere('id', $approved->id)['action_route'])->toBe('show')
-        ->and($queue->firstWhere('id', $failed->id)['action_route'])->toBe('evaluate');
+        ->and($queue->firstWhere('id', $failed->id)['action_route'])->toBe('evaluate-and-close');
 
     $this->actingAs($manager)
         ->get(route('change-manager.dashboard'))
         ->assertOk()
-        ->assertSee('Tinjau Risiko')
+        ->assertSee('Tinjau & Putuskan')
         ->assertSee('Disposisi')
         ->assertSee('Pantau Pelaksanaan')
-        ->assertSee('Evaluasi RFC')
+        ->assertSee('Evaluasi & Tutup RFC')
         ->assertDontSee('Catat Implementasi')
-        ->assertSee(route('change-requests.assess-risk', $oldest->id))
-        ->assertSee(route('change-requests.evaluate', $implemented->id))
+        ->assertSee(route('change-requests.cm-review', $oldest->id))
+        ->assertSee(route('change-requests.evaluate-and-close', $implemented->id))
         ->assertSee(route('change-requests.show', $inProgress->id))
         ->assertSee(route('change-requests.show', $approved->id))
-        ->assertSee(route('change-requests.evaluate', $failed->id))
+        ->assertSee(route('change-requests.evaluate-and-close', $failed->id))
         ->assertDontSee('RFC-CM-006');
 });
 
@@ -373,8 +373,8 @@ it('memakai sumber waktu tunggu yang tepat untuk antrean', function () {
     expect($queue[$ticketCreated->id]['wait_days'])->toBe(4)
         ->and($queue[$approved->id]['wait_days'])->toBe(3)
         ->and($queue[$inProgress->id]['wait_days'])->toBe(2)
-        ->and($queue[$evaluated->id]['action_label'])->toBe('Tutup RFC')
-        ->and($queue[$evaluated->id]['action_route'])->toBe('close');
+        ->and($queue[$evaluated->id]['action_label'])->toBe('Evaluasi & Tutup RFC')
+        ->and($queue[$evaluated->id]['action_route'])->toBe('evaluate-and-close');
 });
 
 it('mengelompokkan tiket masuk dan keputusan berdasarkan hari WIB', function () {

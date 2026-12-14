@@ -436,7 +436,7 @@
                 <table class="data">
                     @if (filled($task->releaseTeamMember?->role_title))
                         <tr>
-                            <th>Peran</th>
+                            <th>Bagian</th>
                             <td>{{ $task->releaseTeamMember->role_title }}</td>
                         </tr>
                     @endif

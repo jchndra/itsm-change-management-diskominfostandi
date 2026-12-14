@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\User;
+use Database\Seeders\PermissionSeeder;
 use Spatie\Permission\Models\Role;
 
 class RolePolicy
@@ -19,19 +20,18 @@ class RolePolicy
 
     public function update(User $user, Role $role): bool
     {
-        return $user->can('roles.manage') && ! in_array($role->name, ['Pemohon', 'Change Manager', 'Tim Rilis', 'Super Admin'], true);
+        return $user->can('roles.manage') && $role->name !== 'Super Admin';
     }
 
     public function delete(User $user, Role $role): bool
     {
         return $user->can('roles.manage')
-            && ! in_array($role->name, ['Pemohon', 'Change Manager', 'Tim Rilis', 'Super Admin'], true)
+            && ! in_array($role->name, PermissionSeeder::CORE_ROLES, true)
             && $role->users()->count() === 0;
     }
 
     public function syncPermissions(User $user, Role $role): bool
     {
-        return $user->can('roles.manage')
-            && $role->name !== 'Super Admin';
+        return $user->can('roles.manage') && $role->name !== 'Super Admin';
     }
 }

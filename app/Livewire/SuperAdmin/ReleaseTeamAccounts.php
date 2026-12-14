@@ -2,26 +2,38 @@
 
 namespace App\Livewire\SuperAdmin;
 
+use App\Enums\ReleaseTeamDivision;
 use App\Exceptions\ReleaseTeamAccountException;
+use App\Livewire\Concerns\ConfirmsActorPassword;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Services\ReleaseTeamAccountLinker;
+use App\Services\ReleaseTeamMemberService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 #[Layout('layouts.app')]
 class ReleaseTeamAccounts extends Component
 {
+    use ConfirmsActorPassword;
+
     public bool $showLinkModal = false;
+
+    public bool $showEditDivisionModal = false;
 
     public ?int $selectedMemberId = null;
 
+    public ?int $editMemberId = null;
+
     public string $selectedUserId = '';
+
+    public string $editDivision = '';
 
     public string $search = '';
 
@@ -44,6 +56,7 @@ class ReleaseTeamAccounts extends Component
         $this->selectedMemberId = $member->id;
         $this->selectedUserId = '';
         $this->resetValidation();
+        $this->clearConfirmPassword();
         $this->showLinkModal = true;
     }
 
@@ -53,6 +66,7 @@ class ReleaseTeamAccounts extends Component
         $this->selectedMemberId = null;
         $this->selectedUserId = '';
         $this->resetValidation();
+        $this->clearConfirmPassword();
     }
 
     public function link(ReleaseTeamAccountLinker $linker): void
@@ -68,6 +82,10 @@ class ReleaseTeamAccounts extends Component
         $member = ReleaseTeamMember::query()->findOrFail($this->selectedMemberId);
 
         Gate::authorize('link', $member);
+
+        if (! $this->confirmActorPassword()) {
+            return;
+        }
 
         /** @var User $actor */
         $actor = Auth::user();
@@ -86,6 +104,63 @@ class ReleaseTeamAccounts extends Component
         $this->closeLinkModal();
 
         $this->statusMessage = "Akun {$linkedMember->user->name} berhasil ditautkan ke anggota Tim Rilis {$linkedMember->name}.";
+    }
+
+    public function openEditDivisionModal(int $memberId): void
+    {
+        $member = ReleaseTeamMember::query()->findOrFail($memberId);
+
+        Gate::authorize('update', $member);
+
+        $this->editMemberId = $member->id;
+        $this->editDivision = $member->role_title;
+        $this->resetValidation();
+        $this->clearConfirmPassword();
+        $this->showEditDivisionModal = true;
+    }
+
+    public function closeEditDivisionModal(): void
+    {
+        $this->showEditDivisionModal = false;
+        $this->editMemberId = null;
+        $this->editDivision = '';
+        $this->resetValidation();
+        $this->clearConfirmPassword();
+    }
+
+    public function updateDivision(ReleaseTeamMemberService $service): void
+    {
+        $this->validate([
+            'editMemberId' => ['required', 'integer', 'exists:release_team_members,id'],
+            'editDivision' => ['required', Rule::in(ReleaseTeamDivision::values())],
+        ], [
+            'editMemberId.required' => 'Pilih anggota Tim Rilis yang akan diubah.',
+            'editDivision.required' => 'Bagian Tim Rilis wajib dipilih.',
+            'editDivision.in' => 'Bagian Tim Rilis tidak valid.',
+        ]);
+
+        $member = ReleaseTeamMember::query()->findOrFail($this->editMemberId);
+
+        Gate::authorize('update', $member);
+
+        if (! $this->confirmActorPassword()) {
+            return;
+        }
+
+        /** @var User $actor */
+        $actor = Auth::user();
+
+        try {
+            $updatedMember = $service->updateDivision($member, $this->editDivision, $actor);
+        } catch (ReleaseTeamAccountException $exception) {
+            $this->addError('editDivision', $exception->getMessage());
+
+            return;
+        }
+
+        $this->closeEditDivisionModal();
+
+        $this->statusMessage = "Bagian {$updatedMember->name} berhasil diubah menjadi {$updatedMember->role_title}.";
     }
 
     public function render(): View
@@ -107,9 +182,15 @@ class ReleaseTeamAccounts extends Component
             ? null
             : ReleaseTeamMember::query()->with('user')->find($this->selectedMemberId);
 
+        $editMember = $this->editMemberId === null
+            ? null
+            : ReleaseTeamMember::query()->with('user')->find($this->editMemberId);
+
         return view('livewire.super-admin.release-team-accounts', [
             'members' => $members,
             'selectedMember' => $selectedMember,
+            'editMember' => $editMember,
+            'divisions' => ReleaseTeamDivision::cases(),
             'availableUsers' => $this->availableUsers($selectedMember),
         ])->title('Akun Tim Rilis');
     }

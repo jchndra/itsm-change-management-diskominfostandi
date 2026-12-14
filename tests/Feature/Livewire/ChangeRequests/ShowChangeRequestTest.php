@@ -420,5 +420,6 @@ it('menampilkan seluruh panel hasil evaluasi dan keputusan Change Manager kepada
         ->assertSee('Alasan revisi lama yang tidak perlu dilihat Tim Rilis.')
         ->assertSee($manager->name)
         ->assertSee($manager->position)
-        ->assertSeeHtml('href="#keputusan"');
+        ->assertSeeHtml('href="#keputusan"')
+        ->assertSeeInOrder(['id="informasi"', 'id="keputusan"', 'id="disposisi"']);
 });

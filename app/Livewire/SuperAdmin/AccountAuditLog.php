@@ -14,6 +14,44 @@ class AccountAuditLog extends Component
 {
     use WithPagination;
 
+    /**
+     * Label bahasa Indonesia untuk event audit yang dikenal.
+     *
+     * @var array<string, string>
+     */
+    private const EVENT_LABELS = [
+        'login_success' => 'Login berhasil',
+        'login_failed' => 'Login gagal',
+        'login_denied_inactive' => 'Login ditolak (nonaktif)',
+        'password_reset_by_admin' => 'Reset kata sandi',
+        'account_activated_by_admin' => 'Akun diaktifkan',
+        'account_deactivated_by_admin' => 'Akun dinonaktifkan',
+        'account_created' => 'Akun dibuat',
+        'account_updated' => 'Akun diperbarui',
+        'role_changed' => 'Role akun diubah',
+        'account_deleted' => 'Akun dihapus',
+        'account_restored' => 'Akun dipulihkan',
+        'sessions_revoked' => 'Semua sesi diputus',
+        'session_revoked' => 'Sesi diputus',
+        'reauth_failed' => 'Konfirmasi sandi gagal',
+        'superadmin_created_via_cli' => 'Super Admin dibuat via CLI',
+        'release_team_account_created' => 'Akun Tim Rilis dibuat',
+        'release_team_account_linked' => 'Akun Tim Rilis ditautkan',
+        'release_team_division_updated' => 'Bagian Tim Rilis diubah',
+        'role_created' => 'Role dibuat',
+        'role_updated' => 'Role diperbarui',
+        'role_deleted' => 'Role dihapus',
+    ];
+
+    public static function labelFor(?string $event): string
+    {
+        if ($event === null || $event === '') {
+            return '-';
+        }
+
+        return self::EVENT_LABELS[$event] ?? $event;
+    }
+
     public string $logType = 'all';
 
     public string $eventFilter = '';
@@ -57,7 +95,7 @@ class AccountAuditLog extends Component
     {
         $query = Activity::query()
             ->with(['causer', 'subject'])
-            ->whereIn('log_name', ['account', 'auth'])
+            ->whereIn('log_name', ['account', 'auth', 'release_team'])
             ->when($this->logType !== 'all', function (Builder $q): void {
                 $q->where('log_name', $this->logType);
             })
@@ -85,7 +123,7 @@ class AccountAuditLog extends Component
         $activities = $query->paginate(20);
 
         $events = Activity::query()
-            ->whereIn('log_name', ['account', 'auth'])
+            ->whereIn('log_name', ['account', 'auth', 'release_team'])
             ->get()
             ->pluck('properties.event')
             ->filter()

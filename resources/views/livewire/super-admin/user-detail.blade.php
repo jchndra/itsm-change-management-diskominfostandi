@@ -1,5 +1,5 @@
 <div class="theme-sky space-y-6">
-    <x-ui.page-header eyebrow="Manajemen Admin" title="Detail Akun"
+    <x-ui.page-header eyebrow="Administrasi Akun" title="Detail Akun"
         description="Profil, status, dan sesi aktif pengguna."
         icon-tone="navy">
         <x-slot:icon>
@@ -165,7 +165,7 @@
                             <td class="px-5 py-4 text-slate-600">{{ $log['causer'] }}</td>
                             <td class="px-5 py-4">
                                 <span class="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
-                                    {{ $log['event'] }}
+                                    {{ \App\Livewire\SuperAdmin\AccountAuditLog::labelFor($log['event']) }}
                                 </span>
                             </td>
                             <td class="px-5 py-4 text-slate-600">

@@ -17,6 +17,11 @@ class ReleaseTeamMemberPolicy
         return $user->hasPermissionTo('release_team.manage');
     }
 
+    public function update(User $user, ReleaseTeamMember $member): bool
+    {
+        return $user->hasPermissionTo('release_team.manage');
+    }
+
     public function link(User $user, ReleaseTeamMember $member): bool
     {
         return $user->hasPermissionTo('release_team.manage')

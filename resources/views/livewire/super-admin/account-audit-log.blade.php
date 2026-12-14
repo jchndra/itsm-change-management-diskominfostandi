@@ -1,6 +1,6 @@
 <div class="theme-sky space-y-6">
     <x-ui.page-header eyebrow="Audit" title="Audit Log Akun"
-        description="Riwayat perubahan akun dan autentikasi. Hanya untuk dibaca."
+        description="Riwayat perubahan akun, autentikasi, dan Tim Rilis. Hanya untuk dibaca."
         icon-tone="navy">
         <x-slot:icon>
             <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -18,13 +18,14 @@
                     <option value="all">Semua jenis</option>
                     <option value="account">Akun</option>
                     <option value="auth">Autentikasi</option>
+                    <option value="release_team">Tim Rilis</option>
                 </select>
 
                 <select wire:model.live="eventFilter"
                     class="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-700 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
                     <option value="">Semua event</option>
                     @foreach ($events as $event)
-                        <option value="{{ $event }}">{{ $event }}</option>
+                        <option value="{{ $event }}">{{ \App\Livewire\SuperAdmin\AccountAuditLog::labelFor($event) }}</option>
                     @endforeach
                 </select>
 
@@ -67,7 +68,7 @@
                             <td class="px-5 py-4 text-slate-600">{{ $activity->causer?->name ?? 'Sistem' }}</td>
                             <td class="px-5 py-4">
                                 <span class="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
-                                    {{ $activity->properties['event'] ?? $activity->description }}
+                                    {{ \App\Livewire\SuperAdmin\AccountAuditLog::labelFor($activity->properties['event'] ?? null) }}
                                 </span>
                             </td>
                             <td class="px-5 py-4 text-slate-600">

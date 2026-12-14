@@ -50,20 +50,16 @@
                 ->count()
             : 0;
         $canCreateRfc = $currentUser?->can('rfc.create') ?? false;
-        $canReviewCompleteness = $currentUser?->can('rfc.review_completeness') ?? false;
         $canViewDisposition = $currentUser?->can('viewDisposition') ?? false;
         $canViewSuperAdminDashboard = $currentUser?->can('viewSuperAdminDashboard') ?? false;
         $canViewChangeManagerDashboard = $currentUser?->can('viewChangeManagerDashboard') ?? false;
-        $isTicketQueueActive = request()->routeIs('change-requests.index')
-            && request()->query('queue') === 'incoming';
         $isDashboardActive = $isStaff
             ? false
             : request()->routeIs('requester.dashboard');
         $isReleaseTaskActive = $isReleaseTeamOnly
             && request()->routeIs(['change-requests.index', 'change-requests.show']);
         $isRfcListActive = $isStaff
-            && request()->routeIs(['change-requests.index', 'change-requests.show'])
-            && ! $isTicketQueueActive;
+            && request()->routeIs(['change-requests.index', 'change-requests.show']);
     @endphp
 
     <div x-data="{
@@ -208,9 +204,9 @@
                         </x-sidebar-link>
                     @endif
 
-                    @if ($canManageReleaseTeam || $canManageUsers)
+                    @if ($canManageReleaseTeam || $canManageUsers || $canViewAuditLog)
                         <x-sidebar-group id="administration" label="Administrasi"
-                            :active="request()->routeIs(['super-admin.release-team-accounts.*', 'super-admin.users.*', 'super-admin.roles.*'])">
+                            :active="request()->routeIs(['super-admin.release-team-accounts.*', 'super-admin.users.*', 'super-admin.roles.*', 'super-admin.audit-log.*'])">
                             <x-slot:icon>
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -230,12 +226,24 @@
                                 </x-sidebar-link>
                             @endif
 
+                            @if ($canViewAuditLog)
+                                <x-sidebar-link nested :href="route('super-admin.audit-log.index')" :active="request()->routeIs('super-admin.audit-log.*')">
+                                    <x-slot:icon>
+                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25Z" />
+                                        </svg>
+                                    </x-slot:icon>
+                                    Audit Log
+                                </x-sidebar-link>
+                            @endif
+
                             @if ($canManageUsers)
                                 <x-sidebar-link nested :href="route('super-admin.users.index')" :active="request()->routeIs('super-admin.users.*')">
                                     <x-slot:icon>
                                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+                                                d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 0 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
                                         </svg>
                                     </x-slot:icon>
                                     Kelola Pengguna
@@ -250,18 +258,6 @@
                                     </x-slot:icon>
                                     Kelola Role
                                 </x-sidebar-link>
-
-                                @if ($canViewAuditLog)
-                                    <x-sidebar-link nested :href="route('super-admin.audit-log.index')" :active="request()->routeIs('super-admin.audit-log.*')">
-                                        <x-slot:icon>
-                                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                    d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25Z" />
-                                            </svg>
-                                        </x-slot:icon>
-                                        Audit Log
-                                    </x-sidebar-link>
-                                @endif
                             @endif
                         </x-sidebar-group>
                     @endif
@@ -300,39 +296,15 @@
                         </x-sidebar-link>
                     @endif
 
-                    <x-sidebar-group id="change-request" label="Change Request"
-                        :active="request()->routeIs('change-requests.*')">
+                    <x-sidebar-link :href="route('change-requests.index')" :active="$isRfcListActive">
                         <x-slot:icon>
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                     d="M8.25 6.75h9M8.25 12h9M8.25 17.25h9M4.5 6.75h.008v.008H4.5V6.75Zm0 5.25h.008v.008H4.5V12Zm0 5.25h.008v.008H4.5v-.008Z" />
                             </svg>
                         </x-slot:icon>
-
-                        <x-sidebar-link nested :href="route('change-requests.index')" :active="$isRfcListActive">
-                            <x-slot:icon>
-                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                        d="M8.25 6.75h9M8.25 12h9M8.25 17.25h9M4.5 6.75h.008v.008H4.5V6.75Zm0 5.25h.008v.008H4.5V12Zm0 5.25h.008v.008H4.5v-.008Z" />
-                                </svg>
-                            </x-slot:icon>
-                            Daftar RFC
-                        </x-sidebar-link>
-
-                        @if ($canReviewCompleteness)
-                            <x-sidebar-link nested :href="route('change-requests.index', ['queue' => 'incoming'])">
-                                <x-slot:icon>
-                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                            d="M8.25 9V5.25A2.25 2.25 0 0 1 10.5 3h6a2.25 2.25 0 0 1 2.25 2.25v6a2.25 2.25 0 0 1-2.25 2.25H12M8.25 9H6.75A2.25 2.25 0 0 0 4.5 11.25v6A2.25 2.25 0 0 0 6.75 19.5h6a2.25 2.25 0 0 0 2.25-2.25V15" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                            d="m9 12.75 2.25 2.25 4.5-4.5" />
-                                    </svg>
-                                </x-slot:icon>
-                                Buat Tiket Change
-                            </x-sidebar-link>
-                        @endif
-                    </x-sidebar-group>
+                        Daftar RFC
+                    </x-sidebar-link>
 
                     @if ($canViewDisposition)
                         <x-sidebar-link :href="route('disposition.index')" :active="request()->routeIs('disposition.*')">
@@ -354,20 +326,6 @@
                             </svg>
                         </x-slot:icon>
                         Dashboard
-                    </x-sidebar-link>
-                @endif
-
-                @if ($canReviewCompleteness && ! $isStaff)
-                    <x-sidebar-link :href="route('change-requests.index', ['queue' => 'incoming'])">
-                        <x-slot:icon>
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                    d="M8.25 9V5.25A2.25 2.25 0 0 1 10.5 3h6a2.25 2.25 0 0 1 2.25 2.25v6a2.25 2.25 0 0 1-2.25 2.25H12M8.25 9H6.75A2.25 2.25 0 0 0 4.5 11.25v6A2.25 2.25 0 0 0 6.75 19.5h6a2.25 2.25 0 0 0 2.25-2.25V15" />
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                    d="m9 12.75 2.25 2.25 4.5-4.5" />
-                            </svg>
-                        </x-slot:icon>
-                        Buat Tiket Change
                     </x-sidebar-link>
                 @endif
 

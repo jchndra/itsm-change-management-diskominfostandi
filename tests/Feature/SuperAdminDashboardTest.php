@@ -36,6 +36,16 @@ test('halaman hanya terbuka untuk Super Admin', function () {
         ->assertOk();
 });
 
+test('kartu daftar menaut ke halaman pengguna dengan filter yang sesuai', function () {
+    $superAdmin = sdUser('Super Admin');
+
+    $this->actingAs($superAdmin)
+        ->get(route('super-admin.dashboard'))
+        ->assertSee(route('super-admin.users.index', ['status' => 'must_change']), false)
+        ->assertSee(route('super-admin.users.index', ['status' => 'never_login']), false)
+        ->assertSee(route('super-admin.users.index', ['status' => 'dormant']), false);
+});
+
 test('angka metrik benar pada data uji', function () {
     // active user with login
     $u1 = sdUser('Pemohon', ['last_login_at' => now()]);

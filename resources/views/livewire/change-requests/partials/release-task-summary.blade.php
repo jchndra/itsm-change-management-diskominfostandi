@@ -1,5 +1,5 @@
 ﻿@if ($isStaff || $isRequesterOwner)
-    <div id="progres-tim-rilis" class="scroll-mt-24">
+    <div id="progres-tim-rilis" class="scroll-mt-36">
         <x-dashboard.panel title="Progres Tim Rilis"
             description="Status pengerjaan tugas yang didelegasikan kepada Tim Rilis.">
             <x-slot:icon>

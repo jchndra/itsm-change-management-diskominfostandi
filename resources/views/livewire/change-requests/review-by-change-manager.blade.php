@@ -26,7 +26,7 @@
         </x-ui.button>
     </x-slot:actions>
 
-    @include('livewire.change-requests.partials.rfc-summary', ['rfc' => $rfc])
+    @include('livewire.change-requests.partials.rfc-summary', ['rfc' => $rfc, 'attachmentsAsModal' => true])
 
     @error('status')
         <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
@@ -278,6 +278,10 @@
                 </div>
 
                 <div class="space-y-3 border-t border-slate-100 pt-4 text-xs">
+                    <div>
+                        <p class="text-slate-400">Nomor Tiket</p>
+                        <p class="mt-1 font-semibold text-slate-800">{{ filled($rfc->ticket_number) ? $rfc->ticket_number : 'Terbit saat disimpan' }}</p>
+                    </div>
                     <div>
                         <p class="text-slate-400">Tingkat Risiko</p>
                         <div class="mt-1">

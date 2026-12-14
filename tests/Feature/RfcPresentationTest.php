@@ -274,10 +274,10 @@ it('menyembunyikan risiko, prioritas, konfirmasi Emergency, klasifikasi, dan sko
         ->assertSee('Prioritas: Tinggi')
         ->assertSee('Dampak-Uji')
         ->assertSee('Klasifikasi-Intern-Uji')
-        ->assertSee('Klasifikasi ditetapkan Change Manager')
         ->assertSee('Emergency belum dikonfirmasi')
         ->assertSeeHtml('data-risk-level="unknown"')
-        ->assertSeeHtml('data-priority="high"');
+        ->assertSeeHtml('data-priority="high"')
+        ->assertDontSee('Klasifikasi ditetapkan Change Manager');
 });
 
 it('menghitung indikator target dalam hari penuh zona waktu Jakarta', function () {

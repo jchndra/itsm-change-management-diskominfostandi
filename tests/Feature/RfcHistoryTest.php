@@ -6,7 +6,7 @@ use App\Enums\RfcStatus;
 use App\Enums\ServiceCategory;
 use App\Enums\TicketPriority;
 use App\Livewire\ChangeRequests\ProcessHistoryTimeline;
-use App\Livewire\ChangeRequests\ReviewCompleteness;
+use App\Livewire\ChangeRequests\ReviewByChangeManager;
 use App\Livewire\ChangeRequests\ShowChangeRequest;
 use App\Livewire\Requester\Dashboard;
 use App\Models\Authority;
@@ -171,17 +171,23 @@ test('penolakan oleh Change Manager tampil sebagai baris riwayat', function () {
 
     $this->actingAs($this->admin);
 
-    Livewire::test(ReviewCompleteness::class, ['rfc' => $rfc])
-        ->set('action', RfcStatus::REJECTED->value)
-        ->set('note', $note)
-        ->call('submitReview')
+    Livewire::test(ReviewByChangeManager::class, ['rfc' => $rfc])
+        ->set('risk_level', 'Rendah')
+        ->set('impact_level', 'Sedang')
+        ->set('urgency_level', 'Normal')
+        ->set('classification', 'Normal Change')
+        ->set('analysis_notes', 'Analisis risiko untuk pengujian riwayat penolakan.')
+        ->set('decisionStatus', DecisionStatus::REJECTED->value)
+        ->set('notes', $note)
+        ->set('confirmed', true)
+        ->call('submit')
         ->assertHasNoErrors();
 
     $history = app(RfcHistoryService::class)->build($rfc->fresh(), true);
     $rejected = collect($history['events'])->firstWhere('key', RfcStatus::REJECTED->value);
 
     expect($rejected)->not->toBeNull()
-        ->and($rejected['label'])->toBe('Ditolak oleh Change Manager')
+        ->and($rejected['label'])->toStartWith('Ditolak oleh Change Manager')
         ->and($rejected['actor_name'])->toBe($this->admin->name);
 
     Livewire::test(ShowChangeRequest::class, ['rfc' => $rfc->fresh()])

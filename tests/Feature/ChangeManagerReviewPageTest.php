@@ -79,7 +79,8 @@ it('membuka halaman tinjauan untuk change manager', function () {
         ->assertSee('Evaluasi Risiko')
         ->assertSee('Keputusan')
         ->assertSee('Disposisi Tim Rilis')
-        ->assertSee('Simpan');
+        ->assertSee('Simpan')
+        ->assertDontSee('Penetapan Tiket Change');
 });
 
 it('menolak pengguna selain change manager', function () {
@@ -186,8 +187,8 @@ it('menyembunyikan tulisan peran pada kartu penerima disposisi dan tetap menampi
     $manager = cmReviewPageUser(['Change Manager']);
     $rfc = cmReviewPageRfc(cmReviewPageUser(['Pemohon']));
     $member = cmReviewPageMember(
-        cmReviewPageUser(['Tim Rilis'], ['name' => 'Tim Rilis Aplikasi']),
-        ['role_title' => 'DevOps Engineer'],
+        cmReviewPageUser(['Tim Rilis'], ['name' => 'Tim Rilis Uji']),
+        ['role_title' => 'Pusat Data'],
     );
 
     $this->actingAs($manager);
@@ -197,9 +198,7 @@ it('menyembunyikan tulisan peran pada kartu penerima disposisi dan tetap menampi
     $component
         ->set('decisionStatus', DecisionStatus::APPROVED->value)
         ->assertSee($member->name)
-        ->assertDontSee('DevOps Engineer')
-        ->assertDontSee('System Administrator')
-        ->assertDontSee('Data Center Engineer');
+        ->assertDontSee('Pusat Data');
 });
 
 it('menautkan daftar RFC ke halaman tinjauan untuk status ticket created', function () {
@@ -212,7 +211,23 @@ it('menautkan daftar RFC ke halaman tinjauan untuk status ticket created', funct
         ->assertOk()
         ->assertSee($rfc->title)
         ->assertSee(route('change-requests.cm-review', $rfc))
-        ->assertSee('Tinjau')
+        ->assertSee('Tinjau & Putuskan')
         ->assertDontSee(route('change-requests.assess-risk', $rfc))
         ->assertDontSee(route('change-requests.record-decision', $rfc));
+});
+
+it('menautkan daftar RFC ke halaman tinjauan untuk status submitted', function () {
+    $manager = cmReviewPageUser(['Change Manager']);
+    $rfc = cmReviewPageRfc(cmReviewPageUser(['Pemohon']), [
+        'title' => 'RFC Verifikasi Tautan',
+        'status' => RfcStatus::SUBMITTED->value,
+    ]);
+
+    $this->actingAs($manager);
+
+    Livewire::test(ListChangeRequests::class)
+        ->assertOk()
+        ->assertSee($rfc->title)
+        ->assertSee(route('change-requests.cm-review', $rfc))
+        ->assertSee('Tinjau & Putuskan');
 });

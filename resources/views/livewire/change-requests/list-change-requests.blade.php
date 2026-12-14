@@ -352,9 +352,9 @@
     @elseif ($roleView === 'admin')
         <div
             class="dashboard-rise dashboard-rise-1 grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            <a href="{{ route('change-requests.index', ['queue' => 'incoming']) }}" class="block h-full">
+            <a href="{{ route('change-requests.index') }}" class="block h-full">
                 <x-dashboard.stat-card label="RFC Masuk" :value="$stats['incoming']"
-                    hint="Buka antrean buat tiket change" tone="blue" class="h-full">
+                    hint="Lihat seluruh RFC" tone="blue" class="h-full">
                     <x-slot:icon>
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -729,39 +729,6 @@
             </div>
         </x-slot:actions>
 
-        {{-- Antrean buat tiket change --}}
-        @if (auth()->user()?->can('rfc.review_completeness'))
-            <div
-                class="flex flex-col gap-2 border-b border-blue-100 bg-blue-50/60 px-5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 font-bold text-blue-900">
-                        <svg class="h-3.5 w-3.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                d="M3.75 7.5h16.5v9H3.75v-9Zm0 4.5h4.5l1.5 2.25h4.5l1.5-2.25h4.5" />
-                        </svg>
-                        Antrean Buat Tiket Change
-                    </span>
-                    @if ($queueFilter === 'incoming')
-                        <span class="rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-semibold text-blue-700">
-                            Diajukan &amp; dikembalikan ke Admin, terlama dulu
-                        </span>
-                    @endif
-                </div>
-                @if ($queueFilter === 'incoming')
-                    <a href="{{ route('change-requests.index') }}"
-                        class="font-semibold text-blue-700 hover:text-blue-900">
-                        Tampilkan semua RFC
-                    </a>
-                @else
-                    <a href="{{ route('change-requests.index', ['queue' => 'incoming']) }}"
-                        class="font-semibold text-blue-700 hover:text-blue-900">
-                        Buka antrean buat tiket &rarr;
-                    </a>
-                @endif
-            </div>
-        @endif
-
         {{-- Filter lanjutan --}}
         <div class="border-b border-slate-100 bg-slate-50/60"
             x-data="{ filtersOpen: {{ $activeFilterCount > 0 ? 'true' : 'false' }} }">
@@ -1018,20 +985,13 @@
                                             :key="'delete-rfc-' . $rfc->id" />
                                     @endif
 
-                                    {{-- Aksi Admin / Frontdesk --}}
-                                    @if ($roleView === 'admin' && in_array($statusVal, [\App\Enums\RfcStatus::SUBMITTED, \App\Enums\RfcStatus::RETURNED_TO_VERIFIER], true))
-                                        <a href="{{ route('change-requests.review', $rfc) }}"
-                                            class="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition duration-200 hover:-translate-y-0.5 hover:from-blue-700 hover:to-sky-700">
-                                            Buat Tiket
-                                        </a>
-                                    @endif
-
                                     {{-- Aksi Change Manager --}}
-                                    @if ($roleView === 'change_manager' && $statusVal === \App\Enums\RfcStatus::TICKET_CREATED)
+                                    @if ($roleView === 'change_manager'
+                                        && in_array($statusVal, [\App\Enums\RfcStatus::SUBMITTED, \App\Enums\RfcStatus::RETURNED_TO_VERIFIER, \App\Enums\RfcStatus::TICKET_CREATED], true))
                                         @can('recordDecision', $rfc)
                                             <a href="{{ route('change-requests.cm-review', $rfc) }}"
                                                 class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700">
-                                                Tinjau
+                                                Tinjau &amp; Putuskan
                                             </a>
                                         @endcan
                                     @endif

@@ -7,6 +7,7 @@
     'showComparison' => false,
     'comparisonPolarity' => 'normal',
     'tone' => 'blue',
+    'variant' => 'default',
 ])
 
 @php
@@ -15,6 +16,11 @@
             'icon' => 'from-blue-600 to-sky-500 shadow-blue-500/30',
             'wash' => 'from-blue-400/20',
             'bar' => 'from-blue-500 via-sky-400 to-cyan-300',
+        ],
+        'sky' => [
+            'icon' => 'from-sky-500 to-cyan-400 shadow-sky-500/25',
+            'wash' => 'from-sky-300/30',
+            'bar' => 'from-sky-400 via-cyan-300 to-transparent',
         ],
         'indigo' => [
             'icon' => 'from-indigo-600 to-violet-500 shadow-indigo-500/30',
@@ -48,6 +54,10 @@
         ],
     ];
     $palette = $tones[$tone] ?? $tones['blue'];
+    $isCloud = $variant === 'cloud';
+    $cardClass = $isCloud
+        ? 'group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-sky-100/90 bg-white p-5 shadow-[0_1px_0_rgba(255,255,255,0.95)_inset,0_24px_55px_-38px_rgba(2,132,199,0.55)] transition duration-300 hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-[0_2px_0_rgba(255,255,255,0.95)_inset,0_28px_60px_-36px_rgba(2,132,199,0.65)]'
+        : 'group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.45)] transition duration-300 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-[0_2px_4px_rgba(15,23,42,0.04),0_24px_50px_-30px_rgba(15,23,42,0.45)]';
 
     $changeValue = $change === null ? null : (float) $change;
     $percentValue = $percent === null ? null : (float) $percent;
@@ -66,13 +76,23 @@
             : 'bg-rose-50 text-rose-700 ring-rose-100');
 @endphp
 
-<article
-    {{ $attributes->merge(['class' => 'group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.45)] transition duration-300 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-[0_2px_4px_rgba(15,23,42,0.04),0_24px_50px_-30px_rgba(15,23,42,0.45)]']) }}>
-    <span class="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r {{ $palette['bar'] }}"
-        aria-hidden="true"></span>
-    <span
-        class="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-gradient-to-br {{ $palette['wash'] }} to-transparent blur-2xl"
-        aria-hidden="true"></span>
+<article {{ $attributes->merge(['class' => $cardClass]) }}>
+    @if ($isCloud)
+        <span class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400/80 via-cyan-300/70 to-transparent"
+            aria-hidden="true"></span>
+        <span
+            class="pointer-events-none absolute -right-14 -top-16 h-44 w-44 rounded-full bg-gradient-to-br from-sky-200/55 via-cyan-100/35 to-transparent blur-3xl"
+            aria-hidden="true"></span>
+        <span
+            class="pointer-events-none absolute -bottom-20 -left-16 h-40 w-40 rounded-full bg-gradient-to-tr from-white via-sky-100/50 to-transparent blur-2xl"
+            aria-hidden="true"></span>
+    @else
+        <span class="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r {{ $palette['bar'] }}"
+            aria-hidden="true"></span>
+        <span
+            class="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-gradient-to-br {{ $palette['wash'] }} to-transparent blur-2xl"
+            aria-hidden="true"></span>
+    @endif
 
     <div class="relative flex items-start justify-between gap-3">
         <div class="min-w-0">
@@ -80,14 +100,21 @@
                 {{ $label }}
             </p>
 
-            <p class="mt-3 text-[36px] font-bold leading-none tabular-nums tracking-[-0.04em] text-slate-900">
+            <p @class([
+                'mt-3 font-bold leading-none tabular-nums tracking-[-0.04em] text-slate-900',
+                'text-[36px]' => ! $isCloud,
+                'text-[32px]' => $isCloud,
+            ])>
                 {{ number_format((int) $value, 0, ',', '.') }}
             </p>
         </div>
 
         @isset($icon)
-            <span
-                class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-white shadow-lg ring-1 ring-white/20 {{ $palette['icon'] }}">
+            <span @class([
+                'grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1',
+                'bg-sky-50 text-sky-600 ring-sky-100 shadow-none' => $isCloud,
+                'bg-gradient-to-br text-white shadow-lg ring-white/20 '.$palette['icon'] => ! $isCloud,
+            ])>
                 {{ $icon }}
             </span>
         @endisset

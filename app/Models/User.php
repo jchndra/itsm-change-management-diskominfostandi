@@ -65,6 +65,14 @@ class User extends Authenticatable
         return $this->hasRole('Tim Rilis');
     }
 
+    /**
+     * Apakah akun ini memegang role Super Admin.
+     */
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole('Super Admin');
+    }
+
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_id');

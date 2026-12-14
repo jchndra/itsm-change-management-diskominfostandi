@@ -6,6 +6,7 @@ use App\Models\ChangeRequest;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Services\DashboardRedirector;
+use App\Services\RoleManagementService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -47,6 +48,7 @@ it('mendefinisikan permission dan role Tim Rilis secara eksplisit', function () 
     $releaseTeamPermissions = $releaseTeam->permissions->pluck('name')->sort()->values()->all();
 
     expect($releaseTeamPermissions)->toBe([
+        'banner.manage-own',
         'rfc.record_execution',
         'rfc.view_assigned',
     ])->and($releaseTeam->hasPermissionTo('rfc.view_all'))->toBeFalse()
@@ -115,6 +117,32 @@ it('menampilkan menu pengelolaan akun hanya bagi pengguna dengan permission', fu
         ->assertDontSee('Daftar RFC')
         ->assertDontSee('Akun Tim Rilis')
         ->assertDontSee('Dashboard Change Manager');
+});
+
+it('menampilkan menu audit log bagi pengguna dengan permission audit_log.view', function () {
+    $admin = releaseTeamPermissionUser(['Super Admin']);
+    $service = app(RoleManagementService::class);
+    $role = $service->createRole($admin, 'Auditor', ['audit_log.view']);
+    $auditor = releaseTeamPermissionUser(['Auditor']);
+
+    $this->actingAs($auditor)
+        ->get(route('super-admin.audit-log.index'))
+        ->assertOk()
+        ->assertSee('Audit Log');
+
+    $this->actingAs($auditor)
+        ->get(route('notifications.index'))
+        ->assertOk()
+        ->assertSee('Audit Log')
+        ->assertSee(route('super-admin.audit-log.index'));
+
+    $this->actingAs($admin)
+        ->get(route('super-admin.audit-log.index'))
+        ->assertOk();
+
+    $this->actingAs($admin)
+        ->get(route('super-admin.audit-log.index'))
+        ->assertOk();
 });
 
 it('menolak halaman akun Tim Rilis bagi pengguna tanpa permission pengelolaan', function (string $role) {
