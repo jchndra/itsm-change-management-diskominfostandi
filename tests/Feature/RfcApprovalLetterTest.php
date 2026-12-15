@@ -262,6 +262,7 @@ it('menampilkan arsip surat persetujuan lama pada halaman detail', function () {
         ->assertSee('Arsip Surat Persetujuan Bertanda Tangan')
         ->assertSee('Arsip')
         ->assertSee('surat-arsip.pdf')
+        ->assertSee('Diunggah oleh '.$this->pemohon->name)
         // Panel persetujuan Pimpinan (Eselon II) tidak ditampilkan kepada Pemohon.
         ->assertDontSee('Persetujuan Pimpinan (Eselon II)')
         ->assertDontSee('Belum ada pernyataan persetujuan');

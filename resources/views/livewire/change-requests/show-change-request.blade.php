@@ -117,9 +117,12 @@
         // Penanda bagian yang tersedia untuk navigasi cepat di halaman detail.
         $hasDispositionSection = $releaseTeamDispositionTask !== null
             || ($isStaff && $rfc->releaseTasks->isNotEmpty());
-        $hasReleaseProgressSection = ($isStaff || $isRequesterOwner) && $rfc->releaseTasks->isNotEmpty();
-        $hasAttachmentSection = $supportingAttachments->isNotEmpty();
-        $hasDecisionSection = $showRiskAssessment || $decisionList->isNotEmpty();
+        $showReleaseProgressPanel = $isReleaseTeamView && $releaseTeamDispositionTask !== null;
+        $showReleaseTaskSummary = $isStaff || $isRequesterOwner;
+        $hasReleaseProgressSection = $showReleaseProgressPanel
+            || ($showReleaseTaskSummary && $rfc->releaseTasks->isNotEmpty());
+        $hasAttachmentSection = $supportingAttachments->isNotEmpty() || $approvalLetters->isNotEmpty();
+        $hasDecisionSection = $showRiskAssessment || $decisionList->isNotEmpty() || $hasDispositionSection;
         $hasEvaluationSection = $isStaff
             && ($implementation?->evaluated_at || $rfc->closed_at || filled($rfc->closure_notes));
     @endphp
@@ -214,7 +217,7 @@
                 @if ($isStaff
                     && in_array($status, [\App\Enums\RfcStatus::APPROVED, \App\Enums\RfcStatus::IN_PROGRESS], true)
                     && ! (auth()->user()?->can('assignRelease', $rfc) ?? false))
-                    <x-ui.button href="#disposisi" variant="secondary">
+                    <x-ui.button href="#progres" variant="secondary">
                         Pantau Pelaksanaan
                     </x-ui.button>
                 @endif
@@ -315,7 +318,7 @@
                     const threshold = window.scrollY + 160;
                     const targets = Array.from(this.$el.querySelectorAll('a'))
                         .map((link) => (link.getAttribute('href') || '').replace('#', ''))
-                        .filter((id) => id !== '' && id !== 'riwayat')
+                        .filter((id) => id !== '')
                         .map((id) => document.getElementById(id))
                         .filter(Boolean);
 
@@ -347,14 +350,12 @@
         @php
             $detailNavItems = array_values(array_filter([
                 ['href' => '#informasi', 'label' => 'Informasi', 'visible' => true],
-                ['href' => '#keputusan', 'label' => 'Keputusan', 'visible' => $hasDecisionSection],
-                ['href' => '#disposisi', 'label' => 'Disposisi', 'visible' => $hasDispositionSection],
-                ['href' => '#progres-tim-rilis', 'label' => 'Progres', 'visible' => $hasReleaseProgressSection],
                 ['href' => '#lampiran', 'label' => 'Lampiran', 'visible' => $hasAttachmentSection],
+                ['href' => '#keputusan', 'label' => 'Keputusan', 'visible' => $hasDecisionSection],
+                ['href' => '#progres', 'label' => 'Progres', 'visible' => $hasReleaseProgressSection],
                 ['href' => '#implementasi', 'label' => 'Implementasi', 'visible' => $implementation !== null],
-                ['href' => '#evaluasi', 'label' => 'Evaluasi', 'visible' => $hasEvaluationSection],
+                ['href' => '#penutupan', 'label' => 'Penutupan', 'visible' => $hasEvaluationSection],
                 ['href' => '#diskusi', 'label' => 'Diskusi', 'visible' => true],
-                ['href' => '#riwayat', 'label' => 'Riwayat', 'visible' => true],
             ], fn (array $item): bool => $item['visible']));
         @endphp
 
@@ -482,114 +483,181 @@
                 </x-dashboard.panel>
             </div>
 
-            {{-- Surat Persetujuan Bertanda Tangan (arsip data historis) --}}
-            @if ($approvalLetters->isNotEmpty())
-                <x-dashboard.panel title="Arsip Surat Persetujuan Bertanda Tangan"
-                    description="Dokumen persetujuan Pimpinan (Eselon II) yang tersimpan sebagai arsip.">
-                    <x-slot:icon>
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
-                                d="m9 12.75 1.5 1.5L14.25 10.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                        </svg>
-                    </x-slot:icon>
+            {{-- Lampiran: arsip surat persetujuan dan dokumen pendukung --}}
+            @if ($hasAttachmentSection)
+                <div id="lampiran" class="scroll-mt-36">
+                    <x-dashboard.panel title="Lampiran"
+                        description="Arsip surat persetujuan bertanda tangan dan dokumen pendukung permohonan perubahan.">
+                        <x-slot:icon>
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
+                                    d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3.5 3.5 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" />
+                            </svg>
+                        </x-slot:icon>
 
-                    <div class="space-y-4 p-5 sm:p-6">
-                        @if ($currentApprovalLetter)
-                            <div class="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
-                                <div class="flex flex-wrap items-center justify-between gap-3">
-                                    <div class="flex min-w-0 flex-1 items-start gap-3">
-                                        <span
-                                            class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-indigo-600 shadow-sm ring-1 ring-indigo-100">
-                                            <svg class="h-5 w-5" fill="none" stroke="currentColor"
-                                                viewBox="0 0 24 24" aria-hidden="true">
-                                                <path stroke-linecap="round" stroke-linejoin="round"
-                                                    stroke-width="1.7"
-                                                    d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-                                            </svg>
-                                        </span>
-
-                                        <div class="min-w-0 flex-1">
-                                            <p class="flex items-center gap-2 text-sm font-semibold text-slate-800">
-                                                <span
-                                                    class="min-w-0 truncate">{{ $currentApprovalLetter->original_name }}</span>
-                                                <span
-                                                    class="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700">
-                                                    Arsip
-                                                </span>
-                                            </p>
-                                            <p class="mt-0.5 text-xs text-slate-500">
-                                                {{ number_format($currentApprovalLetter->size / 1024, 0, ',', '.') }}
-                                                KB
-                                                &middot;
-                                                {{ $currentApprovalLetter->created_at?->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div class="flex items-center gap-2 text-xs font-semibold">
-                                        <button type="button"
-                                            data-viewer-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $currentApprovalLetter]) }}"
-                                            data-viewer-download-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $currentApprovalLetter, 'download' => 1]) }}"
-                                            data-viewer-title="{{ $currentApprovalLetter->original_name }}"
-                                            @click="openAttachmentViewer($el.dataset.viewerUrl, $el.dataset.viewerDownloadUrl, $el.dataset.viewerTitle)"
-                                            class="inline-flex items-center rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-indigo-700 transition hover:bg-indigo-100">
-                                            Lihat
-                                        </button>
-                                        <a href="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $currentApprovalLetter, 'download' => 1]) }}"
-                                            class="inline-flex items-center rounded-lg border border-transparent bg-indigo-600 px-3 py-1.5 text-white transition hover:bg-indigo-700">
-                                            Unduh
-                                        </a>
-                                    </div>
-                                </div>
-
-                                @if ($previousApprovalLetters->isNotEmpty())
-                                    <div class="mt-4 border-t border-indigo-100 pt-3">
-                                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                                            Riwayat surat persetujuan ({{ $previousApprovalLetters->count() }})
+                        <div class="space-y-6 p-5 sm:p-6">
+                            @if ($approvalLetters->isNotEmpty())
+                                <section aria-labelledby="lampiran-arsip-heading">
+                                    <div class="mb-3">
+                                        <h4 id="lampiran-arsip-heading"
+                                            class="text-sm font-bold text-slate-700">Arsip Surat Persetujuan Bertanda Tangan</h4>
+                                        <p class="mt-0.5 text-xs text-slate-500">
+                                            Dokumen persetujuan Pimpinan (Eselon II) yang tersimpan sebagai arsip.
                                         </p>
-                                        <ul class="mt-2 divide-y divide-indigo-100">
-                                            @foreach ($previousApprovalLetters as $previousApprovalLetter)
-                                                <li class="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
-                                                    wire:key="approval-letter-{{ $previousApprovalLetter->id }}">
-                                                    <div class="min-w-0 flex-1">
-                                                        <p class="truncate font-medium text-slate-700">
-                                                            {{ $previousApprovalLetter->original_name }}
-                                                        </p>
-                                                        <p class="text-[11px] text-slate-400">
-                                                            {{ $previousApprovalLetter->created_at?->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
-                                                        </p>
-                                                    </div>
-                                                    <div class="flex items-center gap-3 font-semibold">
-                                                        <button type="button"
-                                                            data-viewer-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $previousApprovalLetter]) }}"
-                                                            data-viewer-download-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $previousApprovalLetter, 'download' => 1]) }}"
-                                                            data-viewer-title="{{ $previousApprovalLetter->original_name }}"
-                                                            @click="openAttachmentViewer($el.dataset.viewerUrl, $el.dataset.viewerDownloadUrl, $el.dataset.viewerTitle)"
-                                                            class="text-indigo-600 hover:text-indigo-700">
-                                                            Lihat
-                                                        </button>
-                                                        <a href="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $previousApprovalLetter, 'download' => 1]) }}"
-                                                            class="text-indigo-600 hover:text-indigo-700">
-                                                            Unduh
-                                                        </a>
-                                                    </div>
-                                                </li>
-                                            @endforeach
-                                        </ul>
                                     </div>
-                                @endif
-                            </div>
-                        @endif
-                    </div>
-                </x-dashboard.panel>
+
+                                    @if ($currentApprovalLetter)
+                                        <div class="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
+                                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                                <div class="flex min-w-0 flex-1 items-start gap-3">
+                                                    <span
+                                                        class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-indigo-600 shadow-sm ring-1 ring-indigo-100">
+                                                        <svg class="h-5 w-5" fill="none" stroke="currentColor"
+                                                            viewBox="0 0 24 24" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                                stroke-width="1.7"
+                                                                d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                                                        </svg>
+                                                    </span>
+
+                                                    <div class="min-w-0 flex-1">
+                                                        <p class="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                                                            <span
+                                                                class="min-w-0 truncate">{{ $currentApprovalLetter->original_name }}</span>
+                                                            <span
+                                                                class="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700">
+                                                                Arsip
+                                                            </span>
+                                                        </p>
+                                                        <p class="mt-0.5 text-xs text-slate-500">
+                                                            {{ number_format($currentApprovalLetter->size / 1024, 0, ',', '.') }}
+                                                            KB
+                                                            &middot;
+                                                            {{ $currentApprovalLetter->created_at?->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
+                                                            &middot;
+                                                            Diunggah oleh {{ $currentApprovalLetter->uploadedBy?->name ?? '-' }}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div class="flex items-center gap-2 text-xs font-semibold">
+                                                    <button type="button"
+                                                        data-viewer-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $currentApprovalLetter]) }}"
+                                                        data-viewer-download-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $currentApprovalLetter, 'download' => 1]) }}"
+                                                        data-viewer-title="{{ $currentApprovalLetter->original_name }}"
+                                                        @click="openAttachmentViewer($el.dataset.viewerUrl, $el.dataset.viewerDownloadUrl, $el.dataset.viewerTitle)"
+                                                        class="inline-flex items-center rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-indigo-700 transition hover:bg-indigo-100">
+                                                        Lihat
+                                                    </button>
+                                                    <a href="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $currentApprovalLetter, 'download' => 1]) }}"
+                                                        class="inline-flex items-center rounded-lg border border-transparent bg-indigo-600 px-3 py-1.5 text-white transition hover:bg-indigo-700">
+                                                        Unduh
+                                                    </a>
+                                                </div>
+                                            </div>
+
+                                            @if ($previousApprovalLetters->isNotEmpty())
+                                                <div class="mt-4 border-t border-indigo-100 pt-3">
+                                                    <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                                        Riwayat surat persetujuan ({{ $previousApprovalLetters->count() }})
+                                                    </p>
+                                                    <ul class="mt-2 divide-y divide-indigo-100">
+                                                        @foreach ($previousApprovalLetters as $previousApprovalLetter)
+                                                            <li class="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                                                                wire:key="approval-letter-{{ $previousApprovalLetter->id }}">
+                                                                <div class="min-w-0 flex-1">
+                                                                    <p class="truncate font-medium text-slate-700">
+                                                                        {{ $previousApprovalLetter->original_name }}
+                                                                    </p>
+                                                                    <p class="text-[11px] text-slate-400">
+                                                                        {{ $previousApprovalLetter->created_at?->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
+                                                                        &middot;
+                                                                        Diunggah oleh {{ $previousApprovalLetter->uploadedBy?->name ?? '-' }}
+                                                                    </p>
+                                                                </div>
+                                                                <div class="flex items-center gap-3 font-semibold">
+                                                                    <button type="button"
+                                                                        data-viewer-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $previousApprovalLetter]) }}"
+                                                                        data-viewer-download-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $previousApprovalLetter, 'download' => 1]) }}"
+                                                                        data-viewer-title="{{ $previousApprovalLetter->original_name }}"
+                                                                        @click="openAttachmentViewer($el.dataset.viewerUrl, $el.dataset.viewerDownloadUrl, $el.dataset.viewerTitle)"
+                                                                        class="text-indigo-600 hover:text-indigo-700">
+                                                                        Lihat
+                                                                    </button>
+                                                                    <a href="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $previousApprovalLetter, 'download' => 1]) }}"
+                                                                        class="text-indigo-600 hover:text-indigo-700">
+                                                                        Unduh
+                                                                    </a>
+                                                                </div>
+                                                            </li>
+                                                        @endforeach
+                                                    </ul>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </section>
+                            @endif
+
+                            @if ($supportingAttachments->isNotEmpty())
+                                <section aria-labelledby="lampiran-pendukung-heading">
+                                    <div class="mb-1">
+                                        <h4 id="lampiran-pendukung-heading"
+                                            class="text-sm font-bold text-slate-700">Lampiran Pendukung</h4>
+                                        <p class="mt-0.5 text-xs text-slate-500">
+                                            Dokumen pendukung yang diunggah bersama permohonan perubahan.
+                                        </p>
+                                    </div>
+
+                                    <ul class="divide-y divide-slate-100">
+                                        @foreach ($supportingAttachments as $attachment)
+                                            <li class="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                                                <div class="flex min-w-0 flex-1 items-center gap-3">
+                                                    <span
+                                                        class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500">
+                                                        <svg class="h-4 w-4" fill="none" stroke="currentColor"
+                                                            viewBox="0 0 24 24" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                                stroke-width="1.7"
+                                                                d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+                                                        </svg>
+                                                    </span>
+                                                    <div class="min-w-0 flex-1">
+                                                        <p class="truncate text-sm font-medium text-slate-800">
+                                                            {{ $attachment->original_name }}</p>
+                                                        <p class="text-xs text-slate-400">
+                                                            {{ number_format($attachment->size / 1024, 0, ',', '.') }} KB
+                                                            &middot;
+                                                            Diunggah oleh {{ $attachment->uploadedBy?->name ?? '-' }}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div class="flex items-center gap-3 text-xs font-semibold">
+                                                    <button type="button"
+                                                        data-viewer-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $attachment]) }}"
+                                                        data-viewer-download-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $attachment, 'download' => 1]) }}"
+                                                        data-viewer-title="{{ $attachment->original_name }}"
+                                                        @click="openAttachmentViewer($el.dataset.viewerUrl, $el.dataset.viewerDownloadUrl, $el.dataset.viewerTitle)"
+                                                        class="text-blue-700 hover:text-blue-800">Lihat</button>
+                                                    <a href="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $attachment, 'download' => 1]) }}"
+                                                        class="text-blue-700 hover:text-blue-800">Unduh</a>
+                                                </div>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </section>
+                            @endif
+                        </div>
+                    </x-dashboard.panel>
+                </div>
             @endif
 
             {{-- Panel Keputusan --}}
             @if ($hasDecisionSection)
                 <div id="keputusan" class="scroll-mt-36">
                     <x-dashboard.panel title="Hasil Evaluasi & Keputusan"
-                        description="Penilaian risiko dan keputusan Change Manager atas permohonan ini.">
+                        description="Penilaian risiko, keputusan, dan disposisi Change Manager atas permohonan ini.">
                         <x-slot:icon>
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                                 aria-hidden="true">
@@ -675,139 +743,75 @@
                                     </div>
                                 </div>
                             @endif
-                        </div>
-                    </x-dashboard.panel>
-                </div>
-            @endif
 
-            {{-- Disposisi untuk Tim Rilis --}}
-            @if ($releaseTeamDispositionTask)
-                <div id="disposisi" class="scroll-mt-36">
-                    <x-dashboard.panel title="Disposisi"
-                        description="Tugas dan instruksi yang diberikan Change Manager kepada Anda.">
-                        <x-slot:icon>
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
-                                    d="M6 12 3.27 3.125a59.769 59.769 0 0 1 21.485 9.375 59.769 59.769 0 0 1-21.485 9.375L6 12Zm0 0h8.25" />
-                            </svg>
-                        </x-slot:icon>
-
-                        <div class="p-5 sm:p-6">
-                            <div class="rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
-                                <div class="flex flex-wrap items-start justify-between gap-2">
-                                    <p class="text-sm font-semibold text-slate-800">
-                                        {{ 'Diberikan oleh '.($releaseTeamDispositionTask->assignedBy?->name ?? 'Change Manager') }}
+                            @if ($releaseTeamDispositionTask || ($isStaff && $rfc->releaseTasks->isNotEmpty()))
+                                <div>
+                                    <h4 class="mb-3 text-sm font-bold text-slate-700">Disposisi</h4>
+                                    <p class="mb-3 text-xs text-slate-500">
+                                        {{ $releaseTeamDispositionTask
+                                            ? 'Tugas dan instruksi yang diberikan Change Manager kepada Anda.'
+                                            : 'Anggota Tim Rilis yang menerima tugas beserta instruksinya.' }}
                                     </p>
-                                    <span class="text-[11px] text-slate-500">
-                                        {{ $releaseTeamDispositionTask->created_at?->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
-                                    </span>
-                                </div>
 
-                                <div class="mt-3">
-                                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instruksi</span>
-                                    <p class="mt-1 whitespace-pre-wrap text-sm text-slate-700">{{ trim($releaseTeamDispositionTask->instruction) }}</p>
+                                    @if ($releaseTeamDispositionTask)
+                                        <div class="rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
+                                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                                <p class="text-sm font-semibold text-slate-800">
+                                                    {{ 'Diberikan oleh '.($releaseTeamDispositionTask->assignedBy?->name ?? 'Change Manager') }}
+                                                </p>
+                                                <span class="text-[11px] text-slate-500">
+                                                    {{ $releaseTeamDispositionTask->created_at?->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
+                                                </span>
+                                            </div>
+
+                                            <div class="mt-3">
+                                                <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instruksi</span>
+                                                <p class="mt-1 whitespace-pre-wrap text-sm text-slate-700">{{ trim($releaseTeamDispositionTask->instruction) }}</p>
+                                            </div>
+                                        </div>
+                                    @else
+                                        <div class="space-y-3">
+                                            @foreach ($rfc->releaseTasks as $task)
+                                                <div class="rounded-2xl border border-blue-100 bg-blue-50/50 p-4"
+                                                    wire:key="show-disposition-task-{{ $task->id }}">
+                                                    <div class="flex flex-wrap items-start justify-between gap-2">
+                                                        <div>
+                                                            <p class="text-sm font-semibold text-slate-800">
+                                                                {{ $task->releaseTeamMember?->name ?? 'Anggota Tim Rilis' }}
+                                                            </p>
+                                                            <p class="text-xs text-slate-500">
+                                                                {{ 'Diberikan oleh '.($task->assignedBy?->name ?? '-') }}
+                                                            </p>
+                                                        </div>
+                                                        <span class="text-[11px] text-slate-500">
+                                                            {{ $task->created_at?->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
+                                                        </span>
+                                                    </div>
+                                                    <div class="mt-3">
+                                                        <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instruksi</span>
+                                                        <p class="mt-1 whitespace-pre-wrap text-sm text-slate-700">{{ trim($task->instruction ?? '') }}</p>
+                                                    </div>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
                                 </div>
-                            </div>
+                            @endif
                         </div>
                     </x-dashboard.panel>
                 </div>
             @endif
 
-            @if ($releaseTeamDispositionTask && $isReleaseTeamView)
-                <livewire:change-requests.release-task-progress-panel :rfc="$rfc" :key="'release-progress-'.$rfc->id" />
-            @endif
+            {{-- Progres Tim Rilis --}}
+            @if ($showReleaseProgressPanel || $showReleaseTaskSummary)
+                <div id="progres" class="scroll-mt-36 space-y-6">
+                    @if ($showReleaseProgressPanel)
+                        <livewire:change-requests.release-task-progress-panel :rfc="$rfc" :key="'release-progress-'.$rfc->id" />
+                    @endif
 
-            @include('livewire.change-requests.partials.release-task-summary')
-
-            {{-- Disposisi untuk staf --}}
-            @if ($isStaff && $rfc->releaseTasks->isNotEmpty())
-                <div id="disposisi" class="scroll-mt-36">
-                    <x-dashboard.panel title="Disposisi" description="Anggota Tim Rilis yang menerima tugas beserta instruksinya.">
-                        <x-slot:icon>
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
-                                    d="M6 12 3.27 3.125a59.769 59.769 0 0 1 21.485 9.375 59.769 59.769 0 0 1-21.485 9.375L6 12Zm0 0h8.25" />
-                            </svg>
-                        </x-slot:icon>
-
-                        <div class="space-y-3 p-5 sm:p-6">
-                            @foreach ($rfc->releaseTasks as $task)
-                                <div class="rounded-2xl border border-blue-100 bg-blue-50/50 p-4"
-                                    wire:key="show-disposition-task-{{ $task->id }}">
-                                    <div class="flex flex-wrap items-start justify-between gap-2">
-                                        <div>
-                                            <p class="text-sm font-semibold text-slate-800">
-                                                {{ $task->releaseTeamMember?->name ?? 'Anggota Tim Rilis' }}
-                                            </p>
-                                            <p class="text-xs text-slate-500">
-                                                {{ 'Diberikan oleh '.($task->assignedBy?->name ?? '-') }}
-                                            </p>
-                                        </div>
-                                        <span class="text-[11px] text-slate-500">
-                                            {{ $task->created_at?->copy()->locale('id')->translatedFormat('d M Y, H:i') }}
-                                        </span>
-                                    </div>
-                                    <div class="mt-3">
-                                        <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instruksi</span>
-                                        <p class="mt-1 whitespace-pre-wrap text-sm text-slate-700">{{ trim($task->instruction ?? '') }}</p>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    </x-dashboard.panel>
-                </div>
-            @endif
-
-            {{-- Lampiran Pendukung --}}
-            @if ($supportingAttachments->isNotEmpty())
-                <div id="lampiran" class="scroll-mt-36">
-                    <x-dashboard.panel title="Lampiran Pendukung"
-                        description="Dokumen pendukung yang diunggah bersama permohonan perubahan.">
-                        <x-slot:icon>
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
-                                    d="m18.375 12.739-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01-.01.01m5.699-9.941-7.81 7.81a1.5 1.5 0 0 0 2.112 2.13" />
-                            </svg>
-                        </x-slot:icon>
-
-                        <ul class="divide-y divide-slate-100 px-5 sm:px-6">
-                            @foreach ($supportingAttachments as $attachment)
-                                <li class="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-4 last:pb-4">
-                                    <div class="flex min-w-0 flex-1 items-center gap-3">
-                                        <span
-                                            class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500">
-                                            <svg class="h-4 w-4" fill="none" stroke="currentColor"
-                                                viewBox="0 0 24 24" aria-hidden="true">
-                                                <path stroke-linecap="round" stroke-linejoin="round"
-                                                    stroke-width="1.7"
-                                                    d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-                                            </svg>
-                                        </span>
-                                        <div class="min-w-0 flex-1">
-                                            <p class="truncate text-sm font-medium text-slate-800">
-                                                {{ $attachment->original_name }}</p>
-                                            <p class="text-xs text-slate-400">
-                                                {{ number_format($attachment->size / 1024, 0, ',', '.') }} KB
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <div class="flex items-center gap-3 text-xs font-semibold">
-                                        <button type="button"
-                                            data-viewer-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $attachment]) }}"
-                                            data-viewer-download-url="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $attachment, 'download' => 1]) }}"
-                                            data-viewer-title="{{ $attachment->original_name }}"
-                                            @click="openAttachmentViewer($el.dataset.viewerUrl, $el.dataset.viewerDownloadUrl, $el.dataset.viewerTitle)"
-                                            class="text-blue-700 hover:text-blue-800">Lihat</button>
-                                        <a href="{{ route('change-requests.attachments.show', ['rfc' => $rfc, 'attachment' => $attachment, 'download' => 1]) }}"
-                                            class="text-blue-700 hover:text-blue-800">Unduh</a>
-                                    </div>
-                                </li>
-                            @endforeach
-                        </ul>
-                    </x-dashboard.panel>
+                    @if ($showReleaseTaskSummary)
+                        @include('livewire.change-requests.partials.release-task-summary')
+                    @endif
                 </div>
             @endif
 
@@ -935,7 +939,7 @@
 
             {{-- Evaluasi dan Penutupan --}}
             @if ($hasEvaluationSection)
-                <div id="evaluasi" class="scroll-mt-36">
+                <div id="penutupan" class="scroll-mt-36">
                     <x-dashboard.panel title="Evaluasi dan Penutupan"
                         description="Hasil evaluasi Change Manager dan catatan penutupan RFC.">
                         <x-slot:icon>

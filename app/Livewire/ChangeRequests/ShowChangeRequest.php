@@ -35,7 +35,7 @@ class ShowChangeRequest extends Component
         $relations = [
             'submittedBy.opd',
             'application.opd',
-            'attachments',
+            'attachments.uploadedBy',
             'riskAssessment',
             'decisions.authority',
             'implementation.evaluatedBy',

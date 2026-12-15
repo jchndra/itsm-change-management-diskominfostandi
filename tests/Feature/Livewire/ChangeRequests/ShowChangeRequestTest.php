@@ -421,5 +421,107 @@ it('menampilkan seluruh panel hasil evaluasi dan keputusan Change Manager kepada
         ->assertSee($manager->name)
         ->assertSee($manager->position)
         ->assertSeeHtml('href="#keputusan"')
-        ->assertSeeInOrder(['id="informasi"', 'id="keputusan"', 'id="disposisi"']);
+        ->assertDontSeeHtml('id="disposisi"')
+        ->assertSeeInOrder(['id="informasi"', 'id="keputusan"', 'id="progres"']);
+});
+
+it('menampilkan bagian detail RFC sesuai urutan navigasi', function () {
+    $requester = User::factory()->create();
+    $requester->assignRole('Pemohon');
+
+    $manager = User::factory()->create();
+    $manager->assignRole('Change Manager');
+
+    $releaseUser = User::factory()->create();
+    $releaseUser->assignRole('Tim Rilis');
+
+    $member = ReleaseTeamMember::factory()->create([
+        'user_id' => $releaseUser->id,
+        'is_active' => true,
+    ]);
+
+    $rfc = ChangeRequest::factory()->create([
+        'submitted_by_id' => $requester->id,
+        'status' => RfcStatus::CLOSED->value,
+        'closed_at' => now(),
+        'closure_notes' => 'RFC ditutup untuk pengujian urutan bagian.',
+    ]);
+
+    $rfc->attachments()->create([
+        'uploaded_by_id' => $requester->id,
+        'original_name' => 'lampiran-pendukung.pdf',
+        'path' => 'rfc-attachments/'.$rfc->id.'/lampiran-pendukung.pdf',
+        'mime_type' => 'application/pdf',
+        'size' => 1024,
+    ]);
+
+    $rfc->riskAssessment()->create([
+        'assessed_by_id' => $manager->id,
+        'system_criticality_score' => 3,
+        'impact_scope_score' => 3,
+        'rollback_readiness_score' => 2,
+        'total_score' => 8,
+        'risk_level' => 'Rendah',
+        'impact_level' => 'Rendah',
+        'urgency_level' => 'Normal',
+        'classification' => 'Normal Change',
+        'mitigation_plan' => 'Mitigasi contoh',
+        'rollback_plan' => 'Rollback contoh',
+    ]);
+
+    Decision::create([
+        'change_request_id' => $rfc->id,
+        'recorded_by_id' => $manager->id,
+        'snapshot_authority_name' => $manager->name,
+        'snapshot_authority_position' => 'Pengendali Perubahan IT',
+        'decision_status' => DecisionStatus::APPROVED->value,
+        'decision_date' => now(),
+        'reason' => 'Disetujui untuk pengujian urutan bagian.',
+    ]);
+
+    ReleaseTask::factory()->create([
+        'change_request_id' => $rfc->id,
+        'release_team_member_id' => $member->id,
+        'assigned_by_id' => $manager->id,
+        'execution_status' => 'successful',
+        'instruction' => 'Instruksi disposisi untuk pengujian urutan bagian.',
+    ]);
+
+    $rfc->implementation()->create([
+        'recorded_by_id' => $manager->id,
+        'implementation_result' => 'success',
+        'started_at' => now()->subHour(),
+        'finished_at' => now(),
+        'executor_name' => 'Tim Rilis Pengujian',
+        'summary' => 'Implementasi selesai untuk pengujian urutan bagian.',
+        'test_results' => 'Pengujian fungsional berhasil.',
+        'evaluated_by_id' => $manager->id,
+        'evaluated_at' => now(),
+    ]);
+
+    $this->actingAs($manager);
+
+    Livewire::test(ShowChangeRequest::class, ['rfc' => $rfc->fresh()])
+        ->assertOk()
+        ->assertSeeInOrder([
+            'id="informasi"',
+            'id="lampiran"',
+            'id="keputusan"',
+            'id="progres"',
+            'id="implementasi"',
+            'id="penutupan"',
+            'id="diskusi"',
+        ])
+        ->assertSeeInOrder([
+            'href="#informasi"',
+            'href="#lampiran"',
+            'href="#keputusan"',
+            'href="#progres"',
+            'href="#implementasi"',
+            'href="#penutupan"',
+            'href="#diskusi"',
+        ])
+        ->assertDontSeeHtml('href="#disposisi"')
+        ->assertDontSeeHtml('href="#riwayat"')
+        ->assertSee('Diunggah oleh '.$requester->name);
 });
