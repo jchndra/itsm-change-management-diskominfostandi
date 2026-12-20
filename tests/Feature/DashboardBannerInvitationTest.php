@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\DashboardBanners\Index;
 use App\Models\DashboardBanner;
 use App\Models\User;
 use App\Services\DashboardBannerService;
@@ -8,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
@@ -93,19 +95,57 @@ test('Change Manager dapat membuat banner undangan lengkap', function () {
 
     expect($banner->template)->toBe('invitation')
         ->and($banner->title)->toBe('Rapat Koordinasi Layanan TI')
-        ->and($banner->description)->toBe('Menghadiri rapat koordinasi layanan TI triwulan IV.')
+        ->and($banner->description)->toBeNull()
         ->and($banner->button_action)->toBe('url')
         ->and($banner->button_text)->toBe('Lihat Undangan')
         ->and($banner->button_url)->toBe('https://diskominfostandi.example.com/undangan')
-        ->and($banner->background_color)->toBe('#7F1D1D')
-        ->and($banner->text_color)->toBe('#FFFFFF')
+        ->and($banner->background_color)->toBe('#FAFAFA')
+        ->and($banner->text_color)->toBe('#111827')
         ->and($banner->highlight_text)->toBeNull()
         ->and($banner->quote_text)->toBeNull();
 
     expect($banner->detail)->not->toBeNull()
         ->and($banner->detail->content['letter_number'])->toBe('005/UND/12/2026')
         ->and($banner->detail->content['organizer'])->toBe('Bidang Layanan TI')
-        ->and($banner->detail->design_settings['background_end'])->toBe('#9A3412');
+        ->and($banner->detail->design_settings['background_end'])->toBe('#FAFAFA');
+});
+
+test('Undangan dapat disimpan menggunakan Layout 2', function () {
+    $banner = app(DashboardBannerService::class)->create(
+        invitationTestManager(),
+        invitationBannerData([
+            'invitation_layout' => '2',
+        ])
+    );
+
+    expect($banner->background_color)->toBe('#FAFAFA')
+        ->and($banner->text_color)->toBe('#111827')
+        ->and($banner->detail->design_settings['invitation_layout'])->toBe('2')
+        ->and($banner->detail->design_settings['background_end'])->toBe('#FAFAFA');
+});
+
+test('Layout undangan dapat diubah saat banner diedit', function () {
+    $manager = invitationTestManager();
+    $service = app(DashboardBannerService::class);
+
+    $banner = $service->create(
+        $manager,
+        invitationBannerData([
+            'invitation_layout' => '2',
+        ])
+    );
+
+    $updated = $service->update(
+        $manager,
+        $banner,
+        invitationBannerData([
+            'invitation_layout' => '1',
+        ])
+    );
+
+    expect($updated->detail->design_settings['invitation_layout'])->toBe('1')
+        ->and($updated->background_color)->toBe('#FAFAFA')
+        ->and($updated->text_color)->toBe('#111827');
 });
 
 test('Undangan mewajibkan isi tombol dan tujuan tombol', function () {
@@ -125,7 +165,7 @@ test('Undangan mewajibkan isi tombol dan tujuan tombol', function () {
         $errors = $exception->errors();
     }
 
-    expect($errors)->toHaveKeys(['description', 'button_text', 'button_action'])
+    expect($errors)->toHaveKeys(['button_text', 'button_action'])
         ->and(DashboardBanner::query()->count())->toBe(0);
 });
 
@@ -154,7 +194,7 @@ test('Tujuan lampiran undangan wajib memiliki lampiran', function () {
     expect(DashboardBanner::query()->count())->toBe(0);
 });
 
-test('Undangan mendukung banyak lampiran privat dengan posisi berurutan', function () {
+test('Undangan mendukung satu lampiran privat', function () {
     $banner = app(DashboardBannerService::class)->create(
         invitationTestManager(),
         invitationBannerData([
@@ -162,14 +202,12 @@ test('Undangan mendukung banyak lampiran privat dengan posisi berurutan', functi
             'button_url' => null,
             'attachments' => [
                 invitationTestPdf('surat-undangan.pdf'),
-                invitationTestDocx('lampiran-rapat.docx'),
-                invitationTestPdf('notulen.pdf'),
             ],
         ])
     );
 
-    expect($banner->attachments)->toHaveCount(3)
-        ->and($banner->attachments->pluck('position')->all())->toBe([1, 2, 3])
+    expect($banner->attachments)->toHaveCount(1)
+        ->and($banner->attachments->pluck('position')->all())->toBe([1])
         ->and($banner->button_action)->toBe('attachments');
 
     foreach ($banner->attachments as $attachment) {
@@ -207,10 +245,10 @@ test('Lampiran menolak ekstensi dan MIME aktual yang tidak sesuai', function () 
     expect(DashboardBanner::query()->count())->toBe(0);
 });
 
-test('Jumlah lampiran dibatasi sepuluh file', function () {
+test('Jumlah lampiran Undangan dibatasi satu file', function () {
     $attachments = [];
 
-    for ($index = 1; $index <= 11; $index++) {
+    for ($index = 1; $index <= 2; $index++) {
         $attachments[] = invitationTestPdf("lampiran-{$index}.pdf");
     }
 
@@ -237,13 +275,11 @@ test('Lampiran lama dapat dihapus dan file bersih setelah update', function () {
             'button_url' => null,
             'attachments' => [
                 invitationTestPdf('pertama.pdf'),
-                invitationTestPdf('kedua.pdf'),
             ],
         ])
     );
 
     $first = $banner->attachments->first();
-    $second = $banner->attachments->last();
 
     $updated = $service->update(
         $manager,
@@ -252,15 +288,18 @@ test('Lampiran lama dapat dihapus dan file bersih setelah update', function () {
             'button_action' => 'attachments',
             'button_url' => null,
             'remove_attachment_ids' => [$first->id],
+            'attachments' => [invitationTestPdf('kedua.pdf')],
         ])
     );
 
+    $replacement = $updated->attachments->first();
+
     expect($updated->attachments)->toHaveCount(1)
-        ->and($updated->attachments->first()->id)->toBe($second->id);
+        ->and($replacement->original_name)->toBe('kedua.pdf');
 
     $this->assertDatabaseMissing('dashboard_banner_attachments', ['id' => $first->id]);
     Storage::disk('local')->assertMissing($first->file_path);
-    Storage::disk('local')->assertExists($second->file_path);
+    Storage::disk('local')->assertExists($replacement->file_path);
 });
 
 test('Memperbarui banner quote lama ke undangan membersihkan media dan teks lama', function () {
@@ -351,4 +390,115 @@ test('Undangan tidak dapat diubah ke template lama', function () {
     ]);
 
     Storage::disk('local')->assertExists($attachment->file_path);
+});
+
+test('Undangan baru menolak nuansa warna lama', function () {
+    $service = app(DashboardBannerService::class);
+    $manager = invitationTestManager();
+
+    foreach (array_keys(DashboardBannerService::INVITATION_LEGACY_GRADIENTS) as $preset) {
+        $errors = [];
+
+        try {
+            $service->create($manager, invitationBannerData([
+                'invitation_gradient_preset' => $preset,
+            ]));
+        } catch (ValidationException $exception) {
+            $errors = $exception->errors();
+        }
+
+        expect($errors)->toHaveKey('invitation_gradient_preset');
+    }
+
+    expect(DashboardBanner::query()->count())->toBe(0);
+});
+
+test('Undangan lama mempertahankan nuansa warna dan lampiran tautan saat diedit', function () {
+    $manager = invitationTestManager();
+
+    $attachmentPath = 'dashboard-banners/attachments/undangan-lama.pdf';
+    Storage::disk('local')->put($attachmentPath, 'dokumen undangan lama');
+
+    $legacyBanner = DashboardBanner::create([
+        'template' => 'invitation',
+        'label' => 'Undangan Rapat',
+        'title' => 'Rapat Koordinasi Lama',
+        'description' => 'Deskripsi lama yang tetap dipertahankan.',
+        'button_text' => 'Lihat Undangan',
+        'button_action' => 'url',
+        'button_url' => 'https://diskominfostandi.example.com/undangan-lama',
+        'background_color' => '#7F1D1D',
+        'text_color' => '#FFFFFF',
+        'starts_at' => null,
+        'ends_at' => null,
+        'position' => 0,
+        'is_active' => false,
+        'created_by' => $manager->id,
+        'updated_by' => $manager->id,
+    ]);
+
+    $legacyBanner->targets()->create(['audience' => 'pemohon']);
+    $legacyBanner->detail()->create([
+        'content' => [
+            'letter_number' => '001/UND/12/2025',
+            'organizer' => 'Bidang Layanan TI',
+        ],
+        'design_settings' => [
+            'background_end' => '#9A3412',
+            'invitation_gradient_preset' => 'official_maroon_legacy',
+            'invitation_layout' => '1',
+        ],
+    ]);
+    $legacyAttachment = $legacyBanner->attachments()->create([
+        'original_name' => 'undangan-lama.pdf',
+        'file_path' => $attachmentPath,
+        'mime_type' => 'application/pdf',
+        'file_size' => 1234,
+        'position' => 1,
+    ]);
+
+    Livewire::actingAs($manager)
+        ->test(Index::class)
+        ->call('editBanner', $legacyBanner->id)
+        ->assertSet('invitation_gradient_preset', 'official_maroon_legacy')
+        ->assertSet('invitation_layout', '1')
+        ->assertSet('button_action', 'url')
+        ->assertSee('Banner ini memakai nuansa warna undangan lama.', false)
+        ->assertSee('Banner undangan lama ini memakai tombol tautan eksternal sekaligus lampiran.', false)
+        ->assertSee('#7F1D1D', false)
+        ->assertSee('#9A3412', false)
+        ->call('saveBanner')
+        ->assertHasNoErrors();
+
+    $updated = DashboardBanner::with(['detail', 'attachments'])->findOrFail($legacyBanner->id);
+
+    expect($updated->detail->design_settings['invitation_gradient_preset'])
+        ->toBe('official_maroon_legacy')
+        ->and($updated->detail->design_settings['invitation_layout'])->toBe('1')
+        ->and($updated->detail->design_settings['background_end'])->toBe('#9A3412')
+        ->and($updated->background_color)->toBe('#7F1D1D')
+        ->and($updated->text_color)->toBe('#FFFFFF')
+        ->and($updated->description)->toBe('Deskripsi lama yang tetap dipertahankan.')
+        ->and($updated->button_action)->toBe('url')
+        ->and($updated->button_url)->toBe('https://diskominfostandi.example.com/undangan-lama')
+        ->and($updated->attachments)->toHaveCount(1)
+        ->and($updated->attachments->first()->id)->toBe($legacyAttachment->id);
+
+    $errors = [];
+
+    try {
+        app(DashboardBannerService::class)->update($manager, $updated, invitationBannerData([
+            'invitation_gradient_preset' => 'official_maroon_legacy',
+            'invitation_layout' => '1',
+            'button_action' => 'url',
+            'button_url' => 'https://diskominfostandi.example.com/undangan-lama',
+            'attachments' => [invitationTestPdf('lampiran-baru.pdf')],
+        ]));
+    } catch (ValidationException $exception) {
+        $errors = $exception->errors();
+    }
+
+    expect($errors)->toHaveKey('attachments')
+        ->and($updated->fresh()->attachments)->toHaveCount(1);
+    Storage::disk('local')->assertExists($attachmentPath);
 });

@@ -3,7 +3,7 @@
     {{-- Banner sambutan --}}
     <x-dashboard.hero-banner class="dashboard-rise" title="Dashboard Pemohon"
         description="Pantau dan kelola permintaan perubahan layanan TI Anda." :user-name="auth()->user()->name"
-        role-label="Pemohon" :show-meta="false" :banners="$dashboardBanners" />
+        role-label="Pemohon" :show-meta="false" :show-location-badge="false" :banners="$dashboardBanners" />
 
     @if ($statusMessage)
         <x-ui.alert tone="success" dismiss="$set('statusMessage', '')">
@@ -393,7 +393,7 @@
                                 </span>
 
                                 <div class="min-w-0 flex-1">
-                                    <p class="truncate text-sm font-semibold text-slate-700">{{ $card['label'] }}</p>
+                                    <p class="whitespace-nowrap text-sm font-semibold text-slate-700">{{ $card['label'] }}</p>
                                     <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $card['value'] }}</p>
                                     <p class="mt-1.5 truncate text-[11px] text-slate-500">{{ $card['hint'] }}</p>
                                 </div>
@@ -662,33 +662,7 @@
                                             Lihat Detail
                                         </a>
 
-                                        <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false">
-                                            <button type="button" x-on:click="open = !open"
-                                                class="grid h-8 w-7 place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                                                aria-label="Aksi lainnya">
-                                                <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-                                                    <circle cx="10" cy="4" r="1.6" />
-                                                    <circle cx="10" cy="10" r="1.6" />
-                                                    <circle cx="10" cy="16" r="1.6" />
-                                                </svg>
-                                            </button>
 
-                                            <div x-show="open" x-cloak x-transition.origin.top.right
-                                                class="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
-                                                <a href="{{ route('change-requests.show', $rfc) }}" wire:navigate
-                                                    class="block px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900">Lihat Detail</a>
-                                                @if (in_array(\App\Enums\RfcStatus::fromValue($rfc->status), [\App\Enums\RfcStatus::DRAFT, \App\Enums\RfcStatus::NEEDS_REVISION], true))
-                                                    <a href="{{ route('change-requests.edit', $rfc) }}" wire:navigate
-                                                        class="block px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900">
-                                                        {{ \App\Enums\RfcStatus::fromValue($rfc->status) === \App\Enums\RfcStatus::NEEDS_REVISION ? 'Revisi RFC' : 'Edit RFC' }}
-                                                    </a>
-                                                @endif
-                                                @if (\App\Enums\RfcStatus::fromValue($rfc->status) === \App\Enums\RfcStatus::DRAFT)
-                                                    <livewire:change-requests.delete-rfc :rfc="$rfc" variant="menu"
-                                                        :key="'delete-rfc-' . $rfc->id" />
-                                                @endif
-                                            </div>
-                                        </div>
                                     </div>
                                 </td>
                             </tr>

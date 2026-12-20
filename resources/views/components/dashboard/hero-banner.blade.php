@@ -7,6 +7,7 @@
     'showMeta' => true,
     'showGreeting' => true,
     'banners' => null,
+    'showLocationBadge' => true,
 ])
 
 @php
@@ -366,7 +367,7 @@
                                 :button-action="$banner->button_action" :button-url="$banner->button_url"
                                 :attachments="$banner->attachments" :banner-id="$banner->id" />
                         @elseif ($banner->template === 'system_update')
-                            <x-dashboard.banner-system-update :title="$banner->title" :description="$banner->description"
+                            <x-dashboard.banner-system-update :title="$banner->title"
                                 :content="$banner->detail?->content ?? []" :design="$banner->detail?->design_settings ?? []"
                                 :label="$banner->label" :button-text="$banner->button_text"
                                 :button-action="$banner->button_action" :button-url="$banner->button_url"
@@ -377,7 +378,7 @@
                                 :label="$banner->label" :button-text="$banner->button_text"
                                 :button-action="$banner->button_action" :button-url="$banner->button_url"
                                 :attachments="$banner->attachments" :banner-id="$banner->id"
-                                :download-attachment-id="data_get($banner->detail?->design_settings, 'download_attachment_id')" />
+                                />
                         @elseif ($banner->template === 'quote_motivation')
     @if (data_get($banner->detail?->design_settings, 'quote_layout', '1') === '2')
         <x-dashboard.banner-quote-two
@@ -525,12 +526,14 @@
                 <x-dashboard.hero-illustration class="h-auto w-full drop-shadow-[0_18px_30px_rgba(2,6,23,0.25)]" />
             </div>
 
-            <span
-                class="absolute bottom-0 right-1 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#08294a]/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-100 shadow-lg backdrop-blur"
-                aria-hidden="true">
-                <span class="h-1.5 w-1.5 rounded-full bg-amber-300"></span>
-                Kota Bekasi
-            </span>
+            @if ($showLocationBadge)
+                <span
+                    class="absolute bottom-0 right-1 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#08294a]/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-100 shadow-lg backdrop-blur"
+                    aria-hidden="true">
+                    <span class="h-1.5 w-1.5 rounded-full bg-amber-300"></span>
+                    Kota Bekasi
+                </span>
+            @endif
         </div>
     </div>
     @endif

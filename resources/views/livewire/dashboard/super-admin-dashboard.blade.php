@@ -1,7 +1,7 @@
 <div class="theme-sky space-y-5 sm:space-y-6">
     <x-dashboard.hero-banner class="dashboard-rise holo-shine" title="Ringkasan Akun"
         description="Pantau akun pengguna, distribusi role, dan aktivitas akun terbaru pada sistem PARAF."
-        :user-name="$user->name" :show-meta="false" role-label="Super Admin" />
+        :user-name="$user->name" :show-meta="false" :show-location-badge="false" role-label="Super Admin" />
 
     <section aria-labelledby="metrik-akun" class="dashboard-rise dashboard-rise-1">
         <div class="mb-4 flex flex-wrap items-end justify-between gap-3">

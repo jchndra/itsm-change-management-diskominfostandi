@@ -3,9 +3,9 @@
 use App\Livewire\DashboardBanners\Index;
 use App\Models\DashboardBanner;
 use App\Models\User;
-use App\Services\DashboardBannerService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -22,6 +22,14 @@ function structuredBannerManager(): User
     $manager->assignRole('Change Manager');
 
     return $manager;
+}
+
+function structuredBannerPdf(string $name = 'catatan-rilis.pdf'): UploadedFile
+{
+    return UploadedFile::fake()->createWithContent(
+        $name,
+        "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
+    );
 }
 
 test('Change Manager membuat banner undangan dari form', function () {
@@ -51,7 +59,7 @@ test('Change Manager membuat banner undangan dari form', function () {
         ->and($banner->button_action)->toBe('url')
         ->and($banner->button_url)->toBe('https://diskominfostandi.example.com/undangan')
         ->and($banner->detail->content['letter_number'])->toBe('010/UND/12/2026')
-        ->and($banner->detail->design_settings['background_end'])->toBe('#9A3412');
+        ->and($banner->detail->design_settings['background_end'])->toBe('#FAFAFA');
 
     expect($banner->targets()->pluck('audience')->all())->toBe(['pemohon']);
 });
@@ -67,7 +75,7 @@ test('Change Manager membuat banner system update dengan palet pilihan', functio
         ->set('title', 'Pembaruan Portal Layanan')
         ->set('description', 'Portal layanan diperbarui dengan antarmuka baru.')
         ->set('button_enabled', true)
-        ->set('button_url', 'https://diskominfostandi.example.com/catatan-rilis')
+        ->set('attachments', [structuredBannerPdf()])
         ->set('audiences', ['pemohon'])
         ->call('saveBanner')
         ->assertHasNoErrors();
@@ -80,7 +88,9 @@ test('Change Manager membuat banner system update dengan palet pilihan', functio
         ->and($banner->label)->toBe('Update Sistem')
         ->and($banner->background_color)->toBe('#3B0764')
         ->and($banner->button_text)->toBe('Lihat Detail')
-        ->and($banner->button_action)->toBe('url')
+        ->and($banner->button_action)->toBe('attachments')
+        ->and($banner->button_url)->toBeNull()
+        ->and($banner->attachments)->toHaveCount(1)
         ->and($banner->detail->design_settings['palette'])->toBe('purple');
 });
 
@@ -97,40 +107,48 @@ test('Mengganti template di form mereset data template sebelumnya', function () 
         ->set('button_action', 'attachments')
         ->set('template', 'invitation')
         ->assertSet('label', null)
-        ->assertSet('palette', 'blue')
+        ->assertSet('palette', 'white')
         ->assertSet('content.system_name', null)
         ->assertSet('content.letter_number', null)
         ->assertSet('button_action', 'url')
         ->assertSet('button_text', 'Lihat Undangan')
         ->assertSet('button_url', null)
-        ->assertSet('background_color', '#7F1D1D')
-        ->assertSet('gradient_end_color', '#9A3412');
+        ->assertSet('background_color', '#FAFAFA')
+        ->assertSet('gradient_end_color', '#FAFAFA');
 });
 
 test('Form edit memuat detail banner terstruktur', function () {
     $manager = structuredBannerManager();
 
-    $banner = app(DashboardBannerService::class)->create($manager, [
+    $banner = DashboardBanner::create([
         'template' => 'system_update',
         'label' => 'Perbaikan',
         'title' => 'Perbaikan Sinkronisasi',
-        'description' => 'Sinkronisasi data diperbaiki.',
+        'description' => null,
         'button_text' => 'Lihat Detail',
         'button_action' => 'url',
         'button_url' => 'https://diskominfostandi.example.com/detail',
-        'background_color' => '#0B2A5B',
+        'background_color' => '#052E16',
         'text_color' => '#FFFFFF',
-        'palette' => 'green',
+        'starts_at' => null,
+        'ends_at' => null,
+        'position' => 0,
+        'is_active' => false,
+        'created_by' => $manager->id,
+        'updated_by' => $manager->id,
+    ]);
+
+    $banner->targets()->create(['audience' => 'pemohon']);
+    $banner->detail()->create([
         'content' => [
             'system_name' => 'Sistem Informasi',
             'version' => '1.8.2',
             'change_category' => 'Perbaikan',
         ],
-        'gradient_end_color' => null,
-        'starts_at' => null,
-        'ends_at' => null,
-        'position' => 0,
-        'audiences' => ['pemohon'],
+        'design_settings' => [
+            'palette' => 'green',
+            'system_update_layout' => '1',
+        ],
     ]);
 
     Livewire::actingAs($manager)

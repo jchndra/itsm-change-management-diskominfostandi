@@ -47,7 +47,7 @@
     {{-- Header --}}
     <x-dashboard.hero-banner class="dashboard-rise" :title="'Selamat datang, '.$teamName" :user-name="$user->name"
         role-label="Tim Rilis" :description="$teamName.' · Antrean pengerjaan RFC yang ditugaskan kepadamu.'"
-        :show-greeting="false" :show-meta="false" :banners="$dashboardBanners" />
+        :show-greeting="false" :show-meta="false" :show-location-badge="false" :banners="$dashboardBanners" />
 
     {{-- Tab tampilan --}}
     <div class="dashboard-rise dashboard-rise-1 inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm"

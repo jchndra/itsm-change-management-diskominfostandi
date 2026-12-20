@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Exceptions\DashboardBannerException;
 use App\Models\DashboardBanner;
-use App\Models\DashboardBannerAttachment;
 use App\Models\DashboardBannerTarget;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -57,6 +56,16 @@ class DashboardBannerService
     ];
 
     public const SYSTEM_UPDATE_PALETTES = [
+        'white' => [
+            'label' => 'Putih',
+            'start' => '#FAFAFA',
+            'end' => '#E5E7EB',
+        ],
+        'black' => [
+            'label' => 'Hitam',
+            'start' => '#1A0C13',
+            'end' => '#3B2631',
+        ],
         'blue' => [
             'label' => 'Biru Teknologi',
             'start' => '#0B2A5B',
@@ -72,24 +81,175 @@ class DashboardBannerService
             'start' => '#134E4A',
             'end' => '#0F766E',
         ],
+    ];
+
+    /**
+     * Kombinasi warna SVG untuk System Update Layout 2.
+     *
+     * @var array<string, array<string, array<string, string>>>
+     */
+    public const SYSTEM_UPDATE_LAYOUT_TWO_WAVES = [
+        'white' => [
+            'base' => [
+                'start' => '#FAFAFA',
+                'middle' => '#F8FAFC',
+                'end' => '#E2E8F0',
+            ],
+            'wave' => [
+                'start' => '#F1F5F9',
+                'middle' => '#E2E8F0',
+                'late' => '#CBD5E1',
+                'end' => '#BFDBFE',
+            ],
+            'blob' => [
+                'start' => '#CBD5E1',
+                'middle' => '#94A3B8',
+                'end' => '#E2E8F0',
+            ],
+        ],
+        'black' => [
+            'base' => [
+                'start' => '#1A0C13',
+                'middle' => '#2A111D',
+                'end' => '#3B2631',
+            ],
+            'wave' => [
+                'start' => '#25101A',
+                'middle' => '#321522',
+                'late' => '#3B1929',
+                'end' => '#4A2035',
+            ],
+            'blob' => [
+                'start' => '#10070D',
+                'middle' => '#1A0C13',
+                'end' => '#2D1521',
+            ],
+        ],
+        'blue' => [
+            'base' => [
+                'start' => '#2360FF',
+                'middle' => '#1852F2',
+                'end' => '#1340D6',
+            ],
+            'wave' => [
+                'start' => '#1E54EB',
+                'middle' => '#1B4FA8',
+                'late' => '#1749A5',
+                'end' => '#123B88',
+            ],
+            'blob' => [
+                'start' => '#0929B5',
+                'middle' => '#0D33CC',
+                'end' => '#1647E8',
+            ],
+        ],
+        'purple' => [
+            'base' => [
+                'start' => '#3B0764',
+                'middle' => '#581C87',
+                'end' => '#4C1D95',
+            ],
+            'wave' => [
+                'start' => '#4C1D95',
+                'middle' => '#3B1680',
+                'late' => '#32106F',
+                'end' => '#2B0B5A',
+            ],
+            'blob' => [
+                'start' => '#240046',
+                'middle' => '#3B0764',
+                'end' => '#4C1D95',
+            ],
+        ],
+        'teal' => [
+            'base' => [
+                'start' => '#134E4A',
+                'middle' => '#0F766E',
+                'end' => '#115E59',
+            ],
+            'wave' => [
+                'start' => '#0F766E',
+                'middle' => '#0D6B63',
+                'late' => '#0B5F58',
+                'end' => '#084C48',
+            ],
+            'blob' => [
+                'start' => '#042F2E',
+                'middle' => '#064E3B',
+                'end' => '#0F766E',
+            ],
+        ],
+    ];
+
+    /**
+     * Palet lama tetap dikenali agar banner yang sudah tersimpan
+     * tidak berubah warna ketika dibuka atau disimpan ulang.
+     *
+     * @var array<string, array{label: string, start: string, end: string}>
+     */
+    public const SYSTEM_UPDATE_LEGACY_PALETTES = [
         'green' => [
-            'label' => 'Hijau Sistem',
+            'label' => 'Hijau Sistem (lama)',
             'start' => '#052E16',
             'end' => '#166534',
         ],
         'orange' => [
-            'label' => 'Oranye Informasi',
+            'label' => 'Oranye Informasi (lama)',
             'start' => '#431407',
             'end' => '#9A3412',
         ],
     ];
+
+    public const SYSTEM_UPDATE_LAYOUT_TWO_LEGACY_WAVES = [
+        'green' => [
+            'base' => [
+                'start' => '#052E16',
+                'middle' => '#064E3B',
+                'end' => '#166534',
+            ],
+            'wave' => [
+                'start' => '#064E3B',
+                'middle' => '#065F46',
+                'late' => '#047857',
+                'end' => '#166534',
+            ],
+            'blob' => [
+                'start' => '#022C22',
+                'middle' => '#064E3B',
+                'end' => '#065F46',
+            ],
+        ],
+        'orange' => [
+            'base' => [
+                'start' => '#431407',
+                'middle' => '#7C2D12',
+                'end' => '#9A3412',
+            ],
+            'wave' => [
+                'start' => '#7C2D12',
+                'middle' => '#9A3412',
+                'late' => '#B45309',
+                'end' => '#92400E',
+            ],
+            'blob' => [
+                'start' => '#2A0D05',
+                'middle' => '#7C2D12',
+                'end' => '#9A3412',
+            ],
+        ],
+    ];
+
+    public const SYSTEM_UPDATE_ALL_PALETTES = self::SYSTEM_UPDATE_PALETTES
+        + self::SYSTEM_UPDATE_LEGACY_PALETTES;
+
+    public const SYSTEM_UPDATE_DEFAULT_PALETTE = 'white';
 
     public const BUTTON_ACTIONS = [
         'url',
         'attachments',
     ];
 
-    public const ANNOUNCEMENT_DEFAULT_GRADIENT = 'purple_blue';
+    public const ANNOUNCEMENT_DEFAULT_GRADIENT = 'white';
 
     public const ANNOUNCEMENT_DEFAULT_LABEL = 'PENGUMUMAN';
 
@@ -100,15 +260,15 @@ class DashboardBannerService
      * @var array<string, array{label: string, start: string, end: string}>
      */
     public const ANNOUNCEMENT_GRADIENTS = [
-        'purple_blue' => [
-            'label' => 'Ungu Biru',
-            'start' => '#4338CA',
-            'end' => '#1D4ED8',
+        'white' => [
+            'label' => 'Putih',
+            'start' => '#FAFAFA',
+            'end' => '#FAFAFA',
         ],
-        'violet_blue' => [
-            'label' => 'Violet Biru',
-            'start' => '#5B21B6',
-            'end' => '#1E40AF',
+        'black' => [
+            'label' => 'Hitam',
+            'start' => '#1A0C13',
+            'end' => '#1A0C13',
         ],
         'indigo_sky' => [
             'label' => 'Indigo Langit',
@@ -127,7 +287,72 @@ class DashboardBannerService
         ],
     ];
 
-    public const INVITATION_DEFAULT_GRADIENT = 'official_maroon';
+    /**
+     * Pilihan warna khusus garis ornamen pita Pengumuman Layout 2.
+     * Tidak mengubah background maupun warna teks.
+     *
+     * @var array<string, array{label: string, color: string}>
+     */
+    public const ANNOUNCEMENT_LAYOUT_TWO_LINE_COLORS = [
+        'gray' => [
+            'label' => 'Abu-abu',
+            'color' => '#f2f4f7',
+        ],
+        'blue' => [
+            'label' => 'Biru',
+            'color' => '#BFDBFE',
+        ],
+        'purple' => [
+            'label' => 'Ungu',
+            'color' => '#DDD6FE',
+        ],
+        'teal' => [
+            'label' => 'Toska',
+            'color' => '#99F6E4',
+        ],
+        'gold' => [
+            'label' => 'Emas',
+            'color' => '#FDE68A',
+        ],
+    ];
+
+    /**
+     * Warna lama tetap dikenali untuk banner yang sudah tersimpan,
+     * tetapi tidak ditampilkan sebagai pilihan warna baru.
+     *
+     * @var array<string, array{label: string, color: string}>
+     */
+    public const ANNOUNCEMENT_LAYOUT_TWO_LEGACY_LINE_COLORS = [
+        'indigo' => [
+            'label' => 'Indigo',
+            'color' => '#C7D2FE',
+        ],
+        'magenta' => [
+            'label' => 'Magenta',
+            'color' => '#F5D0FE',
+        ],
+    ];
+
+    public const ANNOUNCEMENT_LAYOUT_TWO_DEFAULT_LINE_COLOR = 'gray';
+
+    /**
+     * Preset lama tetap dikenali agar banner yang sudah tersimpan
+     * tidak berubah ketika dibuka atau disimpan ulang.
+     */
+    public const ANNOUNCEMENT_LEGACY_GRADIENTS = [
+        'purple_blue' => [
+            'label' => 'Ungu Biru (lama)',
+            'start' => '#4338CA',
+            'end' => '#1D4ED8',
+        ],
+        'violet_blue' => [
+            'label' => 'Violet Biru (lama)',
+            'start' => '#5B21B6',
+            'end' => '#1E40AF',
+        ],
+    ];
+
+    public const INVITATION_DEFAULT_GRADIENT = 'layout2_white';
 
     /**
      * Preset gradasi formal untuk undangan kedinasan.
@@ -135,10 +360,15 @@ class DashboardBannerService
      * @var array<string, array{label: string, start: string, end: string}>
      */
     public const INVITATION_GRADIENTS = [
+        'layout2_white' => [
+            'label' => 'Putih',
+            'start' => '#FAFAFA',
+            'end' => '#FAFAFA',
+        ],
         'official_maroon' => [
-            'label' => 'Marun Resmi',
-            'start' => '#7F1D1D',
-            'end' => '#9A3412',
+            'label' => 'Hitam',
+            'start' => '#1A0C13',
+            'end' => '#1A0C13',
         ],
         'government_blue' => [
             'label' => 'Biru Pemerintahan',
@@ -155,10 +385,47 @@ class DashboardBannerService
             'start' => '#852D58',
             'end' => '#B33F6D',
         ],
+        'layout2_black' => [
+            'label' => 'Hitam',
+            'start' => '#1A0C13',
+            'end' => '#1A0C13',
+        ],
+    ];
+
+    public const INVITATION_LAYOUT_ONE_GRADIENTS = [
+        'layout2_white',
+        'official_maroon',
+        'government_blue',
+        'institutional_green',
+        'slate_blue',
+    ];
+
+    public const INVITATION_ALL_GRADIENTS = self::INVITATION_GRADIENTS
+        + self::INVITATION_LEGACY_GRADIENTS;
+
+    public const INVITATION_LAYOUT_TWO_GRADIENTS = [
+        'layout2_white',
+        'layout2_black',
+    ];
+
+    public const INVITATION_LAYOUT_TWO_DEFAULT_GRADIENT = 'layout2_white';
+
+    /**
+     * Preset undangan lama tetap dikenali agar banner yang sudah tersimpan
+     * tidak berubah warna ketika dibuka atau disimpan ulang.
+     *
+     * @var array<string, array{label: string, start: string, end: string}>
+     */
+    public const INVITATION_LEGACY_GRADIENTS = [
         'classic_gold' => [
-            'label' => 'Emas Klasik',
+            'label' => 'Emas Klasik (lama)',
             'start' => '#925414',
             'end' => '#965F12',
+        ],
+        'official_maroon_legacy' => [
+            'label' => 'Marun Resmi (lama)',
+            'start' => '#7F1D1D',
+            'end' => '#9A3412',
         ],
     ];
 
@@ -247,14 +514,6 @@ class DashboardBannerService
         ],
     ];
 
-    public const QUOTE_BACKGROUND_POSITIONS = [
-        'center',
-        'top',
-        'bottom',
-        'left',
-        'right',
-    ];
-
     /**
      * @var array<string, array<string, int>>
      */
@@ -272,9 +531,7 @@ class DashboardBannerService
             'version' => 40,
             'change_category' => 60,
         ],
-        self::TEMPLATE_ANNOUNCEMENT => [
-            'download_label' => 40,
-        ],
+
         self::TEMPLATE_QUOTE_MOTIVATION => [
             'quote_text' => 500,
             'author_name' => 120,
@@ -409,9 +666,59 @@ class DashboardBannerService
     /**
      * @return array<string, mixed>
      */
-    private function validateContent(array $data): array
+    private function validateContent(array $data, ?DashboardBanner $existingBanner = null): array
     {
         $template = (string) ($data['template'] ?? '');
+        $existingDesignSettings = $existingBanner?->detail?->design_settings ?? [];
+        $existingPalette = (string) ($existingDesignSettings['palette'] ?? '');
+        $existingGradientPreset = (string) ($existingDesignSettings['gradient_preset'] ?? '');
+        $existingAnnouncementLinePreset = (string) ($existingDesignSettings['announcement_line_preset'] ?? '');
+        $existingInvitationPreset = (string) ($existingDesignSettings['invitation_gradient_preset'] ?? '');
+        $existingInvitationLayout = (string) ($existingDesignSettings['invitation_layout'] ?? '1');
+
+        $legacySystemPalette = $existingBanner !== null
+            && $existingBanner->template === self::TEMPLATE_SYSTEM_UPDATE
+            && $template === self::TEMPLATE_SYSTEM_UPDATE
+            && array_key_exists($existingPalette, self::SYSTEM_UPDATE_LEGACY_PALETTES)
+                ? $existingPalette
+                : null;
+
+        $legacyAnnouncementGradient = $existingBanner !== null
+            && $existingBanner->template === self::TEMPLATE_ANNOUNCEMENT
+            && $template === self::TEMPLATE_ANNOUNCEMENT
+            && array_key_exists($existingGradientPreset, self::ANNOUNCEMENT_LEGACY_GRADIENTS)
+                ? $existingGradientPreset
+                : null;
+
+        $legacyAnnouncementLinePreset = $existingBanner !== null
+            && $existingBanner->template === self::TEMPLATE_ANNOUNCEMENT
+            && $template === self::TEMPLATE_ANNOUNCEMENT
+            && array_key_exists(
+                $existingAnnouncementLinePreset,
+                self::ANNOUNCEMENT_LAYOUT_TWO_LEGACY_LINE_COLORS
+            )
+                ? $existingAnnouncementLinePreset
+                : null;
+
+        $legacyInvitationPreset = $existingBanner !== null
+            && $existingBanner->template === self::TEMPLATE_INVITATION
+            && $template === self::TEMPLATE_INVITATION
+            && $existingInvitationLayout === (string) ($data['invitation_layout'] ?? '1')
+            && array_key_exists($existingInvitationPreset, self::INVITATION_LEGACY_GRADIENTS)
+                ? $existingInvitationPreset
+                : null;
+
+        $legacyUrlButton = $existingBanner !== null
+            && $existingBanner->template === $template
+            && $this->hasUrlButtonAction($existingBanner)
+            && in_array($template, [
+                self::TEMPLATE_SYSTEM_UPDATE,
+                self::TEMPLATE_ANNOUNCEMENT,
+            ], true);
+
+        if ($template === self::TEMPLATE_ANNOUNCEMENT) {
+            $data['label'] = 'PENGUMUMAN';
+        }
 
         if ($template === self::TEMPLATE_SYSTEM_UPDATE) {
             if (blank($data['label'] ?? null)) {
@@ -419,16 +726,39 @@ class DashboardBannerService
             }
 
             if (blank($data['palette'] ?? null)) {
-                $data['palette'] = 'blue';
+                $data['palette'] = self::SYSTEM_UPDATE_DEFAULT_PALETTE;
             }
 
         }
 
-        if ($template === self::TEMPLATE_INVITATION && blank($data['invitation_gradient_preset'] ?? null)) {
-            $data['invitation_gradient_preset'] = self::INVITATION_DEFAULT_GRADIENT;
+        $invitationAllowedPresets = null;
+
+        if ($template === self::TEMPLATE_INVITATION) {
+            $invitationLayout = (string) ($data['invitation_layout'] ?? '1');
+
+            if (blank($data['invitation_layout'] ?? null)) {
+                $data['invitation_layout'] = '1';
+            }
+
+            $invitationAllowedPresets = $invitationLayout === '2'
+                ? self::INVITATION_LAYOUT_TWO_GRADIENTS
+                : self::INVITATION_LAYOUT_ONE_GRADIENTS;
+
+            if ($legacyInvitationPreset !== null) {
+                $invitationAllowedPresets[] = $legacyInvitationPreset;
+            }
+
+            if (blank($data['invitation_gradient_preset'] ?? null)) {
+                $data['invitation_gradient_preset'] = $invitationLayout === '2'
+                    ? self::INVITATION_LAYOUT_TWO_DEFAULT_GRADIENT
+                    : self::INVITATION_DEFAULT_GRADIENT;
+            }
         }
-        if ($template === self::TEMPLATE_ANNOUNCEMENT && blank($data['gradient_preset'] ?? null)) {
-            $data['gradient_preset'] = self::ANNOUNCEMENT_DEFAULT_GRADIENT;
+
+        if ($template === self::TEMPLATE_ANNOUNCEMENT) {
+            if (blank($data['gradient_preset'] ?? null)) {
+                $data['gradient_preset'] = self::ANNOUNCEMENT_DEFAULT_GRADIENT;
+            }
         }
 
         if (in_array($template, [self::TEMPLATE_QUOTE_MOTIVATION, self::TEMPLATE_QUOTE_TWO], true)) {
@@ -436,9 +766,6 @@ class DashboardBannerService
                 $data['background_mode'] = 'color';
             }
 
-            if (blank($data['background_position'] ?? null)) {
-                $data['background_position'] = 'center';
-            }
         }
 
         if ($template === self::TEMPLATE_QUOTE_TWO && blank($data['quote2_accent_preset'] ?? null)) {
@@ -475,45 +802,93 @@ class DashboardBannerService
             'palette' => ['nullable', 'string'],
             'gradient_end_color' => ['nullable', 'string'],
             'gradient_preset' => ['nullable', 'string'],
-            'download_attachment_id' => ['nullable', 'integer', 'min:1'],
-            'download_attachment_index' => ['nullable', 'integer', 'min:0'],
+            'announcement_layout' => ['nullable', 'string', Rule::in(['1', '2'])],
+
             'background_mode' => ['nullable', 'string'],
-            'background_position' => ['nullable', 'string'],
             'quote2_accent_preset' => ['nullable', 'string'],
             'quote_layout' => ['nullable', 'string', Rule::in(['1', '2'])],
         ];
 
         if ($template === self::TEMPLATE_SYSTEM_UPDATE) {
+            $allowedSystemPalettes = array_keys(self::SYSTEM_UPDATE_PALETTES);
+
+            if ($legacySystemPalette !== null) {
+                $allowedSystemPalettes[] = $legacySystemPalette;
+            }
+
             $rules['label'] = ['required', 'string', Rule::in(self::SYSTEM_UPDATE_LABELS)];
             $rules['palette'] = [
                 'required',
                 'string',
-                Rule::in(array_keys(self::SYSTEM_UPDATE_PALETTES)),
+                Rule::in($allowedSystemPalettes),
+            ];
+            $rules['system_update_layout'] = [
+                'sometimes',
+                'required',
+                'string',
+                Rule::in(['1', '2']),
             ];
             $rules['background_color'] = ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'];
             $rules['text_color'] = ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'];
+            $rules['button_action'] = [
+                'nullable',
+                'string',
+                Rule::in($legacyUrlButton ? ['attachments', 'url'] : ['attachments']),
+            ];
+            $rules['button_url'] = $legacyUrlButton
+                ? ['nullable', 'url:http,https', 'max:2048']
+                : ['prohibited'];
         }
 
         if ($template === self::TEMPLATE_INVITATION) {
+            $rules['invitation_layout'] = [
+                'required',
+                'string',
+                Rule::in(['1', '2']),
+            ];
             $rules['invitation_gradient_preset'] = [
                 'required',
                 'string',
-                Rule::in(array_keys(self::INVITATION_GRADIENTS)),
+                Rule::in($invitationAllowedPresets ?? []),
             ];
-            $rules['description'] = ['required', 'string', 'max:160'];
             $rules['button_text'] = ['required', 'string', 'max:30'];
             $rules['button_action'] = ['required', 'string', Rule::in(self::BUTTON_ACTIONS)];
             $rules['gradient_end_color'] = ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'];
         }
 
         if ($template === self::TEMPLATE_ANNOUNCEMENT) {
+            $allowedAnnouncementGradients = array_keys(self::ANNOUNCEMENT_GRADIENTS);
+
+            if ($legacyAnnouncementGradient !== null) {
+                $allowedAnnouncementGradients[] = $legacyAnnouncementGradient;
+            }
+
+            $allowedAnnouncementLinePresets = array_keys(self::ANNOUNCEMENT_LAYOUT_TWO_LINE_COLORS);
+
+            if ($legacyAnnouncementLinePreset !== null) {
+                $allowedAnnouncementLinePresets[] = $legacyAnnouncementLinePreset;
+            }
+
             $rules['label'] = ['required', 'string', 'max:20'];
             $rules['button_text'] = ['required', 'string', 'max:30'];
-            $rules['button_action'] = ['required', 'string', Rule::in(self::BUTTON_ACTIONS)];
+            $rules['button_action'] = [
+                'required',
+                'string',
+                Rule::in($legacyUrlButton ? ['attachments', 'url'] : ['attachments']),
+            ];
+            $rules['button_url'] = $legacyUrlButton
+                ? ['nullable', 'url:http,https', 'max:2048']
+                : ['prohibited'];
+            $rules['announcement_layout'] = ['sometimes', 'required', 'string', Rule::in(['1', '2'])];
+            $rules['announcement_line_preset'] = [
+                'nullable',
+                'string',
+                Rule::in($allowedAnnouncementLinePresets),
+            ];
             $rules['gradient_preset'] = [
                 'required',
                 'string',
-                Rule::in(array_keys(self::ANNOUNCEMENT_GRADIENTS)),
+                Rule::in($allowedAnnouncementGradients),
             ];
             $rules['background_color'] = ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'];
             $rules['text_color'] = ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'];
@@ -526,19 +901,10 @@ class DashboardBannerService
                 'string',
                 Rule::in(self::QUOTE_BACKGROUND_MODES),
             ];
-            $rules['background_position'] = [
-                'required',
-                'string',
-                Rule::in(self::QUOTE_BACKGROUND_POSITIONS),
-            ];
         }
 
         foreach (self::CONTENT_LIMITS[$template] ?? [] as $field => $maxLength) {
             $rules["content.{$field}"] = ['nullable', 'string', "max:{$maxLength}"];
-        }
-
-        if ($template === self::TEMPLATE_ANNOUNCEMENT) {
-            $rules['content.download_label'] = ['required', 'string', 'max:40'];
         }
 
         if ($template === self::TEMPLATE_QUOTE_MOTIVATION) {
@@ -669,41 +1035,75 @@ class DashboardBannerService
 
         if ($template === self::TEMPLATE_SYSTEM_UPDATE) {
             $paletteKey = (string) $validated['palette'];
-            $palette = self::SYSTEM_UPDATE_PALETTES[$paletteKey];
+            $layout = (string) ($validated['system_update_layout'] ?? '1');
+            $palette = self::SYSTEM_UPDATE_ALL_PALETTES[$paletteKey];
+            $layoutTwoPalettes = self::SYSTEM_UPDATE_LAYOUT_TWO_WAVES
+                + self::SYSTEM_UPDATE_LAYOUT_TWO_LEGACY_WAVES;
+            $layoutTwoPalette = $layoutTwoPalettes[$paletteKey];
+            $textColor = $paletteKey === 'white' ? '#111827' : '#FFFFFF';
 
-            $this->assertContrast($palette['start'], '#FFFFFF', 'palette');
-            $this->assertContrast($palette['end'], '#FFFFFF', 'palette');
+            if ($layout === '1') {
+                $this->assertContrast($palette['start'], $textColor, 'palette');
+                $this->assertContrast($palette['end'], $textColor, 'palette');
+            } else {
+                $layoutTwoColors = array_merge(
+                    array_values($layoutTwoPalette['base']),
+                    array_values($layoutTwoPalette['wave']),
+                    array_values($layoutTwoPalette['blob'])
+                );
+
+                foreach ($layoutTwoColors as $color) {
+                    $this->assertContrast($color, $textColor, 'palette');
+                }
+            }
 
             return [
-                'background_color' => $palette['start'],
-                'text_color' => '#FFFFFF',
+                'background_color' => $layout === '2'
+                    ? $layoutTwoPalette['base']['start']
+                    : $palette['start'],
+                'text_color' => $textColor,
                 'content' => $content === [] ? null : $content,
                 'design_settings' => [
                     'palette' => $paletteKey,
+                    'system_update_layout' => $layout,
                 ],
             ];
         }
 
         if ($template === self::TEMPLATE_ANNOUNCEMENT) {
             $presetKey = (string) $validated['gradient_preset'];
-            $preset = self::ANNOUNCEMENT_GRADIENTS[$presetKey];
+            $layout = (string) ($validated['announcement_layout'] ?? '1');
+            $allAnnouncementGradients = self::ANNOUNCEMENT_GRADIENTS
+                + self::ANNOUNCEMENT_LEGACY_GRADIENTS;
 
-            $this->assertContrast($preset['start'], '#FFFFFF', 'gradient_preset');
-            $this->assertContrast($preset['end'], '#FFFFFF', 'gradient_preset');
+            $preset = $allAnnouncementGradients[$presetKey];
+            $textColor = $presetKey === 'white' ? '#111827' : '#FFFFFF';
+
+            $linePresetKey = (string) (
+                $validated['announcement_line_preset']
+                ?? self::ANNOUNCEMENT_LAYOUT_TWO_DEFAULT_LINE_COLOR
+            );
+
+            if ($layout === '1') {
+                $this->assertContrast($preset['start'], $textColor, 'gradient_preset');
+                $this->assertContrast($preset['end'], $textColor, 'gradient_preset');
+            }
 
             return [
-                'background_color' => $preset['start'],
-                'text_color' => '#FFFFFF',
+                'background_color' => $layout === '2' ? '#FAFAFA' : $preset['start'],
+                'text_color' => $layout === '2' ? '#0F172A' : $textColor,
                 'content' => $content === [] ? null : $content,
-                'design_settings' => ['gradient_preset' => $presetKey],
+                'design_settings' => [
+                    'gradient_preset' => $presetKey,
+                    'announcement_layout' => $layout,
+                    'announcement_line_preset' => $linePresetKey,
+                ],
             ];
         }
 
         if ($template === self::TEMPLATE_QUOTE_TWO) {
             $background = (string) ($validated['background_color'] ?? self::QUOTE_TWO_BACKGROUND);
             $text = (string) ($validated['text_color'] ?? self::QUOTE_TWO_TEXT);
-
-            $this->assertContrast($background, $text, 'text_color');
 
             return [
                 'background_color' => $background,
@@ -712,7 +1112,6 @@ class DashboardBannerService
                 'design_settings' => [
                     'quote2_accent_preset' => (string) $validated['quote2_accent_preset'],
                     'background_mode' => (string) $validated['background_mode'],
-                    'background_position' => (string) $validated['background_position'],
                 ],
             ];
         }
@@ -720,13 +1119,11 @@ class DashboardBannerService
         if ($template === self::TEMPLATE_QUOTE_MOTIVATION) {
             $quoteLayout = (string) $validated['quote_layout'];
             $background = (string) ($validated['background_color'] ?? (
-                $quoteLayout === '2' ? self::QUOTE_TWO_BACKGROUND : '#E0E7FF'
+                $quoteLayout === '2' ? self::QUOTE_TWO_BACKGROUND : '#D6D6D2'
             ));
             $text = (string) ($validated['text_color'] ?? (
                 $quoteLayout === '2' ? self::QUOTE_TWO_TEXT : '#1E293B'
             ));
-
-            $this->assertContrast($background, $text, 'text_color');
 
             return [
                 'background_color' => $background,
@@ -738,28 +1135,42 @@ class DashboardBannerService
                         $validated['quote2_accent_preset'] ?? self::QUOTE_TWO_DEFAULT_ACCENT
                     ),
                     'background_mode' => (string) $validated['background_mode'],
-                    'background_position' => (string) $validated['background_position'],
                 ],
             ];
         }
 
         if ($template === self::TEMPLATE_INVITATION) {
             $presetKey = (string) $validated['invitation_gradient_preset'];
-            $preset = self::INVITATION_GRADIENTS[$presetKey];
+            $preset = self::INVITATION_ALL_GRADIENTS[$presetKey];
+            $layout = (string) $validated['invitation_layout'];
 
-            $background = (string) ($validated['background_color'] ?? $preset['start']);
-            $backgroundEnd = (string) ($validated['gradient_end_color'] ?? $preset['end']);
+            if ($layout === '2') {
+                $background = (string) $preset['start'];
+                $backgroundEnd = (string) $preset['end'];
+                $textColor = $presetKey === 'layout2_black'
+                    ? '#FFFFFF'
+                    : '#111827';
 
-            $this->assertContrast($background, '#FFFFFF', 'background_color');
-            $this->assertContrast($backgroundEnd, '#FFFFFF', 'gradient_end_color');
+                $this->assertContrast($background, $textColor, 'background_color');
+            } else {
+                $background = (string) $preset['start'];
+                $backgroundEnd = (string) $preset['end'];
+                $textColor = $presetKey === 'layout2_white'
+                    ? '#111827'
+                    : '#FFFFFF';
+
+                $this->assertContrast($background, $textColor, 'background_color');
+                $this->assertContrast($backgroundEnd, $textColor, 'gradient_end_color');
+            }
 
             return [
                 'background_color' => $background,
-                'text_color' => '#FFFFFF',
+                'text_color' => $textColor,
                 'content' => $content === [] ? null : $content,
                 'design_settings' => [
                     'background_end' => $backgroundEnd,
                     'invitation_gradient_preset' => $presetKey,
+                    'invitation_layout' => $layout,
                 ],
             ];
         }
@@ -811,7 +1222,7 @@ class DashboardBannerService
     /**
      * @return array{files: array<int, UploadedFile>, remove_ids: array<int, int>}
      */
-    private function validateAttachmentsInput(array $data): array
+    private function validateAttachmentsInput(array $data, ?DashboardBanner $existingBanner = null): array
     {
         $files = $data['attachments'] ?? [];
 
@@ -844,7 +1255,13 @@ class DashboardBannerService
             static fn (int $id): bool => $id > 0
         )));
 
-        $maxAttachments = self::MAX_ATTACHMENTS;
+        $maxAttachments = in_array($data['template'] ?? null, [
+            self::TEMPLATE_INVITATION,
+            self::TEMPLATE_SYSTEM_UPDATE,
+            self::TEMPLATE_ANNOUNCEMENT,
+        ], true)
+            ? max(1, (int) $existingBanner?->attachments()->count())
+            : self::MAX_ATTACHMENTS;
 
         if (count($files) > $maxAttachments) {
             throw ValidationException::withMessages([
@@ -1096,6 +1513,12 @@ class DashboardBannerService
         return Str::limit($baseName, 180, '').'.'.$extension;
     }
 
+    private function hasUrlButtonAction(DashboardBanner $banner): bool
+    {
+        return $banner->button_action === 'url'
+            || ($banner->button_action === null && filled($banner->button_url));
+    }
+
     /**
      * @param  array<string, mixed>  $validated
      * @param  array<int, int>  $removeIds
@@ -1180,92 +1603,6 @@ class DashboardBannerService
             'button_url' => null,
             'button_action' => 'attachments',
         ];
-    }
-
-    /**
-     * Aksi unduh Pengumuman bersifat independen dari tombol utama: aksi ini
-     * selalu menunjuk satu lampiran spesifik milik banner. Pemilih dapat
-     * menunjuk lampiran tersimpan (download_attachment_id) atau file baru
-     * pada urutan unggahan yang sama (download_attachment_index).
-     *
-     * @param  array<string, mixed>  $validated
-     * @param  array<int, int>  $removeIds
-     * @return array{existing_id: int|null, new_index: int|null}
-     */
-    private function resolveDownloadAttachment(
-        array $validated,
-        ?DashboardBanner $banner,
-        array $removeIds,
-        int $newAttachmentCount
-    ): array {
-        $existingId = isset($validated['download_attachment_id'])
-            ? (int) $validated['download_attachment_id']
-            : null;
-        $newIndex = isset($validated['download_attachment_index'])
-            ? (int) $validated['download_attachment_index']
-            : null;
-
-        if ($existingId !== null && $newIndex !== null) {
-            throw ValidationException::withMessages([
-                'download_attachment_id' => 'Pilih satu file laporan untuk aksi unduh.',
-            ]);
-        }
-
-        if ($existingId !== null) {
-            $isUsable = $banner !== null
-                && $banner->attachments()
-                    ->whereKey($existingId)
-                    ->whereNotIn('id', $removeIds)
-                    ->exists();
-
-            if (! $isUsable) {
-                throw ValidationException::withMessages([
-                    'download_attachment_id' => 'File laporan untuk aksi unduh tidak ditemukan atau sudah dihapus. Pilih file lain.',
-                ]);
-            }
-
-            return ['existing_id' => $existingId, 'new_index' => null];
-        }
-
-        if ($newIndex !== null) {
-            if ($newIndex < 0 || $newIndex >= $newAttachmentCount) {
-                throw ValidationException::withMessages([
-                    'download_attachment_index' => 'File laporan baru untuk aksi unduh tidak ditemukan. Pilih ulang file laporan.',
-                ]);
-            }
-
-            return ['existing_id' => null, 'new_index' => $newIndex];
-        }
-
-        throw ValidationException::withMessages([
-            'download_attachment_id' => 'Pilih file laporan untuk aksi unduh.',
-        ]);
-    }
-
-    /**
-     * @param  array<string, mixed>|null  $presentationDesign
-     * @param  array{existing_id: int|null, new_index: int|null}|null  $download
-     * @param  array<int, DashboardBannerAttachment>  $createdAttachments
-     * @return array<string, mixed>|null
-     */
-    private function designSettingsWithDownloadAttachment(
-        ?array $presentationDesign,
-        ?array $download,
-        array $createdAttachments
-    ): ?array {
-        if ($download === null) {
-            return $presentationDesign;
-        }
-
-        $downloadAttachmentId = $download['existing_id']
-            ?? (($createdAttachments[$download['new_index']] ?? null)?->id);
-
-        $design = $presentationDesign ?? [];
-        $design['download_attachment_id'] = $downloadAttachmentId !== null
-            ? (int) $downloadAttachmentId
-            : null;
-
-        return $design;
     }
 
     /**
@@ -1357,6 +1694,13 @@ class DashboardBannerService
         );
 
         $validated = $this->validateContent($data);
+
+        if (in_array($validated['template'], [
+            self::TEMPLATE_INVITATION,
+            self::TEMPLATE_SYSTEM_UPDATE,
+        ], true)) {
+            $validated['description'] = null;
+        }
         $presentation = $this->resolvePresentation($validated);
         $attachmentInput = $this->validateAttachmentsInput($data);
 
@@ -1366,15 +1710,6 @@ class DashboardBannerService
             [],
             count($attachmentInput['files'])
         );
-
-        $download = $validated['template'] === self::TEMPLATE_ANNOUNCEMENT
-            ? $this->resolveDownloadAttachment(
-                $validated,
-                null,
-                [],
-                count($attachmentInput['files'])
-            )
-            : null;
 
         $supportsQuoteMedia = in_array(
             $validated['template'],
@@ -1421,7 +1756,6 @@ class DashboardBannerService
                 $presentation,
                 $button,
                 $storedAttachments,
-                $download,
                 $storedMediaImage,
                 $storedMediaAudio
             ): DashboardBanner {
@@ -1491,11 +1825,7 @@ class DashboardBannerService
                     ]);
                 }
 
-                $designSettings = $this->designSettingsWithDownloadAttachment(
-                    $presentation['design_settings'],
-                    $download,
-                    $createdAttachments
-                );
+                $designSettings = $presentation['design_settings'];
 
                 if (in_array(
                     $validated['template'],
@@ -1558,13 +1888,28 @@ class DashboardBannerService
             is_array($data['audiences'] ?? null) ? $data['audiences'] : []
         );
 
-        $validated = $this->validateContent($data);
+        $validated = $this->validateContent($data, $banner);
+
+        if (in_array($validated['template'], [
+            self::TEMPLATE_INVITATION,
+            self::TEMPLATE_SYSTEM_UPDATE,
+        ], true)) {
+            $validated['description'] = $banner->template === $validated['template']
+                ? $banner->description
+                : null;
+        }
         $presentation = $this->resolvePresentation($validated);
-        $attachmentInput = $this->validateAttachmentsInput($data);
+        $attachmentInput = $this->validateAttachmentsInput($data, $banner);
+
+        $isLegacyInvitationUrlWithAttachments = $validated['template'] === self::TEMPLATE_INVITATION
+            && $banner->template === self::TEMPLATE_INVITATION
+            && $this->hasUrlButtonAction($banner)
+            && $banner->attachments()->exists();
 
         if (
             $validated['template'] === self::TEMPLATE_INVITATION
             && ($validated['button_action'] ?? null) === 'url'
+            && ! $isLegacyInvitationUrlWithAttachments
         ) {
             $existingAttachmentIds = $banner->attachments()
                 ->pluck('id')
@@ -1585,8 +1930,9 @@ class DashboardBannerService
         $maxAttachments = in_array($validated['template'], [
             self::TEMPLATE_INVITATION,
             self::TEMPLATE_SYSTEM_UPDATE,
+            self::TEMPLATE_ANNOUNCEMENT,
         ], true)
-            ? 1
+            ? max(1, $banner->attachments()->count())
             : self::MAX_ATTACHMENTS;
 
         if ($remainingAttachmentCount + count($attachmentInput['files']) > $maxAttachments) {
@@ -1601,15 +1947,6 @@ class DashboardBannerService
             $attachmentInput['remove_ids'],
             count($attachmentInput['files'])
         );
-
-        $download = $validated['template'] === self::TEMPLATE_ANNOUNCEMENT
-            ? $this->resolveDownloadAttachment(
-                $validated,
-                $banner,
-                $attachmentInput['remove_ids'],
-                count($attachmentInput['files'])
-            )
-            : null;
 
         $supportsQuoteMedia = in_array(
             $validated['template'],
@@ -1674,7 +2011,6 @@ class DashboardBannerService
                 $attachmentInput,
                 $button,
                 $storedAttachments,
-                $download,
                 $media,
                 $storedMediaImage,
                 $storedMediaAudio,
@@ -1784,11 +2120,7 @@ class DashboardBannerService
 
                 $lockedBanner->save();
 
-                $designSettings = $this->designSettingsWithDownloadAttachment(
-                    $presentation['design_settings'],
-                    $download,
-                    $createdAttachments
-                );
+                $designSettings = $presentation['design_settings'];
 
                 if (in_array(
                     $validated['template'],
@@ -2033,5 +2365,58 @@ class DashboardBannerService
         if ($mediaPaths !== []) {
             Storage::disk('local')->delete($mediaPaths);
         }
+    }
+
+    public function deleteExpired(DashboardBanner $banner, \DateTimeInterface $now): bool
+    {
+        $result = DB::transaction(function () use ($banner, $now): ?array {
+            $lockedBanner = DashboardBanner::query()
+                ->with('attachments')
+                ->lockForUpdate()
+                ->find($banner->id);
+
+            if (
+                $lockedBanner === null
+                || $lockedBanner->ends_at === null
+                || $lockedBanner->ends_at->gt($now)
+            ) {
+                return null;
+            }
+
+            $paths = array_filter([
+                $lockedBanner->image_path,
+                $lockedBanner->audio_path,
+            ]);
+
+            $paths = array_merge(
+                $paths,
+                $lockedBanner->attachments->pluck('file_path')->all()
+            );
+
+            activity('dashboard-banner')
+                ->performedOn($lockedBanner)
+                ->withProperties([
+                    'action' => 'expired_deleted',
+                    'owner_user_id' => $lockedBanner->owner_user_id,
+                    'is_active' => $lockedBanner->is_active,
+                    'ends_at' => $lockedBanner->ends_at->toIso8601String(),
+                    'attachment_count' => $lockedBanner->attachments->count(),
+                ])
+                ->log('Banner dashboard dihapus otomatis karena masa tayang berakhir.');
+
+            $lockedBanner->delete();
+
+            return $this->deletableStoragePaths($paths);
+        });
+
+        if ($result === null) {
+            return false;
+        }
+
+        if ($result !== []) {
+            Storage::disk('local')->delete($result);
+        }
+
+        return true;
     }
 }

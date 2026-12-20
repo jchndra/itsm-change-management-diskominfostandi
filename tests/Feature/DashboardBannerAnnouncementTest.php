@@ -57,23 +57,21 @@ function announcementBannerData(array $overrides = []): array
         'title' => 'Tingkat Keberhasilan Implementasi Mencapai 98%.',
         'description' => null,
         'button_text' => 'Lihat Laporan SLA',
-        'button_action' => 'url',
-        'button_url' => 'https://diskominfostandi.example.com/laporan-sla',
+        'button_action' => 'attachments',
+        'button_url' => null,
         'highlight_text' => null,
         'quote_text' => null,
-        'background_color' => '#4338CA',
-        'text_color' => '#FFFFFF',
-        'gradient_preset' => 'purple_blue',
+        'background_color' => '#FAFAFA',
+        'text_color' => '#111827',
+        'gradient_preset' => 'white',
         'gradient_end_color' => null,
         'palette' => null,
         'starts_at' => null,
         'ends_at' => null,
         'position' => 0,
         'audiences' => ['pemohon'],
-        'content' => [
-            'download_label' => 'Unduh PDF',
-        ],
-        'download_attachment_index' => 0,
+        'content' => [],
+
         'attachments' => [announcementPdf()],
     ], $overrides);
 }
@@ -89,6 +87,52 @@ function announcementValidationErrors(callable $callback): array
     return [];
 }
 
+test('Palet Pengumuman Layout 1 dimulai Putih lalu Hitam dan default Putih', function () {
+    expect(array_keys(DashboardBannerService::ANNOUNCEMENT_GRADIENTS))
+        ->toBe(['white', 'black', 'indigo_sky', 'blue_violet', 'magenta_violet'])
+        ->and(DashboardBannerService::ANNOUNCEMENT_DEFAULT_GRADIENT)
+        ->toBe('white');
+
+    $service = app(DashboardBannerService::class);
+    $manager = announcementManager();
+
+    $whiteBanner = $service->create($manager, announcementBannerData([
+        'announcement_layout' => '1',
+        'gradient_preset' => null,
+    ]));
+
+    $white = DashboardBanner::with('detail')->findOrFail($whiteBanner->id);
+
+    expect($white->background_color)->toBe('#FAFAFA')
+        ->and($white->text_color)->toBe('#111827')
+        ->and($white->detail->design_settings['gradient_preset'])->toBe('white');
+
+    $blackBanner = $service->create($manager, announcementBannerData([
+        'announcement_layout' => '1',
+        'gradient_preset' => 'black',
+    ]));
+
+    $black = DashboardBanner::with('detail')->findOrFail($blackBanner->id);
+
+    expect($black->background_color)->toBe('#1A0C13')
+        ->and($black->text_color)->toBe('#FFFFFF')
+        ->and($black->detail->design_settings['gradient_preset'])->toBe('black');
+});
+
+test('Form Pengumuman menggunakan Putih sebagai default dan dapat memilih Hitam', function () {
+    $manager = announcementManager();
+
+    Livewire::actingAs($manager)
+        ->test(Index::class)
+        ->call('createBanner')
+        ->set('template', 'announcement')
+        ->assertSet('gradient_preset', 'white')
+        ->assertSet('background_color', '#FAFAFA')
+        ->assertSet('text_color', '#111827')
+        ->set('gradient_preset', 'black')
+        ->assertSet('background_color', '#1A0C13')
+        ->assertSet('text_color', '#FFFFFF');
+});
 test('Template Pengumuman dapat dibuat dan detail tersimpan', function () {
     $banner = app(DashboardBannerService::class)->create(
         announcementManager(),
@@ -100,11 +144,8 @@ test('Template Pengumuman dapat dibuat dan detail tersimpan', function () {
     expect($fresh->template)->toBe('announcement')
         ->and($fresh->label)->toBe('PENGUMUMAN')
         ->and($fresh->title)->toBe('Tingkat Keberhasilan Implementasi Mencapai 98%.')
-        ->and($fresh->background_color)->toBe('#4338CA')
-        ->and($fresh->detail->content['download_label'])->toBe('Unduh PDF')
-        ->and($fresh->detail->design_settings['gradient_preset'])->toBe('purple_blue')
-        ->and($fresh->detail->design_settings['download_attachment_id'])
-        ->toBe($fresh->attachments->first()->id);
+        ->and($fresh->background_color)->toBe('#FAFAFA')
+        ->and($fresh->detail->design_settings['gradient_preset'])->toBe('white');
 
     Storage::disk('local')->assertExists($fresh->attachments->first()->file_path);
     Storage::disk('public')->assertMissing($fresh->attachments->first()->file_path);
@@ -115,18 +156,11 @@ test('Field wajib Pengumuman divalidasi', function () {
     $manager = announcementManager();
 
     $cases = [
-        'label' => ['label' => null],
         'title' => ['title' => ''],
         'button_text' => ['button_text' => null],
         'button_action' => ['button_action' => null, 'button_url' => null],
         'gradient_preset' => ['gradient_preset' => 'tidak-valid'],
-        'content.download_label' => [
-            'content' => ['download_label' => null],
-        ],
-        'download_attachment_id' => [
-            'download_attachment_index' => null,
-            'attachments' => [],
-        ],
+
         'button_url' => ['button_url' => 'javascript:alert(1)'],
     ];
 
@@ -139,36 +173,54 @@ test('Field wajib Pengumuman divalidasi', function () {
     }
 });
 
-test('Dua aksi Pengumuman memiliki tujuan independen', function () {
+test('Label Pengumuman otomatis ditetapkan untuk kedua layout', function () {
     $service = app(DashboardBannerService::class);
     $manager = announcementManager();
 
-    $urlBanner = $service->create($manager, announcementBannerData([
-        'title' => 'Pencapaian Akses Layanan Mencapai 97%.',
+    foreach (['1', '2'] as $layout) {
+        $data = announcementBannerData([
+            'announcement_layout' => $layout,
+            'title' => 'Pengujian label otomatis Layout '.$layout,
+        ]);
+
+        unset($data['label']);
+
+        $banner = $service->create($manager, $data);
+
+        expect($banner->label)->toBe('PENGUMUMAN');
+    }
+});
+
+test('Tombol utama Pengumuman memakai satu lampiran tanpa target unduhan khusus', function () {
+    $service = app(DashboardBannerService::class);
+    $manager = announcementManager();
+
+    $banner = $service->create($manager, announcementBannerData([
+        'attachments' => [announcementPdf('laporan-sla.pdf')],
     ]));
 
-    expect($urlBanner->button_action)->toBe('url')
-        ->and($urlBanner->button_url)->toBe('https://diskominfostandi.example.com/laporan-sla')
-        ->and($urlBanner->detail->design_settings['download_attachment_id'])
-        ->toBe($urlBanner->attachments->first()->id);
+    $fresh = DashboardBanner::with(['detail', 'attachments'])->findOrFail($banner->id);
 
-    $attachmentsBanner = $service->create($manager, announcementBannerData([
-        'title' => 'Pencapaian Kepuasan Pengguna Mencapai 96%.',
-        'button_action' => 'attachments',
-        'button_url' => null,
-        'attachments' => [
-            announcementPdf('ringkasan.pdf'),
-            announcementPdf('laporan-sla-lengkap.pdf'),
-        ],
-        'download_attachment_index' => 1,
-    ]));
+    expect($fresh->button_action)->toBe('attachments')
+        ->and($fresh->button_url)->toBeNull()
+        ->and($fresh->attachments)->toHaveCount(1)
+        ->and($fresh->attachments->first()->original_name)->toBe('laporan-sla.pdf');
+});
 
-    $secondAttachment = $attachmentsBanner->attachments->get(1);
+test('Pengumuman menolak lebih dari satu lampiran saat dibuat', function () {
+    $service = app(DashboardBannerService::class);
+    $manager = announcementManager();
 
-    expect($attachmentsBanner->button_action)->toBe('attachments')
-        ->and($attachmentsBanner->button_url)->toBeNull()
-        ->and($attachmentsBanner->detail->design_settings['download_attachment_id'])
-        ->toBe($secondAttachment->id);
+    $errors = announcementValidationErrors(
+        fn () => $service->create($manager, announcementBannerData([
+            'attachments' => [
+                announcementPdf('pertama.pdf'),
+                announcementPdf('kedua.pdf'),
+            ],
+        ]))
+    );
+
+    expect($errors)->toHaveKey('attachments');
 });
 
 test('Pemilik Tim Rilis dapat preview lampiran banner miliknya sebelum aktif', function () {
@@ -302,7 +354,7 @@ test('Pengguna yang tidak berhak tidak dapat mengakses lampiran Pengumuman', fun
         ->assertNotFound();
 });
 
-test('Dashboard menampilkan Pengumuman dengan kedua aksi', function () {
+test('Dashboard menampilkan Pengumuman dengan satu lampiran melalui tombol utama', function () {
     $service = app(DashboardBannerService::class);
     $manager = announcementManager();
 
@@ -311,16 +363,15 @@ test('Dashboard menampilkan Pengumuman dengan kedua aksi', function () {
         'button_url' => null,
         'attachments' => [
             announcementPdf('ringkasan.pdf'),
-            announcementPdf('laporan-sla-lengkap.pdf'),
         ],
-        'download_attachment_index' => 1,
     ]));
+
     $service->activate($manager, $banner);
 
     $requester = User::factory()->create();
     $requester->assignRole('Pemohon');
 
-    $downloadAttachment = $banner->attachments->get(1);
+    $attachment = $banner->attachments->first();
 
     $this->actingAs($requester)
         ->get(route('requester.dashboard'))
@@ -328,59 +379,55 @@ test('Dashboard menampilkan Pengumuman dengan kedua aksi', function () {
         ->assertSee('PENGUMUMAN')
         ->assertSee('Tingkat Keberhasilan Implementasi Mencapai 98%.')
         ->assertSee('Lihat Laporan SLA')
-        ->assertSee('Unduh PDF')
-        ->assertSee('#4338CA', false)
+        ->assertSee('ringkasan.pdf')
+        ->assertSee('Unduh')
         ->assertSee(route('dashboard-banners.attachments.show', [
             'banner' => $banner->id,
-            'attachment' => $downloadAttachment->id,
+            'attachment' => $attachment->id,
             'download' => 1,
         ]), false);
 });
 
-test('Update Pengumuman dapat mengganti file unduhan dan menolak penghapusan target', function () {
+test('Update Pengumuman dapat mengganti satu lampiran', function () {
     $service = app(DashboardBannerService::class);
     $manager = announcementManager();
 
     $banner = $service->create($manager, announcementBannerData([
-        'attachments' => [
-            announcementPdf('pertama.pdf'),
-            announcementPdf('kedua.pdf'),
-        ],
-        'download_attachment_index' => 1,
+        'attachments' => [announcementPdf('pertama.pdf')],
     ]));
 
-    $downloadId = $banner->detail->design_settings['download_attachment_id'];
+    $oldAttachment = $banner->attachments->first();
 
-    $errors = announcementValidationErrors(fn () => $service->update(
-        $manager,
-        $banner,
-        announcementBannerData([
-            'download_attachment_index' => null,
-            'download_attachment_id' => $downloadId,
-            'remove_attachment_ids' => [$downloadId],
-            'attachments' => [],
-        ])
-    ));
-
-    expect($errors)->toHaveKey('download_attachment_id');
-
-    $updated = $service->update($manager, $banner, announcementBannerData([
-        'button_action' => 'attachments',
-        'button_url' => null,
-        'download_attachment_index' => 0,
-        'download_attachment_id' => null,
+    $service->update($manager, $banner, announcementBannerData([
+        'remove_attachment_ids' => [$oldAttachment->id],
         'attachments' => [announcementPdf('pengganti.pdf')],
     ]));
 
-    $replacement = $updated->attachments
-        ->firstWhere('original_name', 'pengganti.pdf');
+    $fresh = DashboardBanner::with(['detail', 'attachments'])->findOrFail($banner->id);
 
-    expect($replacement)->not->toBeNull()
-        ->and($updated->detail->design_settings['download_attachment_id'])
-        ->toBe($replacement->id);
+    expect($fresh->attachments->pluck('original_name')->all())
+        ->toBe(['pengganti.pdf']);
 });
 
-test('Form Pengumuman membuat banner dengan dua aksi independen', function () {
+test('Update Pengumuman menolak lampiran kedua jika file lama tidak dihapus', function () {
+    $service = app(DashboardBannerService::class);
+    $manager = announcementManager();
+
+    $banner = $service->create($manager, announcementBannerData([
+        'attachments' => [announcementPdf('pertama.pdf')],
+    ]));
+
+    $errors = announcementValidationErrors(
+        fn () => $service->update($manager, $banner, announcementBannerData([
+            'attachments' => [announcementPdf('kedua.pdf')],
+        ]))
+    );
+
+    expect($errors)->toHaveKey('attachments')
+        ->and($banner->fresh()->attachments()->count())->toBe(1);
+});
+
+test('Form Pengumuman membuat banner dengan tombol utama dan lampiran', function () {
     $manager = announcementManager();
 
     Livewire::actingAs($manager)
@@ -388,27 +435,27 @@ test('Form Pengumuman membuat banner dengan dua aksi independen', function () {
         ->call('createBanner')
         ->set('template', 'announcement')
         ->assertSet('label', 'PENGUMUMAN')
-        ->assertSet('button_text', 'Lihat Laporan SLA')
-        ->assertSet('button_action', 'url')
-        ->assertSet('content.download_label', 'Unduh PDF')
+        ->assertSet('button_text', null)
+        ->assertSet('button_action', 'attachments')
+        ->assertDontSee('Aksi Unduh Laporan')
+        ->assertDontSee('Label aksi unduh')
+        ->set('button_text', 'Lihat Lampiran')
         ->set('title', 'Tingkat Keberhasilan Implementasi Mencapai 98%.')
-        ->set('button_url', 'https://diskominfostandi.example.com/laporan-sla')
         ->set('attachments', [announcementPdf('laporan-sla.pdf')])
-        ->set('download_target', 'new-0')
         ->set('audiences', ['pemohon'])
         ->call('saveBanner')
         ->assertHasNoErrors()
         ->assertSet('showForm', false);
 
-    $banner = DashboardBanner::query()
+    $banner = DashboardBanner::with(['detail', 'attachments'])
         ->where('template', 'announcement')
         ->where('title', 'Tingkat Keberhasilan Implementasi Mencapai 98%.')
         ->firstOrFail();
 
-    expect($banner->button_action)->toBe('url')
-        ->and($banner->detail->design_settings['download_attachment_id'])
-        ->toBe($banner->attachments->first()->id)
-        ->and($banner->detail->design_settings['gradient_preset'])->toBe('purple_blue');
+    expect($banner->button_action)->toBe('attachments')
+        ->and($banner->button_url)->toBeNull()
+        ->and($banner->attachments)->toHaveCount(1)
+        ->and($banner->detail->design_settings['gradient_preset'])->toBe('white');
 });
 
 test('Preview form Pengumuman memakai renderer Pengumuman', function () {
@@ -420,9 +467,202 @@ test('Preview form Pengumuman memakai renderer Pengumuman', function () {
         ->set('template', 'announcement')
         ->set('title', 'Tingkat Keberhasilan Implementasi Mencapai 98%.')
         ->assertSee('Tingkat Keberhasilan Implementasi Mencapai 98%.')
-        ->assertSee('Lihat Laporan SLA')
-        ->assertSee('Unduh PDF')
-        ->assertSee('#4338CA', false);
+        ->assertSee('Lihat Lampiran')
+        ->assertDontSee('Unduh PDF')
+        ->assertSee('#FAFAFA', false)
+        ->assertSee('#111827', false)
+        ->assertSee('bg-slate-900', false);
+});
+
+test('Layout 2 Pengumuman tersimpan dan tetap terpilih saat diedit', function () {
+    $manager = announcementManager();
+
+    $banner = app(DashboardBannerService::class)->create(
+        $manager,
+        announcementBannerData([
+            'announcement_layout' => '2',
+            'announcement_line_preset' => 'purple',
+        ])
+    );
+
+    $fresh = DashboardBanner::with('detail')->findOrFail($banner->id);
+
+    expect($fresh->background_color)->toBe('#FAFAFA')
+        ->and($fresh->text_color)->toBe('#0F172A')
+        ->and($fresh->detail->design_settings['announcement_layout'])->toBe('2')
+        ->and($fresh->detail->design_settings['announcement_line_preset'])->toBe('purple');
+
+    Livewire::actingAs($manager)
+        ->test(Index::class)
+        ->call('editBanner', $fresh->id)
+        ->assertSet('announcement_layout', '2')
+        ->assertSet('announcement_line_preset', 'purple')
+        ->assertSet('template', 'announcement');
+});
+
+test('Preview Pengumuman Layout 2 merender ornamen pita dan warna putih', function () {
+    $manager = announcementManager();
+
+    Livewire::actingAs($manager)
+        ->test(Index::class)
+        ->call('createBanner')
+        ->set('template', 'announcement')
+        ->set('announcement_layout', '2')
+        ->set('title', 'Pengumuman Layout Dua')
+        ->assertSee('Pengumuman Layout Dua')
+        ->assertSee('M -30 260', false)
+        ->assertSee('#f2f4f7', false)
+        ->assertSee('#FAFAFA', false)
+        ->assertSee('#0F172A', false)
+        ->assertSee('Lihat Lampiran')
+        ->assertDontSee('Unduh PDF');
+});
+test('Preview Pengumuman Layout 2 mengikuti warna ornamen yang dipilih tanpa mengubah latar putih', function () {
+    $manager = announcementManager();
+
+    Livewire::actingAs($manager)
+        ->test(Index::class)
+        ->call('createBanner')
+        ->set('template', 'announcement')
+        ->set('announcement_layout', '2')
+        ->set('announcement_line_preset', 'purple')
+        ->set('title', 'Preview Warna Ornamen')
+        ->assertSee('Warna garis ornamen pita')
+        ->assertSee('stroke="#DDD6FE"', false)
+        ->assertSee('background-color: #FAFAFA', false)
+        ->assertSee('color: #0F172A', false);
+});
+
+test('Warna garis lama Pengumuman Layout 2 tetap dikenali saat diedit', function () {
+    $manager = announcementManager();
+
+    foreach ([
+        'indigo' => '#C7D2FE',
+        'magenta' => '#F5D0FE',
+    ] as $preset => $hex) {
+        $banner = DashboardBanner::create([
+            'template' => 'announcement',
+            'label' => 'PENGUMUMAN',
+            'title' => 'Pengumuman Lama '.$preset,
+            'description' => null,
+            'button_text' => 'Lihat Lampiran',
+            'button_action' => 'attachments',
+            'button_url' => null,
+            'background_color' => '#FAFAFA',
+            'text_color' => '#0F172A',
+            'starts_at' => null,
+            'ends_at' => null,
+            'position' => 0,
+            'is_active' => false,
+            'created_by' => $manager->id,
+            'updated_by' => $manager->id,
+        ]);
+
+        $banner->targets()->create(['audience' => 'pemohon']);
+        $banner->detail()->create([
+            'content' => null,
+            'design_settings' => [
+                'gradient_preset' => 'white',
+                'announcement_layout' => '2',
+                'announcement_line_preset' => $preset,
+            ],
+        ]);
+
+        $fresh = $banner->fresh(['detail']);
+
+        expect($fresh->detail->design_settings['announcement_line_preset'])
+            ->toBe($preset);
+
+        Livewire::actingAs($manager)
+            ->test(Index::class)
+            ->call('editBanner', $fresh->id)
+            ->assertSet('announcement_line_preset', $preset)
+            ->assertSee('Banner ini memakai warna ornamen lama.', false)
+            ->assertSee('stroke="'.$hex.'"', false);
+    }
+});
+
+test('Pengumuman baru menolak gradasi dan warna ornamen lama', function () {
+    $service = app(DashboardBannerService::class);
+    $manager = announcementManager();
+
+    foreach (array_keys(DashboardBannerService::ANNOUNCEMENT_LEGACY_GRADIENTS) as $preset) {
+        $errors = announcementValidationErrors(
+            fn () => $service->create($manager, announcementBannerData([
+                'gradient_preset' => $preset,
+            ]))
+        );
+
+        expect($errors)->toHaveKey('gradient_preset');
+    }
+
+    foreach (array_keys(DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_LEGACY_LINE_COLORS) as $preset) {
+        $errors = announcementValidationErrors(
+            fn () => $service->create($manager, announcementBannerData([
+                'announcement_layout' => '2',
+                'announcement_line_preset' => $preset,
+            ]))
+        );
+
+        expect($errors)->toHaveKey('announcement_line_preset');
+    }
+
+    expect(DashboardBanner::query()->count())->toBe(0);
+});
+
+test('Pengumuman lama mempertahankan gradasi, warna ornamen, dan tautan saat diedit', function () {
+    $manager = announcementManager();
+
+    $legacyBanner = DashboardBanner::create([
+        'template' => 'announcement',
+        'label' => 'PENGUMUMAN',
+        'title' => 'Pengumuman Lama',
+        'description' => null,
+        'button_text' => 'Lihat Lampiran',
+        'button_action' => null,
+        'button_url' => 'https://diskominfostandi.example.com/pengumuman-lama',
+        'background_color' => '#FAFAFA',
+        'text_color' => '#0F172A',
+        'starts_at' => null,
+        'ends_at' => null,
+        'position' => 0,
+        'is_active' => false,
+        'created_by' => $manager->id,
+        'updated_by' => $manager->id,
+    ]);
+
+    $legacyBanner->targets()->create(['audience' => 'pemohon']);
+    $legacyBanner->detail()->create([
+        'content' => null,
+        'design_settings' => [
+            'gradient_preset' => 'purple_blue',
+            'announcement_layout' => '2',
+            'announcement_line_preset' => 'indigo',
+        ],
+    ]);
+
+    Livewire::actingAs($manager)
+        ->test(Index::class)
+        ->call('editBanner', $legacyBanner->id)
+        ->assertSet('gradient_preset', 'purple_blue')
+        ->assertSet('announcement_line_preset', 'indigo')
+        ->assertSet('button_action', 'url')
+        ->assertSee('Banner ini memakai gradasi pengumuman lama.', false)
+        ->assertSee('Banner ini memakai warna ornamen lama.', false)
+        ->assertSee('Banner lama ini memakai tombol tautan eksternal.', false)
+        ->assertSee('stroke="#C7D2FE"', false)
+        ->call('saveBanner')
+        ->assertHasNoErrors();
+
+    $updated = DashboardBanner::with('detail')->findOrFail($legacyBanner->id);
+
+    expect($updated->detail->design_settings['gradient_preset'])->toBe('purple_blue')
+        ->and($updated->detail->design_settings['announcement_layout'])->toBe('2')
+        ->and($updated->detail->design_settings['announcement_line_preset'])->toBe('indigo')
+        ->and($updated->background_color)->toBe('#FAFAFA')
+        ->and($updated->text_color)->toBe('#0F172A')
+        ->and($updated->button_action)->toBe('url')
+        ->and($updated->button_url)->toBe('https://diskominfostandi.example.com/pengumuman-lama');
 });
 
 test('Template invitation dan system update tetap dapat dibuat', function () {
@@ -457,8 +697,9 @@ test('Template invitation dan system update tetap dapat dibuat', function () {
         'title' => 'Pembaruan Portal Layanan',
         'description' => 'Portal layanan diperbarui dengan antarmuka baru.',
         'button_text' => 'Lihat Detail',
-        'button_action' => 'url',
-        'button_url' => 'https://diskominfostandi.example.com/catatan-rilis',
+        'button_action' => 'attachments',
+        'button_url' => null,
+        'attachments' => [announcementPdf('catatan-rilis.pdf')],
         'highlight_text' => null,
         'quote_text' => null,
         'background_color' => '#0B2A5B',
@@ -473,7 +714,9 @@ test('Template invitation dan system update tetap dapat dibuat', function () {
     ]);
 
     expect($invitation->template)->toBe('invitation')
+        ->and($invitation->description)->toBeNull()
         ->and($invitation->detail->content['letter_number'])->toBe('005/UND/12/2026')
         ->and($systemUpdate->template)->toBe('system_update')
+        ->and($systemUpdate->description)->toBeNull()
         ->and($systemUpdate->detail->design_settings['palette'])->toBe('blue');
 });

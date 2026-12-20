@@ -7,6 +7,12 @@
             'change_manager' => 'Change Manager',
         ];
 
+        $pageEyebrows = [
+            'pemohon' => 'Pengajuan RFC',
+            'release_team' => 'Penugasan RFC',
+            'change_manager' => 'Manajemen RFC',
+        ];
+
         $heroTitles = [
             'pemohon' => 'RFC Saya',
             'admin' => 'Daftar Permintaan Perubahan',
@@ -54,13 +60,12 @@
                 ? ['property' => 'statusGroupFilter', 'label' => 'Grup', 'value' => $groups->get($statusGroupFilter, $statusGroupFilter)]
                 : null,
             filled($statusFilter)
-                ? ['property' => 'statusFilter', 'label' => 'Status', 'value' => $statuses->get($statusFilter, $statusFilter)]
-                : null,
-            ! empty($statusSetFilter)
                 ? [
-                    'property' => 'statusSetFilter',
+                    'property' => 'statusFilter',
                     'label' => 'Status',
-                    'value' => collect($statusSetFilter)
+                    'value' => collect(explode(',', $statusFilter))
+                        ->map(fn ($status) => trim($status))
+                        ->filter()
                         ->map(fn ($status) => $statuses->get($status, $status))
                         ->implode(', '),
                 ]
@@ -87,14 +92,32 @@
         $statusPercent = fn (int $value): float => $totalRfc > 0 ? ($value / $totalRfc) * 100 : 0.0;
     @endphp
 
-    {{-- Banner halaman --}}
-    <x-dashboard.hero-banner class="dashboard-rise" :title="$heroTitles[$roleView] ?? 'Daftar Permintaan Perubahan'"
-        :user-name="auth()->user()->name" :role-label="$roleLabels[$roleView] ?? 'Pengguna'"
-        :description="$heroQuotes[$roleView] ?? $heroQuotes['change_manager']" :show-meta="false">
+    {{-- Header halaman --}}
+    <x-ui.page-header class="dashboard-rise" :eyebrow="$pageEyebrows[$roleView] ?? 'Manajemen Perubahan'"
+        :title="$heroTitles[$roleView] ?? 'Daftar Permintaan Perubahan'"
+        :description="$heroQuotes[$roleView] ?? $heroQuotes['change_manager']"
+        icon-tone="navy">
+        <x-slot:icon>
+            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                @if ($roleView === 'pemohon')
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                        d="M14 3v4a1 1 0 0 0 1 1h4M6 3h8l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                        d="M9 12h6M9 16h4" />
+                @elseif ($roleView === 'release_team')
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                        d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                @else
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                        d="M8.25 6.75h9M8.25 12h9M8.25 17.25h9M4.5 6.75h.008v.008H4.5V6.75Zm0 5.25h.008v.008H4.5V12Zm0 5.25h.008v.008H4.5v-.008Z" />
+                @endif
+            </svg>
+        </x-slot:icon>
+
         @if ($roleView === 'pemohon')
             <x-slot:actions>
                 <a href="{{ route('change-requests.create') }}"
-                    class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#08294a] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-blue-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-300/40">
+                    class="inline-flex items-center gap-2 rounded-xl bg-[#08294a] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#0b355d] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                     </svg>
@@ -102,7 +125,7 @@
                 </a>
             </x-slot:actions>
         @endif
-    </x-dashboard.hero-banner>
+    </x-ui.page-header>
 
     {{-- Notifikasi status --}}
     @if ($statusMessage)
@@ -833,6 +856,11 @@
                         <select id="filter-status" wire:model.live="statusFilter"
                             class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-100">
                             <option value="">Semua status</option>
+                            @if (str_contains($statusFilter, ','))
+                                <option value="{{ $statusFilter }}">
+                                    {{ collect(explode(',', $statusFilter))->map(fn ($value) => $statuses[$value] ?? $value)->implode(', ') }}
+                                </option>
+                            @endif
                             @foreach ($statuses as $value => $label)
                                 <option value="{{ $value }}">{{ $label }}</option>
                             @endforeach

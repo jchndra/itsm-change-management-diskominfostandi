@@ -39,7 +39,7 @@ class RfcExportService
                         ->orWhere('ticket_number', 'like', $term);
                 });
             })
-            ->when($filters['status'] !== '', fn (Builder $query) => $query->where('status', $filters['status']))
+            ->when($filters['statuses'] !== [], fn (Builder $query) => $query->whereIn('status', $filters['statuses']))
             ->when($filters['status_group'] !== '', fn (Builder $query) => $query->inStatusGroup($filters['status_group']))
             ->when($filters['change_type'] !== '', fn (Builder $query) => $query->where('change_type', $filters['change_type']))
             ->when($filters['application_id'] !== null, fn (Builder $query) => $query->where('application_id', $filters['application_id']))
@@ -148,7 +148,7 @@ class RfcExportService
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{q: string, status: string, status_group: string, change_type: string, application_id: int|null, opd_id: int|null, from: string, to: string, basis: string}
+     * @return array{q: string, status: string, statuses: array<int, string>, status_group: string, change_type: string, application_id: int|null, opd_id: int|null, from: string, to: string, basis: string}
      */
     public function normalizeFilters(array $filters): array
     {
@@ -164,9 +164,24 @@ class RfcExportService
             'basis' => trim((string) ($filters['basis'] ?? 'created')),
         ];
 
-        if ($normalized['status'] !== '' && RfcStatus::fromValue($normalized['status']) === null) {
-            throw new InvalidArgumentException('Filter status tidak valid.');
+        if ($normalized['status'] !== '') {
+            $selectedStatuses = array_values(array_unique(array_filter(
+                array_map('trim', explode(',', $normalized['status'])),
+                static fn (string $value): bool => $value !== ''
+            )));
+
+            foreach ($selectedStatuses as $status) {
+                if (RfcStatus::fromValue($status) === null) {
+                    throw new InvalidArgumentException('Filter status tidak valid.');
+                }
+            }
+
+            $normalized['status'] = implode(',', $selectedStatuses);
         }
+
+        $normalized['statuses'] = $normalized['status'] === ''
+            ? []
+            : explode(',', $normalized['status']);
 
         if ($normalized['status_group'] !== '' && ! array_key_exists($normalized['status_group'], RfcStatus::groups())) {
             throw new InvalidArgumentException('Filter grup status tidak valid.');

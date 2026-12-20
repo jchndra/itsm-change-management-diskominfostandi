@@ -8,9 +8,6 @@
     'buttonUrl' => null,
     'attachments' => null,
     'bannerId' => null,
-    'downloadLabel' => null,
-    'downloadAttachmentId' => null,
-    'downloadAttachment' => null,
     'preview' => false,
 ])
 
@@ -18,66 +15,113 @@
     $content = is_array($content) ? $content : [];
     $design = is_array($design) ? $design : [];
 
+    $announcementLayout = in_array(
+        (string) ($design['announcement_layout'] ?? '1'),
+        ['1', '2'],
+        true
+    )
+        ? (string) ($design['announcement_layout'] ?? '1')
+        : '1';
+
+    $isLayoutTwo = $announcementLayout === '2';
+
     $presetKey = (string) ($design['gradient_preset'] ?? \App\Services\DashboardBannerService::ANNOUNCEMENT_DEFAULT_GRADIENT);
-    $preset = \App\Services\DashboardBannerService::ANNOUNCEMENT_GRADIENTS[$presetKey]
-        ?? \App\Services\DashboardBannerService::ANNOUNCEMENT_GRADIENTS[\App\Services\DashboardBannerService::ANNOUNCEMENT_DEFAULT_GRADIENT];
+
+    $allAnnouncementGradients = \App\Services\DashboardBannerService::ANNOUNCEMENT_GRADIENTS
+        + \App\Services\DashboardBannerService::ANNOUNCEMENT_LEGACY_GRADIENTS;
+
+    $preset = $allAnnouncementGradients[$presetKey]
+        ?? $allAnnouncementGradients[\App\Services\DashboardBannerService::ANNOUNCEMENT_DEFAULT_GRADIENT];
+
+    $isLightLayoutOne = ! $isLayoutTwo && $presetKey === 'white';
+
+    $linePresetKey = (string) (
+        $design['announcement_line_preset']
+        ?? \App\Services\DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_DEFAULT_LINE_COLOR
+    );
+
+    $allLinePresets = \App\Services\DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_LINE_COLORS
+        + \App\Services\DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_LEGACY_LINE_COLORS;
+
+    $linePreset = $allLinePresets[$linePresetKey]
+        ?? $allLinePresets[
+            \App\Services\DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_DEFAULT_LINE_COLOR
+        ];
+
+    $lineColor = $linePreset['color'];
 
     $resolvedLabel = filled($label) ? $label : 'PENGUMUMAN';
 
-    $resolvedDownloadLabel = filled($downloadLabel)
-        ? $downloadLabel
-        : ($content['download_label'] ?? 'Unduh PDF');
+    $contentClasses = $isLayoutTwo
+        ? ($preview
+            ? 'relative z-10 flex max-h-full w-full max-w-[760px] min-w-0 flex-col items-center justify-center overflow-hidden px-5 py-3 text-center sm:px-8'
+            : 'relative z-10 flex max-h-full w-full max-w-[760px] min-w-0 flex-col items-center justify-center overflow-hidden px-8 py-5 text-center sm:px-10')
+        : ($preview
+            ? 'relative z-10 flex max-h-full w-full max-w-2xl min-w-0 flex-col justify-center overflow-hidden px-5 py-3'
+            : 'relative z-10 flex max-h-full w-full max-w-2xl min-w-0 flex-col justify-center overflow-hidden px-8 py-5');
 
-    $resolvedDownloadId = $downloadAttachmentId !== null
-        ? (int) $downloadAttachmentId
-        : (isset($design['download_attachment_id']) ? (int) $design['download_attachment_id'] : null);
+    $labelClasses = $isLayoutTwo
+        ? 'inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-slate-600'
+        : ($isLightLayoutOne
+            ? 'text-[9px] font-bold uppercase tracking-[0.22em] text-slate-600'
+            : 'text-[9px] font-bold uppercase tracking-[0.22em] text-white/90');
 
-    $resolvedDownloadAttachment = $downloadAttachment instanceof \App\Models\DashboardBannerAttachment
-        ? $downloadAttachment
-        : null;
+    $titleClasses = $isLayoutTwo
+        ? ($preview
+            ? 'mt-3 line-clamp-2 max-w-[680px] text-[25px] font-bold leading-[1.25] tracking-[-0.035em] text-slate-900 sm:text-[32px]'
+            : 'mt-3 line-clamp-3 max-w-[760px] text-[25px] font-bold leading-[1.25] tracking-[-0.035em] text-slate-900 sm:text-[32px]')
+        : ($preview
+            ? 'mt-2 line-clamp-2 text-[25px] font-bold leading-[1.25] tracking-[-0.02em]'
+            : 'mt-3 line-clamp-3 text-[25px] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[32px]');
 
-    if ($resolvedDownloadAttachment === null && $resolvedDownloadId !== null && $attachments instanceof \Illuminate\Support\Collection) {
-        $candidate = $attachments->firstWhere('id', $resolvedDownloadId);
-        $resolvedDownloadAttachment = $candidate instanceof \App\Models\DashboardBannerAttachment ? $candidate : null;
-    }
+    $actionsClasses = $isLayoutTwo
+        ? ($preview
+            ? 'mt-4 flex w-full flex-wrap items-center justify-center gap-2.5 sm:gap-3'
+            : 'mt-5 flex w-full flex-wrap items-center justify-center gap-3 sm:gap-4')
+        : ($preview
+            ? 'mt-3 flex flex-wrap items-center gap-x-4 gap-y-2'
+            : 'mt-6 flex flex-wrap items-center gap-x-6 gap-y-3');
 
-    $downloadHref = (!$preview && $bannerId !== null && $resolvedDownloadAttachment !== null)
-        ? route('dashboard-banners.attachments.show', [
-            'banner' => $bannerId,
-            'attachment' => $resolvedDownloadAttachment->id,
-            'download' => 1,
-        ])
-        : null;
-
-    $pdfPreviewHref = (!$preview
-        && $bannerId !== null
-        && $resolvedDownloadAttachment !== null
-        && strtolower((string) $resolvedDownloadAttachment->mime_type) === 'application/pdf')
-            ? route('dashboard-banners.attachments.show', [
-                'banner' => $bannerId,
-                'attachment' => $resolvedDownloadAttachment->id,
-            ])
-            : null;
 @endphp
 
-<div class="relative isolate flex h-full w-full items-center overflow-hidden text-white"
-    style="background-image: linear-gradient(120deg, {{ $preset['start'] }} 0%, {{ $preset['end'] }} 100%);">
+<div class="relative isolate flex h-full w-full items-center overflow-hidden font-sans {{ $isLayoutTwo ? 'justify-center border border-[#eef0f3] bg-white px-5 py-5 text-slate-900 sm:px-8 lg:px-10' : ($isLightLayoutOne ? 'text-slate-900' : 'text-white') }}"
+    @if ($isLayoutTwo)
+        style="background-color: #FAFAFA; color: #0F172A;"
+    @elseif ($isLightLayoutOne)
+        style="background-color: #FAFAFA; color: #111827;"
+    @else
+        style="background-image: linear-gradient(120deg, {{ $preset['start'] }} 0%, {{ $preset['end'] }} 100%);"
+    @endif>
 
+    @if ($isLayoutTwo)
+        <div class="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
+            <svg class="absolute inset-0 h-full w-full" viewBox="0 0 1200 276"
+                preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <g fill="none" stroke="{{ $lineColor }}" stroke-width="34" stroke-linecap="round"
+                    stroke-linejoin="round" vector-effect="non-scaling-stroke">
+                    <path d="M -30 260 C 50 195, 85 65, 205 40 C 285 24, 335 72, 300 135 C 265 198, 170 195, 130 245 C 105 275, 130 298, 168 290" />
+                    <path d="M 225 315 C 220 225, 340 205, 360 278" />
+                    <path d="M 1230 90 C 1135 35, 1010 18, 895 50 C 795 78, 765 155, 825 200 C 885 242, 980 205, 1050 225 C 1120 245, 1170 280, 1230 320" />
+                    <path d="M 560 318 C 565 195, 690 185, 730 230 C 765 270, 725 310, 665 300" />
+                </g>
+            </svg>
+        </div>
+    @else
     <div class="pointer-events-none absolute inset-0" aria-hidden="true">
         {{-- Tekstur pola titik-titik kecil --}}
         <div class="absolute inset-0 opacity-60"
-            style="background-image: radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1.4px); background-size: 22px 22px;">
+            style="background-image: radial-gradient({{ $isLightLayoutOne ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.16)' }} 1px, transparent 1.4px); background-size: 22px 22px;">
         </div>
 
         {{-- Ornamen lengkung geometris besar pada sisi kanan --}}
         <div
-            class="absolute -right-[18%] top-[-55%] h-[210%] w-[58%] rotate-[22deg] rounded-[100%] bg-white/10">
+            class="absolute -right-[18%] top-[-55%] h-[210%] w-[58%] rotate-[22deg] rounded-[100%] {{ $isLightLayoutOne ? 'bg-slate-900/5' : 'bg-white/10' }}">
         </div>
         <div
-            class="absolute -right-[6%] top-[-40%] h-[180%] w-[42%] rotate-[22deg] rounded-[100%] border border-white/10">
+            class="absolute -right-[6%] top-[-40%] h-[180%] w-[42%] rotate-[22deg] rounded-[100%] border {{ $isLightLayoutOne ? 'border-slate-900/10' : 'border-white/10' }}">
         </div>
 
-        <svg class="absolute -right-10 top-1/2 hidden h-64 w-64 -translate-y-1/2 text-white/15 md:block"
+        <svg class="absolute -right-10 top-1/2 hidden h-64 w-64 -translate-y-1/2 {{ $isLightLayoutOne ? 'text-slate-900/10' : 'text-white/15' }} md:block"
             viewBox="0 0 200 200" fill="none">
             <circle cx="100" cy="100" r="82" stroke="currentColor" stroke-width="1.2" />
             <circle cx="100" cy="100" r="60" stroke="currentColor" stroke-width="1" opacity=".7" />
@@ -86,47 +130,25 @@
                 stroke-linecap="round" opacity=".7" />
         </svg>
 
-        <div class="absolute -left-24 -top-28 h-64 w-64 rounded-full bg-white/10 blur-3xl"></div>
+        <div class="absolute -left-24 -top-28 h-64 w-64 rounded-full {{ $isLightLayoutOne ? 'bg-slate-900/5' : 'bg-white/10' }} blur-3xl"></div>
     </div>
+    @endif
 
-    <div class="{{ $preview ? 'relative z-10 flex max-h-full w-full max-w-2xl min-w-0 flex-col justify-center overflow-hidden px-5 py-3' : 'relative z-10 flex max-h-full w-full max-w-2xl min-w-0 flex-col justify-center overflow-hidden px-8 py-5' }}">
-        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-white/90 sm:text-xs">
+    <div class="{{ $contentClasses }}">
+        <p class="{{ $labelClasses }}">
             {{ $resolvedLabel }}
         </p>
 
-        <h2 class="{{ $preview ? 'mt-2 line-clamp-2 text-xl font-extrabold leading-tight tracking-[-0.02em]' : 'mt-3 line-clamp-3 text-[28px] font-extrabold leading-[1.12] tracking-[-0.02em] sm:text-4xl lg:text-[42px]' }}">
+        <h2 class="{{ $titleClasses }}">
             {{ $title }}
         </h2>
 
-        <div class="{{ $preview ? 'mt-3 flex flex-wrap items-center gap-x-4 gap-y-2' : 'mt-6 flex flex-wrap items-center gap-x-6 gap-y-3' }}">
+        <div class="{{ $actionsClasses }}">
             <x-dashboard.banner-button :text="$buttonText" :action="$buttonAction" :url="$buttonUrl"
                 :attachments="$attachments" :banner-id="$bannerId"
-                :pdf-preview-url="$pdfPreviewHref"
-                :pdf-preview-title="$resolvedDownloadAttachment?->original_name"
-                variant="announcement" :preview="$preview" />
 
-            @if (filled($resolvedDownloadLabel))
-                @if ($downloadHref !== null)
-                    <a href="{{ $downloadHref }}"
-                        class="{{ $preview ? 'inline-flex items-center gap-1.5 text-xs font-bold text-white transition hover:text-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80' : 'inline-flex items-center gap-2 text-sm font-bold text-white transition hover:text-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80' }}">
-                        {{ $resolvedDownloadLabel }}
-                        <svg class="{{ $preview ? 'h-3 w-3 shrink-0' : 'h-4 w-4 shrink-0' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"
-                                d="M12 3v10m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-                        </svg>
-                    </a>
-                @else
-                    <span class="inline-flex items-center gap-2 text-sm font-bold text-white">
-                        {{ $resolvedDownloadLabel }}
-                        <svg class="{{ $preview ? 'h-3 w-3 shrink-0' : 'h-4 w-4 shrink-0' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                            aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"
-                                d="M12 3v10m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-                        </svg>
-                    </span>
-                @endif
-            @endif
+                variant="announcement" :layout="$announcementLayout" :light="$isLightLayoutOne" :preview="$preview" />
+
         </div>
     </div>
 </div>

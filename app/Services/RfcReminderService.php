@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\RfcStatus;
 use App\Models\ChangeRequest;
 use App\Models\ReleaseTask;
+use App\Models\ReleaseTeamMember;
 use App\Models\RfcReminderLog;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -162,6 +163,7 @@ class RfcReminderService
                 'changeRequest:id,rfc_number,title,status,submitted_by_id,created_at,updated_at',
                 'changeRequest.submittedBy:id,name,is_active',
                 'releaseTeamMember.user:id,name,is_active',
+                'releaseTeamMember.user.roles',
             ])
             ->chunkById(100, function (Collection $tasks) use ($today, $dryRun, $threshold, &$summary): void {
                 foreach ($tasks as $task) {
@@ -178,7 +180,7 @@ class RfcReminderService
                         continue;
                     }
 
-                    $recipients = collect([$task->releaseTeamMember?->user])
+                    $recipients = collect([$this->releaseTeamRecipient($task->releaseTeamMember)])
                         ->merge($this->managers());
 
                     $this->dispatch(
@@ -209,6 +211,7 @@ class RfcReminderService
                 'changeRequest:id,rfc_number,title,status,submitted_by_id,created_at,updated_at',
                 'changeRequest.submittedBy:id,name,is_active',
                 'releaseTeamMember.user:id,name,is_active',
+                'releaseTeamMember.user.roles',
             ])
             ->chunkById(100, function (Collection $tasks) use ($now, $today, $dryRun, &$summary): void {
                 foreach ($tasks as $task) {
@@ -221,7 +224,7 @@ class RfcReminderService
                     $since = $task->scheduled_end;
                     $days = max(1, $this->daysSince($since, $today));
 
-                    $recipients = collect([$task->releaseTeamMember?->user, $rfc->submittedBy])
+                    $recipients = collect([$this->releaseTeamRecipient($task->releaseTeamMember), $rfc->submittedBy])
                         ->merge($this->managers());
 
                     $this->dispatch(
@@ -353,6 +356,21 @@ class RfcReminderService
         return $this->managers ??= User::role('Change Manager')
             ->where('is_active', true)
             ->get();
+    }
+
+    private function releaseTeamRecipient(?ReleaseTeamMember $member): ?User
+    {
+        if ($member === null || ! $member->is_active) {
+            return null;
+        }
+
+        $user = $member->user;
+
+        if ($user === null || ! $user->is_active || ! $user->hasRole('Tim Rilis')) {
+            return null;
+        }
+
+        return $user;
     }
 
     private function resolveSince(mixed ...$candidates): ?Carbon

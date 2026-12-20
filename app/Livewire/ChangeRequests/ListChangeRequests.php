@@ -27,8 +27,6 @@ class ListChangeRequests extends Component
 
     public string $statusGroupFilter = '';
 
-    public array $statusSetFilter = [];
-
     public string $categoryFilter = '';
 
     public string $applicationFilter = '';
@@ -97,7 +95,6 @@ class ListChangeRequests extends Component
             'search',
             'statusFilter',
             'statusGroupFilter',
-            'statusSetFilter',
             'categoryFilter',
             'applicationFilter',
             'opdFilter',
@@ -113,7 +110,6 @@ class ListChangeRequests extends Component
         $allowedProperties = [
             'statusGroupFilter',
             'statusFilter',
-            'statusSetFilter',
             'categoryFilter',
             'applicationFilter',
             'opdFilter',
@@ -125,7 +121,7 @@ class ListChangeRequests extends Component
             return;
         }
 
-        $this->{$property} = $property === 'statusSetFilter' ? [] : '';
+        $this->{$property} = '';
 
         $this->resetPage();
     }
@@ -173,13 +169,17 @@ class ListChangeRequests extends Component
         $statuses = request()->query('statuses', '');
 
         if (is_string($statuses) && $statuses !== '') {
-            $this->statusSetFilter = array_values(array_unique(array_filter(
+            $selectedStatuses = array_values(array_unique(array_filter(
                 array_map('trim', explode(',', $statuses)),
                 fn (string $value): bool => in_array($value, $allowedStatuses, true)
             )));
+
+            if ($selectedStatuses !== []) {
+                $this->statusFilter = implode(',', $selectedStatuses);
+            }
         }
 
-        if ($this->statusFilter !== '' || $this->statusSetFilter !== []) {
+        if ($this->statusFilter !== '') {
             $this->statusGroupFilter = '';
         }
 
@@ -341,6 +341,11 @@ class ListChangeRequests extends Component
 
     private function applyFilters(Builder $query, bool $includeTicketNumber = true, bool $includeOpdFilter = true): Builder
     {
+        $statusValues = array_values(array_filter(
+            array_map('trim', explode(',', $this->statusFilter)),
+            fn (string $value): bool => $value !== ''
+        ));
+
         return $query
             ->when($this->search !== '', function (Builder $query) use ($includeTicketNumber): void {
                 $draftId = ChangeRequest::draftIdFromSearch($this->search);
@@ -360,9 +365,9 @@ class ListChangeRequests extends Component
                     }
                 });
             })
-            ->when($this->statusFilter !== '' && $this->statusSetFilter === [], fn (Builder $q) => $q->where('status', $this->statusFilter))
-            ->when($this->statusSetFilter !== [], fn (Builder $q) => $q->whereIn('status', $this->statusSetFilter))
-            ->when($this->statusFilter === '' && $this->statusSetFilter === [] && $this->statusGroupFilter !== '', fn (Builder $q) => $q->inStatusGroup($this->statusGroupFilter))
+            ->when(count($statusValues) === 1, fn (Builder $q) => $q->where('status', $statusValues[0]))
+            ->when(count($statusValues) > 1, fn (Builder $q) => $q->whereIn('status', $statusValues))
+            ->when($statusValues === [] && $this->statusGroupFilter !== '', fn (Builder $q) => $q->inStatusGroup($this->statusGroupFilter))
             ->when($this->categoryFilter !== '', fn (Builder $q) => $q->where('change_type', $this->categoryFilter))
             ->when($this->applicationFilter !== '', fn (Builder $q) => $q->where('application_id', $this->applicationFilter))
             ->when($includeOpdFilter && $this->opdFilter !== '', fn (Builder $q) => $q->whereHas(

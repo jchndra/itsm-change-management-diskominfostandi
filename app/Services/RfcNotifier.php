@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Notifications\ChangeManagerReviewNotification;
 use App\Notifications\RfcCommentNotification;
 use App\Notifications\RfcDispositionNotification;
+use App\Notifications\RfcReleaseAssignedNotification;
 use App\Notifications\RfcReleaseProgressNotification;
 use App\Notifications\RfcReminderNotification;
 use App\Notifications\RfcSatisfactionNotification;
@@ -38,7 +39,26 @@ class RfcNotifier
         $recipient = $rfc->submittedBy;
         $notifyOwnerForSubmission = $newStatus === RfcStatus::TICKET_CREATED;
 
+        $recipients = collect();
+
         if ($recipient && (! $recipient->is($actor) || $notifyOwnerForSubmission)) {
+            $recipients->push($recipient);
+        }
+
+        // Penolakan setelah disposisi menghentikan pekerjaan Tim Rilis,
+        // sehingga anggota yang ditugaskan perlu diberi tahu.
+        if ($newStatus === RfcStatus::REJECTED) {
+            $recipients = $recipients
+                ->merge($this->assignedReleaseTeamUsers($rfc))
+                ->reject(fn (User $teamRecipient): bool => $teamRecipient->is($actor));
+        }
+
+        $recipients = $recipients
+            ->filter()
+            ->unique('id')
+            ->values();
+
+        foreach ($recipients as $recipient) {
             $send = function () use ($rfc, $recipient, $newStatus, $note): void {
                 try {
                     $recipient->notify(new RfcStatusChangedNotification($rfc, $newStatus, $note));
@@ -57,36 +77,6 @@ class RfcNotifier
                 DB::afterCommit($send);
             } else {
                 $send();
-            }
-        }
-
-        // Penolakan setelah disposisi menghentikan pekerjaan Tim Rilis,
-        // sehingga anggota yang ditugaskan perlu diberi tahu.
-        if ($newStatus === RfcStatus::REJECTED) {
-            foreach ($this->assignedReleaseTeamUsers($rfc) as $teamRecipient) {
-                if ($teamRecipient->is($actor)) {
-                    continue;
-                }
-
-                $teamSend = function () use ($rfc, $teamRecipient, $newStatus, $note): void {
-                    try {
-                        $teamRecipient->notify(new RfcStatusChangedNotification($rfc, $newStatus, $note));
-                    } catch (Throwable $exception) {
-                        report($exception);
-
-                        Log::warning('Notifikasi penolakan RFC ke Tim Rilis gagal dikirim.', [
-                            'rfc_id' => $rfc->id,
-                            'recipient_id' => $teamRecipient->id,
-                            'status' => $newStatus->value,
-                        ]);
-                    }
-                };
-
-                if (config('rfc.notify_after_commit', true) && DB::transactionLevel() > 0) {
-                    DB::afterCommit($teamSend);
-                } else {
-                    $teamSend();
-                }
             }
         }
     }
@@ -248,10 +238,15 @@ class RfcNotifier
     private function assignedReleaseTeamUsers(ChangeRequest $rfc): Collection
     {
         return $rfc->releaseTasks()
-            ->with('releaseTeamMember.user')
+            ->with('releaseTeamMember.user.roles')
             ->get()
-            ->map(fn (ReleaseTask $task): ?User => $task->releaseTeamMember?->user)
-            ->filter(fn (?User $user): bool => $user !== null && $user->is_active)
+            ->map(fn (ReleaseTask $task): ?User => $task->releaseTeamMember?->is_active
+                ? $task->releaseTeamMember->user
+                : null)
+            ->filter(fn (?User $user): bool => $user !== null
+                && $user->is_active
+                && $user->hasRole('Tim Rilis'))
+            ->unique('id')
             ->values();
     }
 
@@ -285,36 +280,54 @@ class RfcNotifier
     }
 
     /**
-     * Beri tahu Pemohon bahwa RFC-nya sudah diteruskan ke Tim Rilis.
-     * Kegagalan kanal notifikasi tidak boleh membatalkan disposisi.
+     * Beri tahu Pemohon bahwa RFC-nya sudah diteruskan ke Tim Rilis dan beri
+     * tahu anggota Tim Rilis yang ditugaskan. Kegagalan kanal notifikasi tidak
+     * boleh membatalkan disposisi.
      */
     public function dispositionAssigned(ChangeRequest $rfc): void
     {
         $recipient = $rfc->submittedBy;
 
-        if (! $recipient) {
-            return;
-        }
+        if ($recipient) {
+            $send = function () use ($rfc, $recipient): void {
+                try {
+                    $recipient->notify(new RfcDispositionNotification($rfc));
+                } catch (Throwable $exception) {
+                    report($exception);
 
-        $send = function () use ($rfc, $recipient): void {
-            try {
-                $recipient->notify(new RfcDispositionNotification($rfc));
-            } catch (Throwable $exception) {
-                report($exception);
+                    Log::warning('Notifikasi disposisi RFC gagal dikirim.', [
+                        'rfc_id' => $rfc->id,
+                        'recipient_id' => $recipient->id,
+                    ]);
+                }
+            };
 
-                Log::warning('Notifikasi disposisi RFC gagal dikirim.', [
-                    'rfc_id' => $rfc->id,
-                    'recipient_id' => $recipient->id,
-                ]);
+            if (config('rfc.notify_after_commit', true) && DB::transactionLevel() > 0) {
+                DB::afterCommit($send);
+            } else {
+                $send();
             }
-        };
-
-        if (config('rfc.notify_after_commit', true) && DB::transactionLevel() > 0) {
-            DB::afterCommit($send);
-
-            return;
         }
 
-        $send();
+        foreach ($this->assignedReleaseTeamUsers($rfc) as $teamRecipient) {
+            $teamSend = function () use ($rfc, $teamRecipient): void {
+                try {
+                    $teamRecipient->notify(new RfcReleaseAssignedNotification($rfc));
+                } catch (Throwable $exception) {
+                    report($exception);
+
+                    Log::warning('Notifikasi penugasan RFC ke Tim Rilis gagal dikirim.', [
+                        'rfc_id' => $rfc->id,
+                        'recipient_id' => $teamRecipient->id,
+                    ]);
+                }
+            };
+
+            if (config('rfc.notify_after_commit', true) && DB::transactionLevel() > 0) {
+                DB::afterCommit($teamSend);
+            } else {
+                $teamSend();
+            }
+        }
     }
 }

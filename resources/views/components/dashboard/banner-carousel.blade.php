@@ -33,7 +33,7 @@
                             :button-action="$banner->button_action" :button-url="$banner->button_url"
                             :attachments="$banner->attachments" :banner-id="$banner->id" />
                     @elseif ($banner->template === 'system_update')
-                        <x-dashboard.banner-system-update :title="$banner->title" :description="$banner->description"
+                        <x-dashboard.banner-system-update :title="$banner->title"
                             :content="$banner->detail?->content ?? []" :design="$banner->detail?->design_settings ?? []"
                             :label="$banner->label" :button-text="$banner->button_text"
                             :button-action="$banner->button_action" :button-url="$banner->button_url"

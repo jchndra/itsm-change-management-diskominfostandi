@@ -72,15 +72,6 @@
             ])
             : null);
 
-    $objectPositions = [
-        'center' => '50% 50%',
-        'top' => '50% 0%',
-        'bottom' => '50% 100%',
-        'left' => '0% 50%',
-        'right' => '100% 50%',
-    ];
-    $objectPosition = $objectPositions[(string) ($design['background_position'] ?? 'center')]
-        ?? $objectPositions['center'];
 
     $creatorPhotoPath = $creator instanceof \App\Models\User
         ? $creator->getAttribute('profile_photo_path')
@@ -112,8 +103,7 @@
 
     @if ($resolvedImageUrl !== null)
         <img src="{{ $resolvedImageUrl }}" alt="" aria-hidden="true"
-            class="pointer-events-none absolute inset-0 h-full w-full object-cover"
-            style="object-position: {{ $objectPosition }};">
+            class="pointer-events-none absolute inset-0 h-full w-full object-cover">
         <div class="pointer-events-none absolute inset-0 opacity-[0.85]" aria-hidden="true"
             style="background-color: {{ $resolvedBackground }};"></div>
     @else
@@ -161,17 +151,17 @@
         </span>
 
         <blockquote
-            class="mt-2.5 w-full whitespace-pre-line font-serif italic leading-[1.2]"
+            class="mt-2.5 w-full whitespace-pre-line font-handwriting font-normal leading-[1.2]"
             style="font-size: {{ $quoteFontSize }};">
             &ldquo;{{ $quoteText }}&rdquo;
         </blockquote>
 
         @if ($authorName !== '')
-            <p class="mt-2 text-[13px] font-bold leading-tight">{{ $authorName }}</p>
+            <p class="mt-2 font-handwriting text-[13px] font-normal leading-tight">{{ $authorName }}</p>
         @endif
 
         @if ($authorUnit !== '')
-            <p class="mt-0.5 text-[11px] leading-tight opacity-70">{{ $authorUnit }}</p>
+            <p class="mt-0.5 font-handwriting text-[11px] leading-tight opacity-70">{{ $authorUnit }}</p>
         @endif
 
         <div class="mt-3 flex shrink-0 items-center justify-center gap-2.5" aria-hidden="true">

@@ -14,3 +14,8 @@ Schedule::command('rfc:send-reminders')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->onOneServer();
+Schedule::command('dashboard-banners:purge-expired')
+    ->everyMinute()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->onOneServer();

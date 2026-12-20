@@ -42,7 +42,7 @@ class DashboardBannerDisplayService
             ->where(function (Builder $scheduleQuery) use ($now): void {
                 $scheduleQuery
                     ->whereNull('ends_at')
-                    ->orWhere('ends_at', '>=', $now);
+                    ->orWhere('ends_at', '>', $now);
             });
 
         if ($user->hasRole('Tim Rilis')) {

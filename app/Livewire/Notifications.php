@@ -107,6 +107,7 @@ class Notifications extends Component
         $otherQuery = $this->applyFilter($this->otherQuery($user), $this->otherFilter);
 
         return view('livewire.notifications.index', [
+            'isReleaseTeam' => $user->isReleaseTeam(),
             'discussionNotifications' => $discussionQuery->paginate(10, ['*'], 'diskusiPage'),
             'otherNotifications' => $otherQuery->paginate(10, ['*'], 'lainnyaPage'),
             'discussionTotalCount' => $this->discussionQuery($user)->count(),

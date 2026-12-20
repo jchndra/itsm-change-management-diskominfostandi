@@ -267,6 +267,62 @@ test('Edit dan hapus banner quote_2 bekerja', function () {
     expect(DashboardBanner::query()->whereKey($banner->id)->exists())->toBeFalse();
 });
 
+test('Mode gambar latar quote_2 merender tag img yang tertutup dengan benar', function () {
+    $html = view('components.dashboard.banner-quote-two', [
+        'content' => [
+            'quote2_text' => 'Kutipan dengan gambar latar.',
+            'quote2_author_name' => 'Kepala Dinas',
+            'quote2_author_unit' => 'Diskominfostandi Kota Bekasi',
+        ],
+        'design' => [
+            'quote2_accent_preset' => 'gold',
+            'background_mode' => 'image',
+        ],
+        'backgroundColor' => '#FDFBF5',
+        'textColor' => '#16283C',
+        'backgroundImageUrl' => 'https://example.test/banner-latar.jpg',
+        'preview' => false,
+    ])->render();
+
+    expect($html)->toMatch(
+        '/<img\s+src="https:\/\/example\.test\/banner-latar\.jpg"[^>]*class="[^"]*object-cover"[^>]*>/'
+    );
+});
+
+test('Edit banner quote_2 mempertahankan warna latar dan teks yang tersimpan', function () {
+    $service = app(DashboardBannerService::class);
+    $manager = quoteTwoManager();
+
+    $banner = $service->create($manager, quoteTwoBannerData([
+        'background_color' => '#112233',
+        'text_color' => '#F8FAFC',
+        'quote2_accent_preset' => 'bronze',
+        'content' => [
+            'quote2_text' => 'Kutipan awal.',
+            'quote2_author_name' => 'Kepala Dinas',
+            'quote2_author_unit' => 'Diskominfostandi Kota Bekasi',
+        ],
+    ]));
+
+    Livewire::actingAs($manager)
+        ->test(Index::class)
+        ->call('editBanner', $banner->id)
+        ->assertSet('background_color', '#112233')
+        ->assertSet('text_color', '#F8FAFC')
+        ->assertSet('quote2_accent_preset', 'bronze')
+        ->set('content.quote_text', 'Kutipan setelah diedit.')
+        ->set('content.author_name', 'Kepala Dinas')
+        ->call('saveBanner')
+        ->assertHasNoErrors();
+
+    $fresh = $banner->fresh();
+
+    expect($fresh->background_color)->toBe('#112233')
+        ->and($fresh->text_color)->toBe('#F8FAFC')
+        ->and($fresh->detail->content['quote2_text'])->toBe('Kutipan setelah diedit.')
+        ->and($fresh->detail->design_settings['quote2_accent_preset'])->toBe('bronze');
+});
+
 test('Template quote_motivation tetap dapat dibuat tanpa tertukar dengan quote_2', function () {
     $banner = app(DashboardBannerService::class)->create(
         quoteTwoManager(),
@@ -283,7 +339,6 @@ test('Template quote_motivation tetap dapat dibuat tanpa tertukar dengan quote_2
             'background_color' => '#E0E7FF',
             'text_color' => '#1E293B',
             'background_mode' => 'color',
-            'background_position' => 'center',
             'gradient_end_color' => null,
             'palette' => null,
             'starts_at' => null,

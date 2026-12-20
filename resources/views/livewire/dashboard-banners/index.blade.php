@@ -18,6 +18,12 @@
         </div>
     @endif
 
+    @if (session()->has('banner-warning'))
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">
+            {{ session('banner-warning') }}
+        </div>
+    @endif
+
     @error('form')
         <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
             {{ $message }}
@@ -81,7 +87,11 @@
                             </td>
                             @if ($isChangeManager)
                                 <td class="px-5 py-4 text-slate-600">
-                                    {{ $banner->owner?->name ?? 'Change Manager' }}
+                                    @if ($banner->owner?->name)
+                                        {{ $banner->owner->name }}
+                                    @else
+                                        <span class="whitespace-nowrap">Change Manager</span>
+                                    @endif
                                 </td>
                             @endif
                             <td class="px-5 py-4 text-xs text-slate-600">
@@ -89,12 +99,12 @@
                                 <p class="mt-1">Selesai: {{ $banner->ends_at?->format('d M Y H:i') ?? 'Tanpa batas' }}</p>
                             </td>
                             <td class="px-5 py-4">
-                                @if (! $banner->is_active)
-                                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">Nonaktif</span>
-                                @elseif ($banner->ends_at && ! $banner->ends_at->isFuture())
+                                @if ($banner->ends_at && ! $banner->ends_at->isFuture())
                                     <span class="rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700">Selesai</span>
                                 @elseif ($banner->starts_at && $banner->starts_at->isFuture())
                                     <span class="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-700">Terjadwal</span>
+                                @elseif (! $banner->is_active)
+                                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">Nonaktif</span>
                                 @else
                                     <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">Aktif</span>
                                 @endif
@@ -149,6 +159,74 @@
             $isQuoteMotivation = $template === \App\Services\DashboardBannerService::TEMPLATE_QUOTE_MOTIVATION;
             $isQuoteTwo = $template === \App\Services\DashboardBannerService::TEMPLATE_QUOTE_TWO;
 
+            $legacyNotices = [];
+
+            if ($editingBannerId !== null) {
+                if (
+                    $isSystemUpdate
+                    && array_key_exists($palette, \App\Services\DashboardBannerService::SYSTEM_UPDATE_LEGACY_PALETTES)
+                ) {
+                    $legacyNotices[] = 'Banner ini memakai palet lama. Warna lama tetap dipertahankan sampai Anda memilih palet baru.';
+                }
+
+                if (
+                    $isInvitation
+                    && array_key_exists(
+                        $invitation_gradient_preset,
+                        \App\Services\DashboardBannerService::INVITATION_LEGACY_GRADIENTS
+                    )
+                ) {
+                    $legacyNotices[] = 'Banner ini memakai nuansa warna undangan lama. Nuansa lama tetap dipertahankan sampai Anda memilih nuansa baru.';
+                }
+
+                if (
+                    $isPengumuman
+                    && array_key_exists(
+                        $gradient_preset,
+                        \App\Services\DashboardBannerService::ANNOUNCEMENT_LEGACY_GRADIENTS
+                    )
+                ) {
+                    $legacyNotices[] = 'Banner ini memakai gradasi pengumuman lama. Gradasi lama tetap dipertahankan sampai Anda memilih gradasi baru.';
+                }
+
+                if (($isSystemUpdate || $isPengumuman) && $button_action === 'url') {
+                    $legacyNotices[] = 'Banner lama ini memakai tombol tautan eksternal. Tautan tersebut tetap dipertahankan; banner baru hanya mendukung tombol lampiran.';
+                }
+
+                if ($isInvitation && $button_action === 'url' && $editingAttachments->isNotEmpty()) {
+                    $legacyNotices[] = 'Banner undangan lama ini memakai tombol tautan eksternal sekaligus lampiran. Tautan dan lampiran lama tetap dipertahankan; unggah lampiran baru hanya tersedia jika tombol diubah ke daftar lampiran.';
+                }
+
+                if (
+                    in_array($template, [
+                        \App\Services\DashboardBannerService::TEMPLATE_INVITATION,
+                        \App\Services\DashboardBannerService::TEMPLATE_SYSTEM_UPDATE,
+                        \App\Services\DashboardBannerService::TEMPLATE_ANNOUNCEMENT,
+                    ], true)
+                    && $editingAttachments->count() > 1
+                ) {
+                    $legacyNotices[] = 'Banner lama ini memiliki '.$editingAttachments->count().' lampiran. Semua lampiran tetap dipertahankan dan dapat dihapus satu per satu.';
+                }
+
+                if (
+                    in_array($template, [
+                        \App\Services\DashboardBannerService::TEMPLATE_INVITATION,
+                        \App\Services\DashboardBannerService::TEMPLATE_SYSTEM_UPDATE,
+                    ], true)
+                    && filled($description)
+                ) {
+                    $legacyNotices[] = 'Deskripsi lama tetap dipertahankan. Template ini tidak menampilkan kolom deskripsi pada form.';
+                }
+            }
+
+            $attachmentLimit = in_array($template, [
+                \App\Services\DashboardBannerService::TEMPLATE_INVITATION,
+                \App\Services\DashboardBannerService::TEMPLATE_SYSTEM_UPDATE,
+                \App\Services\DashboardBannerService::TEMPLATE_ANNOUNCEMENT,
+            ], true)
+                ? max(1, $editingAttachments->count())
+                : \App\Services\DashboardBannerService::MAX_ATTACHMENTS;
+
             $previewBackground = preg_match('/^#[0-9A-Fa-f]{6}$/', $background_color)
                 ? $background_color
                 : '#1E3A8A';
@@ -180,6 +258,17 @@
                 </div>
 
                 <form wire:submit="saveBanner" class="p-6">
+                    @if ($legacyNotices !== [])
+                        <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+                            <p class="font-semibold">Data banner lama terdeteksi</p>
+                            <ul class="mt-1 list-disc space-y-1 pl-5 text-xs">
+                                @foreach ($legacyNotices as $notice)
+                                    <li>{{ $notice }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.9fr)]">
                         <div class="order-2 min-w-0 space-y-6 lg:order-1">
                             <div class="grid gap-4 sm:grid-cols-2">
@@ -196,9 +285,15 @@
 
 
                                 @unless ($isQuoteMotivation || $isQuoteTwo)
+
+
+                                @unless ($isPengumuman)
                                 <div>
                                     <label class="mb-1.5 block text-sm font-medium text-slate-700">
-                                        {{ $isSystemUpdate || $isPengumuman ? 'Label kategori *' : 'Label (maks. 20 karakter)' }}
+                                        {{ $isSystemUpdate || $isPengumuman ? 'Label kategori' : 'Label (maks. 20 karakter)' }}
+                                    @if ($isSystemUpdate || $isPengumuman)
+                                        <span class="text-rose-600">*</span>
+                                    @endif
                                     </label>
 
                                     @if ($isSystemUpdate)
@@ -216,14 +311,88 @@
 
                                     @error('label') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                                 </div>
+                                @endunless
+
+                                @if ($isSystemUpdate)
+                                    <div class="sm:col-span-2">
+                                        <div class="grid gap-2 sm:grid-cols-2">
+                                            <label class="flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-sm transition {{ $system_update_layout === '1' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 bg-white hover:border-slate-300' }}">
+                                                <input
+                                                    type="radio"
+                                                    wire:model.live="system_update_layout"
+                                                    value="1"
+                                                    class="text-blue-600 focus:ring-blue-500">
+                                                <span class="font-semibold text-slate-800">Layout 1</span>
+                                            </label>
+
+                                            <label class="flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-sm transition {{ $system_update_layout === '2' ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-100' : 'border-slate-200 bg-white hover:border-slate-300' }}">
+                                                <input
+                                                    type="radio"
+                                                    wire:model.live="system_update_layout"
+                                                    value="2"
+                                                    class="text-sky-600 focus:ring-sky-500">
+                                                <span class="font-semibold text-slate-800">Layout 2</span>
+                                            </label>
+                                        </div>
+
+                                        @error('system_update_layout')
+                                            <p class="text-xs text-rose-600">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                @endif
+
+                                    @if ($isInvitation)
+                                    <div class="sm:col-span-2 space-y-4 rounded-xl border border-violet-200 bg-violet-50/40 p-4">
+                                        <div>
+                                            <h4 class="text-sm font-semibold text-slate-800">Layout undangan</h4>
+                                            <p class="mt-1 text-xs text-slate-500">Pilih desain tampilan banner undangan.</p>
+                                        </div>
+
+                                        <div class="grid gap-2 sm:grid-cols-2">
+                                            <label class="flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-sm transition {{ $invitation_layout === '1' ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-100' : 'border-slate-200 bg-white hover:border-slate-300' }}">
+                                                <input type="radio" wire:model.live="invitation_layout" value="1" class="text-indigo-600 focus:ring-indigo-500">
+                                                <span class="font-semibold text-slate-800">Layout 1</span>
+                                            </label>
+                                            <label class="flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-sm transition {{ $invitation_layout === '2' ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-100' : 'border-slate-200 bg-white hover:border-slate-300' }}">
+                                                <input type="radio" wire:model.live="invitation_layout" value="2" class="text-violet-600 focus:ring-violet-500">
+                                                <span class="font-semibold text-slate-800">Layout 2</span>
+                                            </label>
+                                        </div>
+                                        @error('invitation_layout') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+                                    </div>
+                                    @endif
                                     @endunless
 
                             </div>
 
+                            @if ($isPengumuman)
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <label class="flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition {{ $announcement_layout === '1' ? 'border-blue-500 bg-blue-50/60 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300' }}">
+                                        <input type="radio" wire:model.live="announcement_layout" value="1"
+                                            class="h-4 w-4 border-slate-300 text-blue-700 focus:ring-blue-500">
+                                        <span>
+                                            <span class="block text-sm font-semibold text-slate-800">Layout 1</span>
+
+                                        </span>
+                                    </label>
+
+                                    <label class="flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition {{ $announcement_layout === '2' ? 'border-blue-500 bg-blue-50/60 ring-1 ring-blue-500' : 'border-slate-200 hover:border-slate-300' }}">
+                                        <input type="radio" wire:model.live="announcement_layout" value="2"
+                                            class="h-4 w-4 border-slate-300 text-blue-700 focus:ring-blue-500">
+                                        <span>
+                                            <span class="block text-sm font-semibold text-slate-800">Layout 2</span>
+
+                                        </span>
+                                    </label>
+                                </div>
+                                @error('announcement_layout') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+                            @endif
+
                             @unless ($isQuoteMotivation || $isQuoteTwo)
                             <div>
                                 <label class="mb-1.5 block text-sm font-medium text-slate-700">
-                                    {{ $isPengumuman ? 'Judul pengumuman *' : ($isInvitation ? 'Perihal undangan *' : ($isSystemUpdate ? 'Judul pembaruan *' : 'Judul (maks. 60 karakter) *')) }}
+                                    {{ $isPengumuman ? 'Judul pengumuman' : ($isInvitation ? 'Perihal undangan' : ($isSystemUpdate ? 'Judul pembaruan' : 'Judul (maks. 60 karakter)')) }}
+                                    <span class="text-rose-600">*</span>
                                 </label>
                                 <input wire:model.live.debounce.300ms="title" maxlength="60" required type="text"
                                     placeholder="{{ $isPengumuman ? 'Pedoman Manajemen Risiko Pemerintah Digital Kota Bekasi' : ($isInvitation ? 'Undangan kegiatan' : ($isSystemUpdate ? 'Pembaruan layanan sistem' : 'Masukkan judul')) }}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
@@ -231,10 +400,10 @@
                             </div>
                             @endunless
 
-                            @unless ($isPengumuman || $isQuoteMotivation || $isQuoteTwo || $isInvitation)
+                            @unless ($isPengumuman || $isQuoteMotivation || $isQuoteTwo || $isInvitation || $isSystemUpdate)
                                 <div>
                                     <label class="mb-1.5 block text-sm font-medium text-slate-700">
-                                        {{ $isInvitation ? 'Isi/ringkasan undangan *' : ($isSystemUpdate ? 'Deskripsi pembaruan *' : 'Deskripsi (maks. 160 karakter)') }}
+                                        Deskripsi (maks. 160 karakter)
                                     </label>
                                     <textarea wire:model.live.debounce.300ms="description" maxlength="160" rows="3"
                                         class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></textarea>
@@ -251,36 +420,24 @@
 
                                     <div class="grid gap-4 sm:grid-cols-2">
                                         <div>
-                                            <label class="mb-1.5 block text-sm font-medium text-slate-700">Nomor surat</label>
-                                            <input wire:model.live.debounce.300ms="content.letter_number" maxlength="80" type="text"
-                                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                                            @error('content.letter_number') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                        </div>
-                                        <div>
-                                            <label class="mb-1.5 block text-sm font-medium text-slate-700">Tujuan undangan</label>
-                                            <input wire:model.live.debounce.300ms="content.invitation_target" maxlength="120" type="text"
-                                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                                            @error('content.invitation_target') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                        </div>
-                                        <div>
                                             <label class="mb-1.5 block text-sm font-medium text-slate-700">Hari/tanggal</label>
-                                            <input wire:model.live.debounce.300ms="content.event_date" maxlength="100" type="text"
+                                            <input wire:model.live.debounce.300ms="content.event_date" autocapitalize="off" maxlength="100" type="text"
                                                 placeholder="Contoh: Senin, 8 Desember 2026"
-                                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm normal-case">
                                             @error('content.event_date') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                                         </div>
                                         <div>
                                             <label class="mb-1.5 block text-sm font-medium text-slate-700">Waktu</label>
-                                            <input wire:model.live.debounce.300ms="content.event_time" maxlength="80" type="text"
+                                            <input wire:model.live.debounce.300ms="content.event_time" autocapitalize="off" maxlength="80" type="text"
                                                 placeholder="Contoh: 09.00 WIB"
-                                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm normal-case">
                                             @error('content.event_time') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                                         </div>
                                         <div class="sm:col-span-2">
                                             <label class="mb-1.5 block text-sm font-medium text-slate-700">Tempat atau tautan</label>
-                                            <input wire:model.live.debounce.300ms="content.location" maxlength="160" type="text"
+                                            <input wire:model.live.debounce.300ms="content.location" autocapitalize="off" maxlength="160" type="text"
                                                 placeholder="Contoh: Aula Diskominfostandi / https://meet.example.com"
-                                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm normal-case">
                                             @error('content.location') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                                         </div>
 
@@ -320,30 +477,13 @@
                                 </div>
                             @endif
 
-                            @if ($isPengumuman)
-                                <div class="space-y-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
-                                    <div>
-                                        <h3 class="text-sm font-semibold text-slate-800">Aksi Unduh Laporan</h3>
-                                        <p class="mt-0.5 text-xs text-slate-500">
-                                            Aksi unduh bersifat independen dari tombol utama. Pilih satu file laporan pada bagian Lampiran di bawah ini.
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        <label class="mb-1.5 block text-sm font-medium text-slate-700">Label aksi unduh *</label>
-                                        <input wire:model.live.debounce.300ms="content.download_label" maxlength="40" type="text"
-                                            placeholder="Unduh PDF"
-                                            class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                                        @error('content.download_label') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                    </div>
-                                </div>
-                            @endif
-
                             @if ($isQuoteMotivation || $isQuoteTwo)
     <div class="space-y-4 rounded-xl border p-4 {{ $quote_layout === '2' ? 'border-amber-200 bg-amber-50/40' : 'border-violet-200 bg-violet-50/50' }}">
 
         <div>
-            <label class="mb-2 block text-sm font-medium text-slate-700">Layout kutipan *</label>
+            <label class="mb-2 block text-sm font-medium text-slate-700">
+                Layout kutipan <span class="text-rose-600">*</span>
+            </label>
             <div class="grid gap-2 sm:grid-cols-2">
                 <label class="flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-sm transition {{ $quote_layout === '1' ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-100' : 'border-slate-200 bg-white hover:border-slate-300' }}">
                     <input type="radio" wire:model.live="quote_layout" value="1" class="text-violet-600 focus:ring-violet-500">
@@ -358,7 +498,9 @@
         </div>
 
         <div>
-            <label class="mb-1.5 block text-sm font-medium text-slate-700">Teks kutipan *</label>
+            <label class="mb-1.5 block text-sm font-medium text-slate-700">
+                Teks kutipan <span class="text-rose-600">*</span>
+            </label>
             <textarea wire:model.live.debounce.300ms="content.quote_text" maxlength="500" rows="4"
                 placeholder="Tuliskan kutipan atau pesan inspiratif."
                 class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"></textarea>
@@ -367,16 +509,18 @@
 
         <div class="grid gap-4 sm:grid-cols-2">
             <div>
-                <label class="mb-1.5 block text-sm font-medium text-slate-700">Nama/jabatan pengutip *</label>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700">
+                    Nama pengutip <span class="text-rose-600">*</span>
+                </label>
                 <input wire:model.live.debounce.300ms="content.author_name" maxlength="120" type="text"
-                    placeholder="Contoh: Kepala Dinas"
+                    placeholder="Contoh: Budi Santoso"
                     class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                 @error('content.author_name') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
             </div>
             <div>
-                <label class="mb-1.5 block text-sm font-medium text-slate-700">Unit/instansi</label>
+                <label class="mb-1.5 block text-sm font-medium text-slate-700">Jabatan pengutip</label>
                 <input wire:model.live.debounce.300ms="content.author_unit" maxlength="160" type="text"
-                    placeholder="Contoh: Diskominfostandi"
+                    placeholder="Contoh: Kepala Bidang"
                     class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                 @error('content.author_unit') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
             </div>
@@ -426,7 +570,9 @@
                                     <div class="grid gap-4 sm:grid-cols-2">
                                         @unless ($isSystemUpdate || $isPengumuman)
                                             <div>
-                                                <label class="mb-1.5 block text-sm font-medium text-slate-700">Tujuan tombol *</label>
+                                                <label class="mb-1.5 block text-sm font-medium text-slate-700">
+                                                    Tujuan tombol <span class="text-rose-600">*</span>
+                                                </label>
                                                 <select wire:model.live="button_action"
                                                     class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                                                     <option value="">Pilih tujuan</option>
@@ -437,7 +583,9 @@
                                             </div>
                                         @endunless
                                         <div>
-                                            <label class="mb-1.5 block text-sm font-medium text-slate-700">Teks tombol *</label>
+                                            <label class="mb-1.5 block text-sm font-medium text-slate-700">
+                                                Teks tombol <span class="text-rose-600">*</span>
+                                            </label>
                                             <input wire:model.live.debounce.300ms="button_text" maxlength="30" type="text"
                                                 placeholder="{{ $isPengumuman ? 'Lihat Lampiran' : ($isInvitation ? 'Lihat Undangan' : 'Lihat Detail') }}"
                                                 class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
@@ -445,17 +593,23 @@
                                         </div>
                                     </div>
 
-                                    @if ($isSystemUpdate)
-                                        <p class="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
-                                            Tombol akan membuka satu lampiran melalui popup. Unggah satu file pada bagian Lampiran.
-                                        </p>
-                                    @elseif ($button_action === 'url')
+                                    @if ($button_action === 'url')
                                         <div>
-                                            <label class="mb-1.5 block text-sm font-medium text-slate-700">URL tombol (HTTP/HTTPS) *</label>
+                                            <label class="mb-1.5 block text-sm font-medium text-slate-700">
+                                                URL tombol (HTTP/HTTPS) <span class="text-rose-600">*</span>
+                                            </label>
                                             <input wire:model.live.debounce.300ms="button_url" type="url"
                                                 class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                                             @error('button_url') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                                         </div>
+                                    @elseif ($isSystemUpdate)
+                                        <p class="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                                            Tombol akan membuka satu lampiran melalui popup. Unggah satu file pada bagian Lampiran.
+                                        </p>
+                                    @elseif ($isPengumuman)
+                                        <p class="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                                            Tombol akan langsung membuka modal pratinjau dokumen. Maksimal satu lampiran per banner.
+                                        </p>
                                     @elseif ($button_action === 'attachments')
                                         <p class="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
                                             Tombol akan membuka popup daftar lampiran di atas dashboard. Pastikan minimal satu lampiran tersedia.
@@ -474,7 +628,7 @@
                                         <div>
                                             <h3 class="text-sm font-semibold text-slate-800">Lampiran</h3>
                                             <p class="mt-0.5 text-xs text-slate-500">
-                                                PDF, DOC, DOCX, XLS, XLSX. Maks. {{ ($isInvitation || $isSystemUpdate) ? 1 : \App\Services\DashboardBannerService::MAX_ATTACHMENTS }} file,
+                                                PDF, DOC, DOCX, XLS, XLSX. Maks. {{ $attachmentLimit }} file,
                                                 20 MB per file. Disimpan di storage privat.
                                             </p>
                                         </div>
@@ -504,62 +658,8 @@
                                         </div>
                                     @endif
 
-                                    @if ($isPengumuman)
-                                        <div class="space-y-2 rounded-xl border border-indigo-200 bg-white p-3">
-                                            <div>
-                                                <p class="text-sm font-semibold text-slate-800">File laporan untuk aksi unduh *</p>
-                                                <p class="mt-0.5 text-xs text-slate-500">
-                                                    Aksi unduh akan mengunduh file terpilih ini secara langsung, terpisah dari tombol utama.
-                                                </p>
-                                            </div>
-
-                                            @if ($editingAttachments->isNotEmpty())
-                                                <div class="space-y-2">
-                                                    @foreach ($editingAttachments as $attachment)
-                                                        <label
-                                                            class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-                                                            <input type="radio" wire:model.live="download_target"
-                                                                value="existing-{{ $attachment->id }}"
-                                                                class="rounded-full border-slate-300 text-indigo-700 focus:ring-indigo-500">
-                                                            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-50 text-[9px] font-black uppercase text-indigo-700">
-                                                                {{ $attachment->formatLabel() }}
-                                                            </span>
-                                                            <span class="min-w-0 flex-1">
-                                                                <span class="block truncate font-medium text-slate-700">{{ $attachment->original_name }}</span>
-                                                                <span class="block text-[11px] text-slate-500">{{ $attachment->formattedFileSize() }} Â· Tersimpan</span>
-                                                            </span>
-                                                        </label>
-                                                    @endforeach
-                                                </div>
-                                            @endif
-
-                                            @if (count($attachments))
-                                                <div class="space-y-2">
-                                                    @foreach ($attachments as $index => $file)
-                                                        <label
-                                                            class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
-                                                            <input type="radio" wire:model.live="download_target"
-                                                                value="new-{{ $index }}"
-                                                                class="rounded-full border-slate-300 text-indigo-700 focus:ring-indigo-500">
-                                                            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-50 text-[9px] font-black uppercase text-indigo-700">
-                                                                Baru
-                                                            </span>
-                                                            <span class="min-w-0 flex-1">
-                                                                <span class="block truncate font-medium text-slate-700">{{ $file->getClientOriginalName() }}</span>
-                                                                <span class="block text-[11px] text-slate-500">{{ number_format($file->getSize() / 1024, 0, ',', '.') }} KB Â· File baru</span>
-                                                            </span>
-                                                        </label>
-                                                    @endforeach
-                                                </div>
-                                            @endif
-
-                                            @error('download_attachment_id') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
-                                            @error('download_attachment_index') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
-                                        </div>
-                                    @endif
-
                                     <div>
-                                        <input wire:model="attachments" type="file" @unless ($isInvitation || $isSystemUpdate) multiple @endunless
+                                        <input wire:model="attachments" type="file" @unless ($isInvitation || $isSystemUpdate || $isPengumuman) multiple @endunless
                                             accept=".pdf,.doc,.docx,.xls,.xlsx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                                             class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:cursor-pointer file:rounded-lg file:bg-violet-700 file:px-4 file:py-2 file:font-semibold file:text-white hover:file:bg-violet-800">
                                         <div wire:loading wire:target="attachments" class="mt-1 text-xs text-blue-600">
@@ -591,10 +691,10 @@
                             <div class="space-y-4 rounded-xl border border-slate-200 p-4">
                                 <div>
                                     <h3 class="text-sm font-semibold text-slate-800">
-                                        {{ ($isQuoteTwo || $isQuoteMotivation) ? 'Tampilan Kutipan' : ($isPengumuman ? 'Preset Gradasi' : ($isSystemUpdate ? 'Palet Warna' : 'Warna')) }}
+                                        {{ $isPengumuman ? 'Tampilan Pengumuman' : (($isQuoteTwo || $isQuoteMotivation) ? 'Tampilan Kutipan' : ($isSystemUpdate ? 'Palet Warna' : 'Warna')) }}
                                     </h3>
                                     <p class="mt-0.5 text-xs text-slate-500">
-                                        {{ ($isQuoteTwo || $isQuoteMotivation) ? 'Atur warna atau gambar latar; Layout 2 menyediakan pilihan aksen emas.' : ($isPengumuman ? 'Gradasi ungu-biru mengikuti desain referensi.' : ($isSystemUpdate ? 'Pola grid selalu dipertahankan pada setiap palet.' : 'Pastikan teks tetap terbaca di seluruh gradasi.')) }}
+                                        {{ $isPengumuman ? 'Layout 1 mengatur gradasi latar. Layout 2 mengatur warna ornamen pita; latar tetap putih.' : (($isQuoteTwo || $isQuoteMotivation) ? 'Atur warna atau gambar latar; Layout 2 menyediakan pilihan aksen emas.' : ($isSystemUpdate ? 'Layout 1 memakai gradasi, sedangkan Layout 2 memakai gelombang organik. Lima palet tersedia untuk keduanya.' : 'Pastikan teks tetap terbaca di seluruh gradasi.')) }}
                                     </p>
                                 </div>
 
@@ -612,17 +712,62 @@
                                     </div>
                                     @error('palette') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
                                 @elseif ($isPengumuman)
-                                    <div class="flex flex-wrap items-center gap-4">
-                                        @foreach ($gradientOptions as $value => $option)
-                                            <label
-                                                class="flex cursor-pointer items-center justify-center rounded-full p-1 transition {{ $gradient_preset === $value ? 'ring-2 ring-indigo-500 ring-offset-2' : 'hover:ring-2 hover:ring-slate-300 hover:ring-offset-2' }}">
-                                                <input type="radio" wire:model.live="gradient_preset" value="{{ $value }}" class="sr-only">
-                                                <span class="h-11 w-11 rounded-full border border-slate-200 shadow-sm"
-                                                    style="background-image: linear-gradient(135deg, {{ $option['start'] }}, {{ $option['end'] }});"></span>
-                                            </label>
-                                        @endforeach
-                                    </div>
-                                    @error('gradient_preset') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+
+
+                                    @if ($announcement_layout === '1')
+                                        <div class="flex flex-wrap items-center gap-4">
+                                            @foreach ($gradientOptions as $value => $option)
+                                                <label
+                                                    class="flex cursor-pointer items-center justify-center rounded-full p-1 transition {{ $gradient_preset === $value ? 'ring-2 ring-indigo-500 ring-offset-2' : 'hover:ring-2 hover:ring-slate-300 hover:ring-offset-2' }}">
+                                                    <input type="radio" wire:model.live="gradient_preset" value="{{ $value }}" class="sr-only">
+                                                    <span class="h-11 w-11 rounded-full border border-slate-200 shadow-sm"
+                                                        style="background-image: linear-gradient(135deg, {{ $option['start'] }}, {{ $option['end'] }});"></span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                        @error('gradient_preset') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
+                                    @else
+                                        <div class="space-y-3">
+                                            <p class="text-xs font-semibold text-slate-700">
+                                                Warna garis ornamen pita
+                                            </p>
+
+                                            <div class="flex flex-wrap items-center gap-4">
+                                                @foreach ($announcementLineOptions as $value => $option)
+                                                    <label
+                                                        class="flex cursor-pointer items-center justify-center rounded-full p-1 transition {{ $announcement_line_preset === $value ? 'ring-2 ring-violet-500 ring-offset-2' : 'hover:ring-2 hover:ring-slate-300 hover:ring-offset-2' }}"
+                                                        title="{{ $option['label'] }}">
+
+                                                        <input
+                                                            type="radio"
+                                                            wire:model.live="announcement_line_preset"
+                                                            value="{{ $value }}"
+                                                            class="sr-only"
+                                                            aria-label="Warna garis {{ $option['label'] }}">
+
+                                                        <span
+                                                            class="h-11 w-11 rounded-full border border-slate-200 shadow-sm"
+                                                            style="background-color: {{ $option['color'] }}; border-color: {{ $option['color'] }};">
+                                                        </span>
+                                                    </label>
+                                                @endforeach
+                                            </div>
+
+                                            @error('announcement_line_preset')
+                                                <p class="text-xs text-rose-600">{{ $message }}</p>
+                                            @enderror
+
+                                            @if (array_key_exists($announcement_line_preset, \App\Services\DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_LEGACY_LINE_COLORS))
+                                                <p class="text-xs text-amber-700">
+                                                    Banner ini memakai warna ornamen lama. Warna tersebut tetap dipertahankan sampai Anda memilih warna baru.
+                                                </p>
+                                            @endif
+
+                                            <p class="text-xs text-slate-500">
+                                                Hanya warna ornamen pita yang berubah. Latar Layout 2 tetap putih.
+                                            </p>
+                                        </div>
+                                    @endif
                                 @elseif ($isQuoteMotivation || $isQuoteTwo)
                                     @if ($quote_layout === '2')
                                         <div class="flex flex-wrap items-center gap-4">
@@ -668,11 +813,10 @@
                                                     @error('text_color') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                                                 </div>
                                             </div>
-                                            <p class="text-xs text-slate-500">Kontras warna minimal 4.5:1.</p>
                                         @else
                                             <div class="space-y-3">
                                                 <div>
-                                                    <label class="mb-1.5 block text-sm font-medium text-slate-700">Gambar latar (JPG, PNG, WEBP; maks. 10 MB, 1920 × 1920 px)</label>
+                                                    <label class="mb-1.5 block text-sm font-medium text-slate-700">Gambar latar (JPG, PNG, WEBP; maks. 10 MB, 1920 Ã— 1920 px)</label>
                                                     <input wire:model="background_image" type="file"
                                                         accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                                         class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:cursor-pointer file:rounded-lg file:bg-violet-700 file:px-4 file:py-2 file:font-semibold file:text-white hover:file:bg-violet-800">
@@ -688,17 +832,6 @@
                                                     @error('background_image') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                                                 </div>
 
-                                                <div>
-                                                    <label class="mb-1.5 block text-sm font-medium text-slate-700">Posisi gambar</label>
-                                                    <select wire:model.live="background_position" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                                                        <option value="center">Tengah</option>
-                                                        <option value="top">Atas</option>
-                                                        <option value="bottom">Bawah</option>
-                                                        <option value="left">Kiri</option>
-                                                        <option value="right">Kanan</option>
-                                                    </select>
-                                                    @error('background_position') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                                </div>
 
                                                 <div class="grid gap-4 sm:grid-cols-2">
                                                     <div>
@@ -712,30 +845,48 @@
                                                         @error('text_color') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                                                     </div>
                                                 </div>
-                                                <p class="text-xs text-slate-500">Gambar memenuhi banner dan diberi overlay warna agar kutipan tetap terbaca. Kontras minimal 4.5:1.</p>
+                                                <p class="text-xs text-slate-500">Gambar memenuhi banner dan diberi overlay warna agar kutipan tetap terbaca.</p>
                                             </div>
                                         @endif
                                     </div>
                                 @elseif ($isInvitation)
-                                    <div class="space-y-3">
-                                        <div>
-                                            <h4 class="text-sm font-semibold text-slate-800">Nuansa warna undangan</h4>
-                                            <p class="mt-1 text-xs text-slate-500">Pilih salah satu gradasi formal bernuansa pemerintahan.</p>
-                                        </div>
 
-                                        <div class="flex flex-wrap items-center gap-4">
-    @foreach ($invitationGradientOptions as $value => $option)
-        <label
-            class="flex cursor-pointer items-center justify-center rounded-full p-1 transition {{ $invitation_gradient_preset === $value ? 'ring-2 ring-indigo-500 ring-offset-2' : 'hover:ring-2 hover:ring-slate-300 hover:ring-offset-2' }}">
-            <input type="radio" wire:model.live="invitation_gradient_preset" value="{{ $value }}" class="sr-only">
-            <span class="h-11 w-11 rounded-full border border-slate-200 shadow-sm"
-                style="background-image: linear-gradient(135deg, {{ $option['start'] }}, {{ $option['end'] }});"></span>
-        </label>
-    @endforeach
-</div>
-                                        @error('invitation_gradient_preset') <p class="text-xs text-rose-600">{{ $message }}</p> @enderror
-                                        <p class="text-xs text-slate-500">Warna teks otomatis putih agar tetap terbaca.</p>
-                                    </div>
+
+                                    @if (in_array($invitation_layout, ['1', '2'], true))
+                                        <div class="space-y-3">
+                                            <div>
+                                                <h4 class="text-sm font-semibold text-slate-800">Nuansa warna undangan</h4>
+                                                <p class="mt-1 text-xs text-slate-500">
+                                                    {{ $invitation_layout === '2' ? 'Pilih latar putih atau hitam.' : 'Pilih salah satu dari lima gradasi formal.' }}
+                                                </p>
+                                            </div>
+
+                                            <div class="flex flex-wrap items-center gap-4">
+                                                @foreach ($invitationGradientOptions as $value => $option)
+                                                    @if ($invitation_layout === '2' ? str_starts_with($value, 'layout2_') : $value !== 'layout2_black')
+                                                        <label
+                                                            class="flex cursor-pointer items-center justify-center rounded-full p-1 transition {{ $invitation_gradient_preset === $value ? 'ring-2 ring-indigo-500 ring-offset-2' : 'hover:ring-2 hover:ring-slate-300 hover:ring-offset-2' }}">
+                                                            <input
+                                                                type="radio"
+                                                                wire:model.live="invitation_gradient_preset"
+                                                                value="{{ $value }}"
+                                                                class="sr-only">
+                                                            <span
+                                                                class="h-11 w-11 rounded-full border border-slate-300 shadow-sm"
+                                                                title="{{ $option['label'] }}"
+                                                                aria-label="Pilih {{ $option['label'] }}"
+                                                                style="background-image: linear-gradient(135deg, {{ $option['start'] }}, {{ $option['end'] }});"></span>
+                                                        </label>
+                                                    @endif
+                                                @endforeach
+                                            </div>
+
+                                            @error('invitation_gradient_preset')
+                                                <p class="text-xs text-rose-600">{{ $message }}</p>
+                                            @enderror
+                                            <p class="text-xs text-slate-500">Warna teks otomatis menyesuaikan latar yang dipilih.</p>
+                                        </div>
+                                    @endif
                                 @else
                                     <div class="grid gap-4 sm:grid-cols-3">
                                         <div>
@@ -759,7 +910,9 @@
 
                             @if ($isChangeManager)
                                 <fieldset class="rounded-xl border border-slate-200 p-4">
-                                    <legend class="px-1 text-sm font-semibold text-slate-700">Audiens banner *</legend>
+                                    <legend class="px-1 text-sm font-semibold text-slate-700">
+                                        Audiens banner <span class="text-rose-600">*</span>
+                                    </legend>
                                     <div class="grid gap-2 sm:grid-cols-2">
                                         @foreach ($audienceOptions as $value => $labelText)
                                             <label class="flex items-center gap-2 text-sm text-slate-700">
@@ -806,8 +959,8 @@
                                 @if ($isInvitation)
                                     <x-dashboard.banner-invitation
                                         :title="filled($title) ? $title : 'Perihal undangan Anda'"
-                                        :description="$description" :content="$content"
-                                        :design="['background_end' => $previewGradientEnd]"
+                                        :content="$content"
+                                        :design="['background_end' => $previewGradientEnd, 'invitation_layout' => $invitation_layout, 'invitation_gradient_preset' => $invitation_gradient_preset]"
                                         :background-color="$previewBackground" :text-color="$previewTextColor"
                                         :label="$label"
                                         :button-text="filled($button_text) ? $button_text : 'Lihat Undangan'"
@@ -816,28 +969,27 @@
                                 @elseif ($isSystemUpdate)
                                     <x-dashboard.banner-system-update
                                         :title="filled($title) ? $title : 'Judul pembaruan sistem'"
-                                        :description="$description" :content="$content"
-                                        :design="['palette' => $palette]"
+                                        :content="$content"
+                                        :design="['palette' => $palette, 'system_update_layout' => $system_update_layout]"
                                         :label="$label ?: 'Update Sistem'"
                                         :button-text="$button_enabled ? (filled($button_text) ? $button_text : 'Lihat Detail') : null"
-                                        :button-action="$button_enabled ? ($button_action ?: null) : null"
+                                        :button-action="$button_enabled ? ($button_action ?: 'attachments') : null"
                                         :button-url="$button_enabled ? $button_url : null"
                                         :attachments="$editingAttachments" preview />
                                 @elseif ($isPengumuman)
                                     <x-dashboard.banner-announcement
                                         :title="filled($title) ? $title : 'Pedoman Manajemen Risiko Pemerintah Digital Kota Bekasi'"
                                         :content="$content"
-                                        :design="['gradient_preset' => $gradient_preset]"
+                                        :design="['gradient_preset' => $gradient_preset, 'announcement_layout' => $announcement_layout, 'announcement_line_preset' => $announcement_line_preset]"
                                         :label="$label ?: 'PENGUMUMAN'"
                                         :button-text="filled($button_text) ? $button_text : 'Lihat Lampiran'"
                                         :button-action="$button_action ?: 'attachments'" :button-url="$button_url"
                                         :attachments="$editingAttachments"
-                                        :download-label="filled($content['download_label'] ?? null) ? $content['download_label'] : 'Unduh PDF'"
                                         preview />
                                 @elseif ($isQuoteMotivation && $quote_layout !== '2')
     <x-dashboard.banner-quote-motivation
         :content="array_merge($content, ['quote_text' => filled($content['quote_text'] ?? null) ? $content['quote_text'] : 'Keamanan siber bukanlah sebuah proyek yang memiliki garis akhir. Ini adalah komitmen berkelanjutan yang harus kita jaga setiap hari.', 'author_name' => filled($content['author_name'] ?? null) ? $content['author_name'] : 'Tim Keamanan Informasi'])"
-        :design="['background_mode' => $background_mode, 'background_position' => $background_position, 'background_attachment_id' => $editingBackgroundAttachmentId ?? null, 'audio_attachment_id' => $editingAudioAttachmentId ?? null]"
+        :design="['background_mode' => $background_mode, 'background_attachment_id' => $editingBackgroundAttachmentId ?? null, 'audio_attachment_id' => $editingAudioAttachmentId ?? null]"
         :background-color="$previewBackground" :text-color="$previewTextColor"
         :attachments="$editingAttachments" :banner-id="$editingBannerId"
         :creator="$editingCreator"
@@ -847,7 +999,7 @@
 @elseif (($isQuoteMotivation && $quote_layout === '2') || $isQuoteTwo)
     <x-dashboard.banner-quote-two
         :content="array_merge($content, ['quote2_text' => filled($content['quote_text'] ?? $content['quote2_text'] ?? null) ? ($content['quote_text'] ?? $content['quote2_text']) : 'Perubahan yang terencana menjaga layanan tetap andal bagi masyarakat.', 'quote2_author_name' => filled($content['author_name'] ?? $content['quote2_author_name'] ?? null) ? ($content['author_name'] ?? $content['quote2_author_name']) : 'Kepala Dinas', 'quote2_author_unit' => filled($content['author_unit'] ?? $content['quote2_author_unit'] ?? null) ? ($content['author_unit'] ?? $content['quote2_author_unit']) : 'Diskominfostandi Kota Bekasi'])"
-        :design="['quote2_accent_preset' => $quote2_accent_preset, 'background_mode' => $background_mode, 'background_position' => $background_position, 'background_attachment_id' => $editingBackgroundAttachmentId ?? null, 'audio_attachment_id' => $editingAudioAttachmentId ?? null]"
+        :design="['quote2_accent_preset' => $quote2_accent_preset, 'background_mode' => $background_mode, 'background_attachment_id' => $editingBackgroundAttachmentId ?? null, 'audio_attachment_id' => $editingAudioAttachmentId ?? null]"
         :background-color="$previewBackground" :text-color="$previewTextColor"
         :attachments="$editingAttachments" :banner-id="$editingBannerId"
         :creator="$editingCreator"
@@ -880,3 +1032,4 @@
         </div>
     @endif
 </div>
+

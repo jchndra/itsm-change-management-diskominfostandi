@@ -1,7 +1,15 @@
 <div class="space-y-5 sm:space-y-6">
-    <x-dashboard.hero-banner class="dashboard-rise" title="Kalender Jadwal" :user-name="auth()->user()->name"
-        :role-label="auth()->user()->getRoleNames()->first() ?? 'Tim Rilis'"
-        :description="'Jadwal pengerjaan RFC per bulan. Klik bar untuk membuka detail RFC.'" :date-time="$dateTime" />
+    <x-ui.page-header class="dashboard-rise" eyebrow="Penjadwalan RFC"
+        title="Kalender Jadwal"
+        description="Jadwal pengerjaan RFC per bulan. Klik bar untuk membuka detail RFC."
+        icon-tone="navy">
+        <x-slot:icon>
+            <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                    d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+            </svg>
+        </x-slot:icon>
+    </x-ui.page-header>
 
     <x-dashboard.panel class="dashboard-rise dashboard-rise-1" id="calendar-month-heading" title="Kalender {{ $monthLabel }}"
         title-live description="Segmen tugas ditampilkan per minggu, Senin sampai Minggu.">

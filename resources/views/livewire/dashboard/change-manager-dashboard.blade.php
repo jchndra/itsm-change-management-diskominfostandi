@@ -7,7 +7,7 @@
 
     {{-- Banner sambutan --}}
     <x-dashboard.hero-banner class="dashboard-rise" title="Dashboard Change Manager" :user-name="$user->name"
-        role-label="Change Manager" :show-meta="false" :banners="$dashboardBanners" />
+        role-label="Change Manager" :show-meta="false" :show-location-badge="false" :banners="$dashboardBanners" />
 
     {{-- Enam kartu metrik --}}
     <section aria-labelledby="metrik-change-manager" class="dashboard-rise dashboard-rise-1">
@@ -281,7 +281,7 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold text-slate-700">Menunggu Review</p>
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu Review</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['pending_review'] }}</p>
         <p class="mt-1.5 truncate text-[11px] text-slate-500">Menunggu peninjauan RFC</p>
     </div>
@@ -302,7 +302,7 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold text-slate-700">Disetujui</p>
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Disetujui</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['approved'] }}</p>
         <p class="mt-1.5 truncate text-[11px] text-slate-500">Siap memulai implementasi</p>
     </div>
@@ -323,7 +323,7 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold text-slate-700">Sedang Dikerjakan</p>
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Sedang Dikerjakan</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['in_progress'] }}</p>
         <p class="mt-1.5 truncate text-[11px] text-slate-500">Implementasi sedang berjalan</p>
     </div>
@@ -344,7 +344,7 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold text-slate-700">Menunggu Evaluasi</p>
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu Evaluasi</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['waiting_evaluation'] }}</p>
         <p class="mt-1.5 truncate text-[11px] text-slate-500">Perlu evaluasi dan penutupan</p>
     </div>
@@ -365,7 +365,7 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold text-slate-700">Ditutup</p>
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Ditutup</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['closed'] }}</p>
         <p class="mt-1.5 truncate text-[11px] text-slate-500">RFC telah ditutup</p>
     </div>
@@ -386,7 +386,7 @@
         </svg>
     </span>
     <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-semibold text-slate-700">Ditolak</p>
+        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Ditolak</p>
         <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['rejected'] }}</p>
         <p class="mt-1.5 truncate text-[11px] text-slate-500">RFC ditolak</p>
     </div>

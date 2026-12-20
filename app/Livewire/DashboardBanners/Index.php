@@ -52,7 +52,9 @@ class Index extends Component
 
     public ?string $gradient_end_color = '#9A3412';
 
-    public string $palette = 'blue';
+    public string $palette = DashboardBannerService::SYSTEM_UPDATE_DEFAULT_PALETTE;
+
+    public string $system_update_layout = '1';
 
     public string $gradient_preset = DashboardBannerService::ANNOUNCEMENT_DEFAULT_GRADIENT;
 
@@ -62,15 +64,13 @@ class Index extends Component
 
     public string $quote_layout = '1';
 
-    /**
-     * Target aksi unduh Pengumuman: "existing-{id}" untuk lampiran
-     * tersimpan atau "new-{index}" untuk file baru pada urutan unggahan.
-     */
-    public string $download_target = '';
+    public string $invitation_layout = '1';
+
+    public string $announcement_layout = '1';
+
+    public string $announcement_line_preset = DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_DEFAULT_LINE_COLOR;
 
     public string $background_mode = 'color';
-
-    public string $background_position = 'center';
 
     public ?TemporaryUploadedFile $background_image = null;
 
@@ -149,7 +149,6 @@ class Index extends Component
             'system_name' => null,
             'version' => null,
             'change_category' => null,
-            'download_label' => null,
             'quote_text' => null,
             'author_name' => null,
             'author_unit' => null,
@@ -159,38 +158,43 @@ class Index extends Component
         ];
     }
 
-    private function applyPalette(string $palette): void
+    private function applyPalette(string $paletteKey): void
     {
-        $palette = DashboardBannerService::SYSTEM_UPDATE_PALETTES[$palette]
-            ?? DashboardBannerService::SYSTEM_UPDATE_PALETTES['blue'];
+        $allPalettes = DashboardBannerService::SYSTEM_UPDATE_ALL_PALETTES;
+        $palette = $allPalettes[$paletteKey]
+            ?? $allPalettes[DashboardBannerService::SYSTEM_UPDATE_DEFAULT_PALETTE];
 
         $this->background_color = $palette['start'];
-        $this->text_color = '#FFFFFF';
+        $this->text_color = $paletteKey === 'white' ? '#111827' : '#FFFFFF';
     }
 
     private function applyGradientPreset(string $preset): void
     {
-        $preset = DashboardBannerService::ANNOUNCEMENT_GRADIENTS[$preset]
-            ?? DashboardBannerService::ANNOUNCEMENT_GRADIENTS[DashboardBannerService::ANNOUNCEMENT_DEFAULT_GRADIENT];
+        $availablePresets = DashboardBannerService::ANNOUNCEMENT_GRADIENTS
+            + DashboardBannerService::ANNOUNCEMENT_LEGACY_GRADIENTS;
 
-        $this->background_color = $preset['start'];
-        $this->text_color = '#FFFFFF';
+        $presetKey = array_key_exists($preset, $availablePresets)
+            ? $preset
+            : DashboardBannerService::ANNOUNCEMENT_DEFAULT_GRADIENT;
+
+        $resolvedPreset = $availablePresets[$presetKey];
+
+        $this->background_color = $resolvedPreset['start'];
+        $this->text_color = $presetKey === 'white' ? '#111827' : '#FFFFFF';
     }
 
     private function applyInvitationGradientPreset(string $preset): void
     {
-        $preset = DashboardBannerService::INVITATION_GRADIENTS[$preset]
-            ?? DashboardBannerService::INVITATION_GRADIENTS[DashboardBannerService::INVITATION_DEFAULT_GRADIENT];
+        $presetKey = array_key_exists($preset, DashboardBannerService::INVITATION_ALL_GRADIENTS)
+            ? $preset
+            : DashboardBannerService::INVITATION_DEFAULT_GRADIENT;
 
-        $this->invitation_gradient_preset = array_search(
-            $preset,
-            DashboardBannerService::INVITATION_GRADIENTS,
-            true
-        ) ?: DashboardBannerService::INVITATION_DEFAULT_GRADIENT;
+        $resolvedPreset = DashboardBannerService::INVITATION_ALL_GRADIENTS[$presetKey];
 
-        $this->background_color = $preset['start'];
-        $this->gradient_end_color = $preset['end'];
-        $this->text_color = '#FFFFFF';
+        $this->invitation_gradient_preset = $presetKey;
+        $this->background_color = $resolvedPreset['start'];
+        $this->gradient_end_color = $resolvedPreset['end'];
+        $this->text_color = $presetKey === 'layout2_white' ? '#111827' : '#FFFFFF';
     }
 
     public function updatedSearch(): void
@@ -212,14 +216,15 @@ class Index extends Component
         $this->button_text = null;
         $this->button_enabled = false;
         $this->gradient_end_color = '#9A3412';
-        $this->palette = 'blue';
+        $this->palette = DashboardBannerService::SYSTEM_UPDATE_DEFAULT_PALETTE;
+        $this->system_update_layout = '1';
         $this->gradient_preset = DashboardBannerService::ANNOUNCEMENT_DEFAULT_GRADIENT;
         $this->invitation_gradient_preset = DashboardBannerService::INVITATION_DEFAULT_GRADIENT;
         $this->quote2_accent_preset = DashboardBannerService::QUOTE_TWO_DEFAULT_ACCENT;
         $this->quote_layout = '1';
-        $this->download_target = '';
+        $this->invitation_layout = '1';
+        $this->announcement_layout = '1';
         $this->background_mode = 'color';
-        $this->background_position = 'center';
         $this->background_image = null;
         $this->audio = null;
         $this->remove_background_image = false;
@@ -228,6 +233,18 @@ class Index extends Component
         $this->editingHasAudio = false;
         $this->attachments = [];
         $this->remove_attachment_ids = [];
+
+        if (
+            $template === DashboardBannerService::TEMPLATE_QUOTE_MOTIVATION
+            && $this->editingBannerId === null
+        ) {
+            $actor = $this->actor();
+
+            $this->content['author_name'] = mb_substr(trim($actor->name), 0, 120);
+            $this->content['author_unit'] = filled($actor->position)
+                ? mb_substr(trim($actor->position), 0, 160)
+                : null;
+        }
 
         if ($template === DashboardBannerService::TEMPLATE_QUOTE_TWO) {
             $this->quote_layout = '2';
@@ -240,19 +257,19 @@ class Index extends Component
             $this->label = null;
             $this->title = '';
             $this->description = null;
-            $this->background_color = '#E0E7FF';
+            $this->background_color = '#D6D6D2';
             $this->text_color = '#1E293B';
         } elseif ($template === DashboardBannerService::TEMPLATE_SYSTEM_UPDATE) {
             $this->label = 'Update Sistem';
+            $this->description = null;
             $this->applyPalette($this->palette);
         } elseif ($template === DashboardBannerService::TEMPLATE_ANNOUNCEMENT) {
             $this->label = DashboardBannerService::ANNOUNCEMENT_DEFAULT_LABEL;
             $this->title = '';
             $this->description = null;
-            $this->button_text = 'Lihat Laporan SLA';
-            $this->button_action = 'url';
+            $this->button_text = null;
+            $this->button_action = 'attachments';
             $this->button_url = null;
-            $this->content['download_label'] = 'Unduh PDF';
             $this->applyGradientPreset($this->gradient_preset);
         } else {
             $this->label = null;
@@ -290,22 +307,46 @@ class Index extends Component
             return;
         }
 
-        $this->background_color = '#E0E7FF';
+        $this->background_color = '#D6D6D2';
         $this->text_color = '#1E293B';
     }
 
     public function updatedPalette(string $palette): void
     {
-        if (! array_key_exists($palette, DashboardBannerService::SYSTEM_UPDATE_PALETTES)) {
+        $isAllowed = array_key_exists($palette, DashboardBannerService::SYSTEM_UPDATE_PALETTES)
+            || (
+                $this->editingBannerId !== null
+                && array_key_exists($palette, DashboardBannerService::SYSTEM_UPDATE_LEGACY_PALETTES)
+            );
+
+        if (! $isAllowed) {
             return;
         }
 
         $this->applyPalette($palette);
     }
 
+    public function updatedSystemUpdateLayout(string $layout): void
+    {
+        if (! in_array($layout, ['1', '2'], true)) {
+            $this->system_update_layout = '1';
+
+            return;
+        }
+
+        if (
+            $this->hydratingForm
+            || $this->template !== DashboardBannerService::TEMPLATE_SYSTEM_UPDATE
+        ) {
+            return;
+        }
+
+        $this->system_update_layout = $layout;
+    }
+
     public function updatedGradientPreset(string $preset): void
     {
-        if (! array_key_exists($preset, DashboardBannerService::ANNOUNCEMENT_GRADIENTS)) {
+        if (! array_key_exists($preset, DashboardBannerService::ANNOUNCEMENT_GRADIENTS + DashboardBannerService::ANNOUNCEMENT_LEGACY_GRADIENTS)) {
             return;
         }
 
@@ -314,9 +355,62 @@ class Index extends Component
 
     public function updatedInvitationGradientPreset(string $preset): void
     {
-        if (! array_key_exists($preset, DashboardBannerService::INVITATION_GRADIENTS)) {
+        $allowedPresets = $this->invitation_layout === '2'
+            ? DashboardBannerService::INVITATION_LAYOUT_TWO_GRADIENTS
+            : DashboardBannerService::INVITATION_LAYOUT_ONE_GRADIENTS;
+
+        $isRetainedLegacyPreset = $this->editingBannerId !== null
+            && $this->invitation_layout === '1'
+            && array_key_exists($preset, DashboardBannerService::INVITATION_LEGACY_GRADIENTS);
+
+        if (! in_array($preset, $allowedPresets, true) && ! $isRetainedLegacyPreset) {
+            $fallback = $this->invitation_layout === '2'
+                ? DashboardBannerService::INVITATION_LAYOUT_TWO_DEFAULT_GRADIENT
+                : DashboardBannerService::INVITATION_DEFAULT_GRADIENT;
+
+            $this->applyInvitationGradientPreset($fallback);
+
             return;
         }
+
+        $this->applyInvitationGradientPreset($preset);
+    }
+
+    public function updatedInvitationLayout(string $layout): void
+    {
+        if (! in_array($layout, ['1', '2'], true)) {
+            $this->invitation_layout = '1';
+
+            return;
+        }
+
+        if ($this->hydratingForm || $this->template !== DashboardBannerService::TEMPLATE_INVITATION) {
+            return;
+        }
+
+        $this->invitation_layout = $layout;
+
+        if ($layout === '2') {
+            $preset = in_array(
+                $this->invitation_gradient_preset,
+                DashboardBannerService::INVITATION_LAYOUT_TWO_GRADIENTS,
+                true
+            )
+                ? $this->invitation_gradient_preset
+                : DashboardBannerService::INVITATION_LAYOUT_TWO_DEFAULT_GRADIENT;
+
+            $this->applyInvitationGradientPreset($preset);
+
+            return;
+        }
+
+        $preset = in_array(
+            $this->invitation_gradient_preset,
+            DashboardBannerService::INVITATION_LAYOUT_TWO_GRADIENTS,
+            true
+        )
+            ? DashboardBannerService::INVITATION_DEFAULT_GRADIENT
+            : $this->invitation_gradient_preset;
 
         $this->applyInvitationGradientPreset($preset);
     }
@@ -332,9 +426,8 @@ class Index extends Component
                 $this->button_text = 'Lihat Detail';
             }
 
-            if (blank($this->button_action)) {
-                $this->button_action = 'url';
-            }
+            $this->button_action = 'attachments';
+            $this->button_url = null;
 
             return;
         }
@@ -373,7 +466,19 @@ class Index extends Component
             'attachments.*' => ['file', 'max:'.DashboardBannerService::MAX_ATTACHMENT_KILOBYTES],
         ]);
 
-        $maxAttachments = DashboardBannerService::MAX_ATTACHMENTS;
+        $existingAttachmentCount = $this->editingBannerId === null
+            ? 0
+            : DashboardBannerAttachment::query()
+                ->where('dashboard_banner_id', $this->editingBannerId)
+                ->count();
+
+        $maxAttachments = in_array($this->template, [
+            DashboardBannerService::TEMPLATE_INVITATION,
+            DashboardBannerService::TEMPLATE_SYSTEM_UPDATE,
+            DashboardBannerService::TEMPLATE_ANNOUNCEMENT,
+        ], true)
+            ? max(1, $existingAttachmentCount)
+            : DashboardBannerService::MAX_ATTACHMENTS;
 
         if (count($this->attachments) > $maxAttachments) {
             $this->addError(
@@ -382,12 +487,6 @@ class Index extends Component
             );
         }
 
-        if (
-            preg_match('/\Anew-(\d+)\z/', $this->download_target, $matches) === 1
-            && (int) $matches[1] >= count($this->attachments)
-        ) {
-            $this->download_target = '';
-        }
     }
 
     public function updatedBackgroundImage(): void
@@ -432,7 +531,7 @@ class Index extends Component
         $this->button_action = (string) ($banner->button_action ?? ($banner->button_url ? 'url' : ''));
 
         $this->button_enabled = $banner->template === DashboardBannerService::TEMPLATE_SYSTEM_UPDATE
-            && $banner->button_action !== null;
+            && $this->button_action !== '';
         $this->background_color = $banner->background_color;
         $this->text_color = $banner->text_color;
         $this->starts_at = $banner->starts_at?->format('Y-m-d\TH:i');
@@ -471,24 +570,79 @@ class Index extends Component
 
         $this->palette = array_key_exists(
             (string) ($designSettings['palette'] ?? ''),
-            DashboardBannerService::SYSTEM_UPDATE_PALETTES
+            DashboardBannerService::SYSTEM_UPDATE_ALL_PALETTES
         )
             ? (string) $designSettings['palette']
-            : 'blue';
+            : DashboardBannerService::SYSTEM_UPDATE_DEFAULT_PALETTE;
+
+        $this->system_update_layout = in_array(
+            (string) ($designSettings['system_update_layout'] ?? '1'),
+            ['1', '2'],
+            true
+        )
+            ? (string) ($designSettings['system_update_layout'] ?? '1')
+            : '1';
 
         $this->gradient_preset = array_key_exists(
             (string) ($designSettings['gradient_preset'] ?? ''),
-            DashboardBannerService::ANNOUNCEMENT_GRADIENTS
+            DashboardBannerService::ANNOUNCEMENT_GRADIENTS + DashboardBannerService::ANNOUNCEMENT_LEGACY_GRADIENTS
         )
             ? (string) $designSettings['gradient_preset']
             : DashboardBannerService::ANNOUNCEMENT_DEFAULT_GRADIENT;
 
-        $this->invitation_gradient_preset = array_key_exists(
-            (string) ($designSettings['invitation_gradient_preset'] ?? ''),
-            DashboardBannerService::INVITATION_GRADIENTS
+        $this->announcement_layout = in_array(
+            (string) ($designSettings['announcement_layout'] ?? '1'),
+            ['1', '2'],
+            true
         )
-            ? (string) $designSettings['invitation_gradient_preset']
-            : DashboardBannerService::INVITATION_DEFAULT_GRADIENT;
+            ? (string) ($designSettings['announcement_layout'] ?? '1')
+            : '1';
+
+        $this->announcement_line_preset = array_key_exists(
+            (string) ($designSettings['announcement_line_preset'] ?? ''),
+            DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_LINE_COLORS
+                + DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_LEGACY_LINE_COLORS
+        )
+            ? (string) $designSettings['announcement_line_preset']
+            : DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_DEFAULT_LINE_COLOR;
+
+        if ($banner->template === DashboardBannerService::TEMPLATE_INVITATION) {
+            $this->invitation_gradient_preset = array_key_exists(
+                (string) ($designSettings['invitation_gradient_preset'] ?? ''),
+                DashboardBannerService::INVITATION_ALL_GRADIENTS
+            )
+                ? (string) $designSettings['invitation_gradient_preset']
+                : DashboardBannerService::INVITATION_DEFAULT_GRADIENT;
+
+            $this->invitation_layout = in_array(
+                (string) ($designSettings['invitation_layout'] ?? '1'),
+                ['1', '2'],
+                true
+            )
+                ? (string) ($designSettings['invitation_layout'] ?? '1')
+                : '1';
+
+            $allowedInvitationPresets = $this->invitation_layout === '2'
+                ? DashboardBannerService::INVITATION_LAYOUT_TWO_GRADIENTS
+                : DashboardBannerService::INVITATION_LAYOUT_ONE_GRADIENTS;
+
+            $isRetainedLegacyPreset = $this->invitation_layout === '1'
+                && array_key_exists(
+                    $this->invitation_gradient_preset,
+                    DashboardBannerService::INVITATION_LEGACY_GRADIENTS
+                );
+
+            if (
+                ! in_array($this->invitation_gradient_preset, $allowedInvitationPresets, true)
+                && ! $isRetainedLegacyPreset
+            ) {
+                $this->invitation_gradient_preset = $this->invitation_layout === '2'
+                    ? DashboardBannerService::INVITATION_LAYOUT_TWO_DEFAULT_GRADIENT
+                    : DashboardBannerService::INVITATION_DEFAULT_GRADIENT;
+            }
+
+            $this->applyInvitationGradientPreset($this->invitation_gradient_preset);
+        }
 
         $this->quote2_accent_preset = array_key_exists(
             (string) ($designSettings['quote2_accent_preset'] ?? ''),
@@ -496,15 +650,6 @@ class Index extends Component
         )
             ? (string) $designSettings['quote2_accent_preset']
             : DashboardBannerService::QUOTE_TWO_DEFAULT_ACCENT;
-
-        $downloadAttachmentId = isset($designSettings['download_attachment_id'])
-            ? (int) $designSettings['download_attachment_id']
-            : null;
-
-        $this->download_target = $downloadAttachmentId !== null
-            && $banner->attachments->contains('id', $downloadAttachmentId)
-                ? 'existing-'.$downloadAttachmentId
-                : '';
 
         $backgroundAttachmentId = isset($designSettings['background_attachment_id'])
             ? (int) $designSettings['background_attachment_id']
@@ -520,14 +665,6 @@ class Index extends Component
         )
             ? (string) $designSettings['background_mode']
             : 'color';
-
-        $this->background_position = in_array(
-            (string) ($designSettings['background_position'] ?? ''),
-            DashboardBannerService::QUOTE_BACKGROUND_POSITIONS,
-            true
-        )
-            ? (string) $designSettings['background_position']
-            : 'center';
 
         $this->editingHasBackgroundImage = $backgroundAttachmentId !== null
             && $banner->attachments->contains('id', $backgroundAttachmentId);
@@ -563,9 +700,7 @@ class Index extends Component
                 'version',
                 'change_category',
             ],
-            DashboardBannerService::TEMPLATE_ANNOUNCEMENT => [
-                'download_label',
-            ],
+
             DashboardBannerService::TEMPLATE_QUOTE_MOTIVATION => [
                 'quote_text',
                 'author_name',
@@ -605,14 +740,46 @@ class Index extends Component
         $actor = $this->actor();
         $isSystemUpdate = $this->template === DashboardBannerService::TEMPLATE_SYSTEM_UPDATE;
 
+        $editingBanner = null;
+
+        if ($this->editingBannerId !== null) {
+            $editingBanner = DashboardBanner::findOrFail($this->editingBannerId);
+            Gate::authorize('update', $editingBanner);
+        }
+
+        $isLegacyUrlButton = $editingBanner !== null
+            && $editingBanner->template === $this->template
+            && (
+                $editingBanner->button_action === 'url'
+                || ($editingBanner->button_action === null && filled($editingBanner->button_url))
+            )
+            && in_array($this->template, [
+                DashboardBannerService::TEMPLATE_SYSTEM_UPDATE,
+                DashboardBannerService::TEMPLATE_ANNOUNCEMENT,
+            ], true);
+
         $buttonText = $this->button_text;
         $buttonUrl = $this->button_url;
         $buttonAction = $this->button_action;
 
-        if ($isSystemUpdate && ! $this->button_enabled) {
-            $buttonText = null;
-            $buttonUrl = null;
-            $buttonAction = '';
+        if ($isSystemUpdate) {
+            if (! $this->button_enabled) {
+                $buttonText = null;
+                $buttonUrl = null;
+                $buttonAction = '';
+            } else {
+                if (blank($buttonText)) {
+                    $buttonText = 'Lihat Detail';
+                }
+
+                if (! $isLegacyUrlButton) {
+                    $buttonAction = 'attachments';
+                    $buttonUrl = null;
+                } else {
+                    $buttonAction = 'url';
+                    $buttonUrl = $this->button_url ?: $editingBanner->button_url;
+                }
+            }
         }
 
         if ($buttonAction === 'attachments') {
@@ -621,20 +788,26 @@ class Index extends Component
 
         $isPengumuman = $this->template === DashboardBannerService::TEMPLATE_ANNOUNCEMENT;
 
-        $downloadAttachmentId = null;
-        $downloadAttachmentIndex = null;
-
-        if ($isPengumuman && preg_match('/\Aexisting-(\d+)\z/', $this->download_target, $matches) === 1) {
-            $downloadAttachmentId = (int) $matches[1];
-        } elseif ($isPengumuman && preg_match('/\Anew-(\d+)\z/', $this->download_target, $matches) === 1) {
-            $downloadAttachmentIndex = (int) $matches[1];
+        if ($isPengumuman) {
+            if ($isLegacyUrlButton) {
+                $buttonAction = 'url';
+                $buttonUrl = $this->button_url ?: $editingBanner->button_url;
+            } else {
+                $buttonAction = 'attachments';
+                $buttonUrl = null;
+            }
         }
 
         $data = [
             'template' => $this->template,
             'label' => $this->label,
             'title' => $this->title,
-            'description' => $this->description,
+            'description' => in_array($this->template, [
+                DashboardBannerService::TEMPLATE_INVITATION,
+                DashboardBannerService::TEMPLATE_SYSTEM_UPDATE,
+            ], true)
+                ? ($editingBanner?->template === $this->template ? $editingBanner->description : null)
+                : $this->description,
             'button_text' => $buttonText,
             'button_url' => $buttonUrl,
             'button_action' => $buttonAction !== '' ? $buttonAction : null,
@@ -642,15 +815,17 @@ class Index extends Component
             'text_color' => $this->text_color,
             'gradient_end_color' => $this->gradient_end_color,
             'palette' => $this->palette,
+            'system_update_layout' => $this->system_update_layout,
             'gradient_preset' => $this->gradient_preset,
+            'announcement_layout' => $this->announcement_layout,
+            'announcement_line_preset' => $this->announcement_line_preset,
             'invitation_gradient_preset' => $this->invitation_gradient_preset,
+            'invitation_layout' => $this->invitation_layout,
             'quote2_accent_preset' => $this->quote2_accent_preset,
             'quote_layout' => $this->quote_layout,
-            'download_attachment_id' => $downloadAttachmentId,
-            'download_attachment_index' => $downloadAttachmentIndex,
+
             'content' => $this->contentForTemplate($this->template),
             'background_mode' => $this->background_mode,
-            'background_position' => $this->background_position,
             'background_image' => $this->background_image,
             'audio' => $this->audio,
             'remove_background_image' => $this->remove_background_image,
@@ -661,13 +836,6 @@ class Index extends Component
             'attachments' => $this->attachments,
             'remove_attachment_ids' => $this->remove_attachment_ids,
         ];
-
-        $editingBanner = null;
-
-        if ($this->editingBannerId !== null) {
-            $editingBanner = DashboardBanner::findOrFail($this->editingBannerId);
-            Gate::authorize('update', $editingBanner);
-        }
 
         if (
             $this->isChangeManager()
@@ -682,19 +850,30 @@ class Index extends Component
             } else {
                 $savedBanner = $service->create($actor, $data);
             }
+        } catch (DashboardBannerException $exception) {
+            $this->addError('form', $exception->getMessage());
 
+            return;
+        }
+
+        try {
             $service->activate($actor, $savedBanner);
 
             session()->flash(
                 'banner-message',
                 'Banner berhasil disimpan dan diaktifkan. Periode tayang mengikuti tanggal yang ditentukan.'
             );
-
-            $this->resetForm();
-            $this->resetPage();
         } catch (DashboardBannerException $exception) {
-            $this->addError('form', $exception->getMessage());
+            session()->flash(
+                'banner-warning',
+                'Banner berhasil disimpan, tetapi belum dapat diaktifkan. '
+                .$exception->getMessage()
+                .' Nonaktifkan atau hapus banner lain pada audiens terkait, lalu aktifkan banner ini dari daftar.'
+            );
         }
+
+        $this->resetForm();
+        $this->resetPage();
     }
 
     public function toggleBanner(int $id, DashboardBannerService $service): void
@@ -751,15 +930,17 @@ class Index extends Component
         $this->background_color = '#1E3A8A';
         $this->text_color = '#FFFFFF';
         $this->gradient_end_color = '#9A3412';
-        $this->palette = 'blue';
+        $this->palette = DashboardBannerService::SYSTEM_UPDATE_DEFAULT_PALETTE;
+        $this->system_update_layout = '1';
         $this->gradient_preset = DashboardBannerService::ANNOUNCEMENT_DEFAULT_GRADIENT;
         $this->invitation_gradient_preset = DashboardBannerService::INVITATION_DEFAULT_GRADIENT;
         $this->applyInvitationGradientPreset($this->invitation_gradient_preset);
         $this->quote2_accent_preset = DashboardBannerService::QUOTE_TWO_DEFAULT_ACCENT;
         $this->quote_layout = '1';
-        $this->download_target = '';
+        $this->invitation_layout = '1';
+        $this->announcement_layout = '1';
+        $this->announcement_line_preset = DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_DEFAULT_LINE_COLOR;
         $this->background_mode = 'color';
-        $this->background_position = 'center';
         $this->background_image = null;
         $this->audio = null;
         $this->remove_background_image = false;
@@ -825,6 +1006,53 @@ class Index extends Component
             ? (int) $editingDesignSettings['audio_attachment_id']
             : null;
 
+        $paletteOptions = DashboardBannerService::SYSTEM_UPDATE_PALETTES;
+        $editingPalette = (string) ($editingDesignSettings['palette'] ?? '');
+
+        if (
+            $editingBannerForPreview !== null
+            && $this->template === DashboardBannerService::TEMPLATE_SYSTEM_UPDATE
+            && array_key_exists($editingPalette, DashboardBannerService::SYSTEM_UPDATE_LEGACY_PALETTES)
+        ) {
+            $paletteOptions[$editingPalette] = DashboardBannerService::SYSTEM_UPDATE_LEGACY_PALETTES[$editingPalette];
+        }
+
+        $gradientOptions = DashboardBannerService::ANNOUNCEMENT_GRADIENTS;
+        $editingGradient = (string) ($editingDesignSettings['gradient_preset'] ?? '');
+
+        if (
+            $editingBannerForPreview !== null
+            && $this->template === DashboardBannerService::TEMPLATE_ANNOUNCEMENT
+            && array_key_exists($editingGradient, DashboardBannerService::ANNOUNCEMENT_LEGACY_GRADIENTS)
+        ) {
+            $gradientOptions[$editingGradient] = DashboardBannerService::ANNOUNCEMENT_LEGACY_GRADIENTS[$editingGradient];
+        }
+
+        $announcementLineOptions = DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_LINE_COLORS;
+        $editingLinePreset = (string) ($editingDesignSettings['announcement_line_preset'] ?? '');
+
+        if (
+            $editingBannerForPreview !== null
+            && $this->template === DashboardBannerService::TEMPLATE_ANNOUNCEMENT
+            && array_key_exists(
+                $editingLinePreset,
+                DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_LEGACY_LINE_COLORS
+            )
+        ) {
+            $announcementLineOptions[$editingLinePreset] = DashboardBannerService::ANNOUNCEMENT_LAYOUT_TWO_LEGACY_LINE_COLORS[$editingLinePreset];
+        }
+
+        $invitationGradientOptions = DashboardBannerService::INVITATION_GRADIENTS;
+        $editingInvitationPreset = (string) ($editingDesignSettings['invitation_gradient_preset'] ?? '');
+
+        if (
+            $editingBannerForPreview !== null
+            && $this->template === DashboardBannerService::TEMPLATE_INVITATION
+            && array_key_exists($editingInvitationPreset, DashboardBannerService::INVITATION_LEGACY_GRADIENTS)
+        ) {
+            $invitationGradientOptions[$editingInvitationPreset] = DashboardBannerService::INVITATION_LEGACY_GRADIENTS[$editingInvitationPreset];
+        }
+
         return view('livewire.dashboard-banners.index', [
             'banners' => $banners,
             'editingAttachments' => $editingAttachments,
@@ -845,9 +1073,10 @@ class Index extends Component
                 ),
             ],
             'accentOptions' => DashboardBannerService::QUOTE_TWO_ACCENTS,
-            'paletteOptions' => DashboardBannerService::SYSTEM_UPDATE_PALETTES,
-            'gradientOptions' => DashboardBannerService::ANNOUNCEMENT_GRADIENTS,
-            'invitationGradientOptions' => DashboardBannerService::INVITATION_GRADIENTS,
+            'paletteOptions' => $paletteOptions,
+            'gradientOptions' => $gradientOptions,
+            'announcementLineOptions' => $announcementLineOptions,
+            'invitationGradientOptions' => $invitationGradientOptions,
             'categoryOptions' => DashboardBannerService::SYSTEM_UPDATE_LABELS,
             'audienceOptions' => [
                 DashboardBannerTarget::AUDIENCE_PEMOHON => 'Pemohon',

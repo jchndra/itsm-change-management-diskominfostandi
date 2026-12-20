@@ -1,7 +1,7 @@
 @props([
     'content' => [],
     'design' => [],
-    'backgroundColor' => '#E0E7FF',
+    'backgroundColor' => '#D6D6D2',
     'textColor' => '#1E293B',
     'attachments' => null,
     'bannerId' => null,
@@ -17,7 +17,7 @@
 
     $resolvedBackground = preg_match('/\A#[0-9A-Fa-f]{6}\z/', (string) $backgroundColor)
         ? $backgroundColor
-        : '#E0E7FF';
+        : '#D6D6D2';
 
     $resolvedText = preg_match('/\A#[0-9A-Fa-f]{6}\z/', (string) $textColor)
         ? $textColor
@@ -67,15 +67,6 @@
             ])
             : null);
 
-    $objectPositions = [
-        'center' => '50% 50%',
-        'top' => '50% 0%',
-        'bottom' => '50% 100%',
-        'left' => '0% 50%',
-        'right' => '100% 50%',
-    ];
-    $objectPosition = $objectPositions[(string) ($design['background_position'] ?? 'center')]
-        ?? $objectPositions['center'];
 
     // Foto profil diambil dari akun pembuat banner. Aplikasi saat ini
     // belum menyediakan field foto profil pada User, jadi path dibaca
@@ -107,13 +98,16 @@
 
     @if ($resolvedImageUrl !== null)
         <img src="{{ $resolvedImageUrl }}" alt="" aria-hidden="true"
-            class="pointer-events-none absolute inset-0 h-full w-full object-cover"
-            style="object-position: {{ $objectPosition }};">
+            class="pointer-events-none absolute inset-0 h-full w-full object-cover">
+
         <div class="pointer-events-none absolute inset-0 opacity-[0.85]" aria-hidden="true"
             style="background-color: {{ $resolvedBackground }};"></div>
     @else
         <div class="pointer-events-none absolute inset-0"
-            style="background-image: linear-gradient(120deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 55%);"
+            style="background-color: {{ $resolvedBackground }};"
+            aria-hidden="true"></div>
+        <div class="pointer-events-none absolute inset-0 opacity-[0.28] mix-blend-multiply"
+            style="background-image: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 180 180%22%3E%3Cfilter id=%22n%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.85%22 numOctaves=%223%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23n)%22 opacity=%22.65%22/%3E%3C/svg%3E');"
             aria-hidden="true"></div>
     @endif
 
@@ -141,7 +135,7 @@
     @endif
 
     <div class="relative z-10 flex max-h-full w-full max-w-2xl flex-col justify-center overflow-hidden px-8 py-5">
-        <blockquote class="whitespace-pre-line text-[22px] font-bold leading-[1.2] tracking-[-0.01em]" style="font-size: {{ mb_strlen($quoteText) > 350 ? '15px' : (mb_strlen($quoteText) > 220 ? '17px' : (mb_strlen($quoteText) > 130 ? '19px' : '22px')) }};">
+        <blockquote class="whitespace-pre-line font-handwriting text-[22px] font-normal leading-[1.2] tracking-[-0.01em]" style="font-size: {{ mb_strlen($quoteText) > 350 ? '15px' : (mb_strlen($quoteText) > 220 ? '17px' : (mb_strlen($quoteText) > 130 ? '19px' : '22px')) }};">
             &ldquo;{{ $quoteText }}&rdquo;
         </blockquote>
 
@@ -157,9 +151,9 @@
             </span>
 
             <div class="min-w-0">
-                <p class="truncate text-[13px] font-bold leading-tight">{{ $authorName }}</p>
+                <p class="truncate font-handwriting text-[13px] font-normal leading-tight">{{ $authorName }}</p>
                 @if ($authorUnit !== '')
-                    <p class="truncate text-[11px] leading-tight opacity-70">{{ $authorUnit }}</p>
+                    <p class="truncate font-handwriting text-[11px] leading-tight opacity-70">{{ $authorUnit }}</p>
                 @endif
             </div>
         </div>

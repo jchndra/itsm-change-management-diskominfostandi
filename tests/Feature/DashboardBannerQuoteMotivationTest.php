@@ -52,7 +52,6 @@ function quoteMotivationBannerData(array $overrides = []): array
         'background_color' => '#E0E7FF',
         'text_color' => '#1E293B',
         'background_mode' => 'color',
-        'background_position' => 'center',
         'gradient_end_color' => null,
         'palette' => null,
         'starts_at' => null,
@@ -205,14 +204,12 @@ test('Background gambar tersimpan privat dan tampil pada dashboard', function ()
 
     $banner = $service->create($manager, quoteMotivationBannerData([
         'background_mode' => 'image',
-        'background_position' => 'top',
         'background_image' => UploadedFile::fake()->image('latar.jpg', 1200, 800),
     ]));
 
     $background = $banner->attachments->first();
 
     expect($banner->detail->design_settings['background_mode'])->toBe('image')
-        ->and($banner->detail->design_settings['background_position'])->toBe('top')
         ->and($banner->detail->design_settings['background_attachment_id'])->toBe($background->id)
         ->and($background->mime_type)->toBe('image/jpeg')
         ->and($background->file_path)->toStartWith('dashboard-banners/attachments/');
@@ -306,6 +303,47 @@ test('Audio tersimpan privat, tanpa autoplay, dan hanya untuk audiens berhak', f
         ->assertNotFound();
 });
 
+test('form Kutipan otomatis mengisi identitas dari profil dan tetap bisa diedit', function () {
+    $manager = quoteMotivationManager('Budi Santoso');
+    $manager->update([
+        'position' => 'Kepala Bidang',
+    ]);
+
+    Livewire::actingAs($manager)
+        ->test(Index::class)
+        ->call('createBanner')
+        ->set('template', 'quote_motivation')
+        ->assertSet('content.author_name', 'Budi Santoso')
+        ->assertSet('content.author_unit', 'Kepala Bidang')
+        ->set('quote_layout', '2')
+        ->assertSet('content.author_name', 'Budi Santoso')
+        ->assertSet('content.author_unit', 'Kepala Bidang')
+        ->set('content.author_name', 'Nama Pengutip Manual')
+        ->set('content.author_unit', 'Unit Manual')
+        ->assertSet('content.author_name', 'Nama Pengutip Manual')
+        ->assertSet('content.author_unit', 'Unit Manual');
+});
+
+test('mengedit Kutipan mempertahankan identitas pengutip yang tersimpan', function () {
+    $manager = quoteMotivationManager();
+
+    $banner = app(DashboardBannerService::class)->create(
+        $manager,
+        quoteMotivationBannerData([
+            'content' => [
+                'quote_text' => 'Kutipan lama.',
+                'author_name' => 'Nama Pengutip Lama',
+                'author_unit' => 'Unit Lama',
+            ],
+        ])
+    );
+
+    Livewire::actingAs($manager)
+        ->test(Index::class)
+        ->call('editBanner', $banner->id)
+        ->assertSet('content.author_name', 'Nama Pengutip Lama')
+        ->assertSet('content.author_unit', 'Unit Lama');
+});
 test('Preview form dan dashboard memakai data Quote Motivation yang konsisten', function () {
     $manager = quoteMotivationManager();
 
@@ -318,7 +356,7 @@ test('Preview form dan dashboard memakai data Quote Motivation yang konsisten', 
         ->set('content.author_unit', 'Diskominfostandi')
         ->assertSee('Keamanan siber bukanlah sebuah proyek yang memiliki garis akhir.')
         ->assertSee('Tim Keamanan Informasi')
-        ->assertSee('#E0E7FF', false)
+        ->assertSee('#D6D6D2', false)
         ->set('audiences', ['pemohon'])
         ->call('saveBanner')
         ->assertHasNoErrors();
@@ -406,8 +444,8 @@ test('Template invitation, system update, dan announcement tetap dapat dibuat', 
         'title' => 'Pembaruan Portal Layanan',
         'description' => 'Portal layanan diperbarui dengan antarmuka baru.',
         'button_text' => 'Lihat Detail',
-        'button_action' => 'url',
-        'button_url' => 'https://diskominfostandi.example.com/catatan-rilis',
+        'button_action' => 'attachments',
+        'button_url' => null,
         'highlight_text' => null,
         'quote_text' => null,
         'background_color' => '#0B2A5B',
@@ -446,9 +484,9 @@ function quoteMotivationPengumumanData(): array
         'button_url' => null,
         'highlight_text' => null,
         'quote_text' => null,
-        'background_color' => '#4338CA',
-        'text_color' => '#FFFFFF',
-        'gradient_preset' => 'purple_blue',
+        'background_color' => '#FAFAFA',
+        'text_color' => '#111827',
+        'gradient_preset' => 'white',
         'gradient_end_color' => null,
         'palette' => null,
         'starts_at' => null,

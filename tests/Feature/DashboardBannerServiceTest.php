@@ -10,7 +10,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
 
 uses(RefreshDatabase::class);
@@ -275,7 +274,6 @@ test('Kombinasi warna biru dan putih memenuhi kontras minimal', function () {
             'template' => 'quote_motivation',
             'quote_layout' => '1',
             'background_mode' => 'color',
-            'background_position' => 'center',
             'content' => [
                 'quote_text' => 'Kutipan pengujian warna.',
                 'author_name' => 'Kepala Dinas',
@@ -289,17 +287,15 @@ test('Kombinasi warna biru dan putih memenuhi kontras minimal', function () {
         ->and($banner->text_color)->toBe('#FFFFFF');
 });
 
-test('Kombinasi warna kontras rendah ditolak', function () {
+test('Kombinasi warna kontras rendah tetap dapat digunakan pada kutipan', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Change Manager');
 
-    expect(fn () => app(DashboardBannerService::class)->create(
+    $banner = app(DashboardBannerService::class)->create(
         $actor,
         bannerValidData([
             'template' => 'quote_motivation',
             'quote_layout' => '1',
-            'background_mode' => 'color',
-            'background_position' => 'center',
             'content' => [
                 'quote_text' => 'Kutipan pengujian warna.',
                 'author_name' => 'Kepala Dinas',
@@ -307,9 +303,12 @@ test('Kombinasi warna kontras rendah ditolak', function () {
             'background_color' => '#CCCCCC',
             'text_color' => '#FFFFFF',
         ])
-    ))->toThrow(ValidationException::class);
+    );
 
-    expect(DashboardBanner::query()->count())->toBe(0);
+    expect($banner->background_color)->toBe('#CCCCCC')
+        ->and($banner->text_color)->toBe('#FFFFFF');
+
+    expect(DashboardBanner::query()->count())->toBe(1);
 });
 test('Aktivasi dan deaktivasi banner tercatat dalam audit log', function () {
     $actor = User::factory()->create();

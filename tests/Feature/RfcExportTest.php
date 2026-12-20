@@ -239,6 +239,40 @@ it('menerapkan filter grup status pada ekspor dan menolak nilai yang tidak valid
         ->assertStatus(422);
 });
 
+it('menerapkan filter beberapa status yang dipisahkan koma pada ekspor', function () {
+    rfcExportMakeRfc([
+        'title' => 'RFC Disetujui',
+        'status' => RfcStatus::APPROVED->value,
+    ]);
+    rfcExportMakeRfc([
+        'title' => 'RFC Selesai',
+        'status' => RfcStatus::CLOSED->value,
+    ]);
+    rfcExportMakeRfc([
+        'title' => 'RFC Ditolak Multi',
+        'status' => RfcStatus::REJECTED->value,
+    ]);
+
+    $content = $this->actingAs($this->cm)
+        ->get(route('change-requests.export', [
+            'format' => 'csv',
+            'status' => RfcStatus::APPROVED->value.', '.RfcStatus::CLOSED->value,
+        ]))
+        ->assertOk()
+        ->streamedContent();
+
+    expect($content)->toContain('RFC Disetujui')
+        ->toContain('RFC Selesai')
+        ->not->toContain('RFC Ditolak Multi');
+
+    $this->actingAs($this->cm)
+        ->get(route('change-requests.export', [
+            'format' => 'csv',
+            'status' => RfcStatus::APPROVED->value.', bukan_status',
+        ]))
+        ->assertStatus(422);
+});
+
 it('memakai ticket_created_at saat basis tanggal tiket', function () {
     rfcExportMakeRfc([
         'title' => 'RFC Basis Tiket',

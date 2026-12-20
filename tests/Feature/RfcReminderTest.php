@@ -125,6 +125,22 @@ it('mengingatkan Tim Rilis tertugas dan Change Manager untuk tugas yang belum di
         ->toBe("Tugas RFC {$rfc->rfc_number} belum dimulai selama 3 hari");
 });
 
+it('tidak mengingatkan anggota Tim Rilis yang keanggotaannya nonaktif', function () {
+    $rfc = ($this->makeRfc)(RfcStatus::APPROVED);
+    $task = ($this->assignRelease)($rfc, [
+        'execution_status' => 'pending',
+        'created_at' => now()->subDays(3),
+        'updated_at' => now()->subDays(3),
+    ]);
+    $task->releaseTeamMember->update(['is_active' => false]);
+
+    $summary = app(RfcReminderService::class)->run();
+
+    expect($summary['task_not_started'])->toBe(1)
+        ->and($this->timRilis->notifications()->count())->toBe(0)
+        ->and($this->cm->notifications()->count())->toBe(1);
+});
+
 it('mengingatkan Tim Rilis, Change Manager, dan Pemohon untuk tugas yang melewati estimasi', function () {
     $rfc = ($this->makeRfc)(RfcStatus::IN_PROGRESS);
 
