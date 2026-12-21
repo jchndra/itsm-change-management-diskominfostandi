@@ -10,6 +10,7 @@ use App\Enums\ServiceCategory;
 use App\Enums\TicketPriority;
 use App\Models\Application;
 use App\Models\ChangeRequest;
+use App\Models\ChangeRequestAttachment;
 use App\Models\ChangeRequestImplementation;
 use App\Models\Decision;
 use App\Models\ReleaseTask;
@@ -26,8 +27,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
+use Throwable;
 
 /**
  * Seeder demo presentasi.
@@ -35,8 +38,9 @@ use Spatie\Activitylog\Models\Activity;
  * Seeder ini menghapus seluruh data RFC yang ada (tugas Tim Rilis, analisis
  * risiko, update progres, keputusan, implementasi, kepuasan, lampiran, bukti,
  * dan riwayat aktivitas RFC), lalu membuat ulang 14 RFC contoh yang mencakup
- * seluruh 12 status. Semua RFC dibuat oleh akun Pemohon sehingga antrean
- * Change Manager dan ketiga akun Tim Rilis memiliki pekerjaan.
+ * seluruh 12 status beserta lampiran pendukung PDF. Semua RFC dibuat oleh akun
+ * Pemohon sehingga antrean Change Manager dan ketiga akun Tim Rilis memiliki
+ * pekerjaan.
  *
  * Aman dijalankan berulang kali:
  *
@@ -106,6 +110,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Penggantian Switch Lantai 3.pdf',
+            'Analisis Risiko - Penggantian Switch Lantai 3.pdf',
+        );
         $this->recordTicket($rfc, $this->at(29, 9, 30), TicketPriority::HIGH, ServiceCategory::NETWORK, 'Perangkat pengganti sudah tersedia di gudang TIK.');
         $this->recordRiskAssessment($rfc, $this->at(29, 14, 0), 'Sedang', 'Sedang', 'Tinggi', 'Normal Change', 'Perubahan menyentuh perangkat jaringan inti lantai 3.');
         $this->recordDecision($rfc, RfcStatus::TICKET_CREATED, RfcStatus::APPROVED, DecisionStatus::APPROVED, $this->at(28, 10, 0), 'Disetujui, dilaksanakan di luar jam layanan.');
@@ -194,6 +204,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Perbaikan Validasi Formulir.pdf',
+            'Dokumen Uji Regresi - Perbaikan Validasi Formulir.pdf',
+        );
         $this->recordTicket($rfc, $this->at(26, 9, 0), TicketPriority::MEDIUM, ServiceCategory::APPLICATION, 'Bug sudah direproduksi pada lingkungan staging.');
         $this->recordRiskAssessment($rfc, $this->at(26, 10, 30), 'Rendah', 'Rendah', 'Normal', 'Standard Change', 'Perbaikan terbatas pada validasi masukan formulir.');
         $this->recordDecision($rfc, RfcStatus::TICKET_CREATED, RfcStatus::APPROVED, DecisionStatus::APPROVED, $this->at(25, 9, 0), 'Disetujui sebagai perubahan standar.');
@@ -340,6 +356,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Pembaruan Sertifikat SSL.pdf',
+            'Rencana Penerapan Sertifikat SSL.pdf',
+        );
         $this->recordTicket($rfc, $this->at(24, 9, 30), TicketPriority::HIGH, ServiceCategory::SECURITY, 'Sertifikat baru sudah diterbitkan oleh penyedia.');
         $this->recordRiskAssessment($rfc, $this->at(24, 13, 0), 'Sedang', 'Sedang', 'Tinggi', 'Normal Change', 'Perubahan menyentuh konfigurasi keamanan layanan publik.');
         $this->recordDecision($rfc, RfcStatus::TICKET_CREATED, RfcStatus::APPROVED, DecisionStatus::APPROVED, $this->at(23, 10, 0), 'Disetujui, diterapkan di luar jam puncak layanan.');
@@ -423,6 +445,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Portal Berita OPD.pdf',
+            'Desain Tampilan Portal Berita OPD.pdf',
+        );
         $this->logTransition($rfc, $this->pemohon, RfcStatus::DRAFT, RfcStatus::SUBMITTED, $submittedAt);
 
         $cancellationNote = 'Perubahan dibatalkan karena kegiatan redesain portal akan digabung ke dalam pengadaan tahun anggaran berikutnya.';
@@ -446,6 +474,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Kapasitas Bandwidth.pdf',
+            'Rencana Penerapan Kebijakan QoS.pdf',
+        );
         $this->recordTicket($rfc, $this->at(19, 9, 0), TicketPriority::HIGH, ServiceCategory::NETWORK, 'Penyedia jasa jaringan sudah menyiapkan jalur tambahan.');
         $this->recordRiskAssessment($rfc, $this->at(19, 11, 0), 'Sedang', 'Tinggi', 'Tinggi', 'Normal Change', 'Perubahan menyentuh router utama kantor pusat.');
         $this->recordDecision($rfc, RfcStatus::TICKET_CREATED, RfcStatus::APPROVED, DecisionStatus::APPROVED, $this->at(18, 9, 0), 'Disetujui, penerapan dilakukan bertahap pada malam hari.');
@@ -498,6 +532,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Optimasi Basis Data Keuangan.pdf',
+            'Rencana Optimasi Query Laporan.pdf',
+        );
         $this->recordTicket($rfc, $this->at(15, 9, 10), TicketPriority::URGENT, ServiceCategory::DATABASE, 'Optimasi dibutuhkan sebelum penutupan laporan bulan ini.');
         $this->recordRiskAssessment($rfc, $this->at(15, 13, 0), 'Sedang', 'Sedang', 'Tinggi', 'Normal Change', 'Perubahan pada objek basis data produksi.');
         $this->recordDecision($rfc, RfcStatus::TICKET_CREATED, RfcStatus::APPROVED, DecisionStatus::APPROVED, $this->at(14, 9, 0), 'Disetujui, optimasi dilakukan di luar jam kerja.');
@@ -549,6 +589,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Hak Akses Operator.pdf',
+            'Matriks Hak Akses Operator Persuratan.pdf',
+        );
         $this->recordTicket($rfc, $this->at(13, 9, 0), TicketPriority::MEDIUM, ServiceCategory::APPLICATION, 'Daftar operator baru sudah diverifikasi oleh Sekretariat.');
         $this->recordRiskAssessment($rfc, $this->at(12, 10, 0), 'Rendah', 'Rendah', 'Normal', 'Normal Change', 'Perubahan pada konfigurasi peran pengguna.');
         $this->recordDecision($rfc, RfcStatus::TICKET_CREATED, RfcStatus::APPROVED, DecisionStatus::APPROVED, $this->at(12, 14, 0), 'Disetujui, diterapkan setelah jam layanan.');
@@ -589,6 +635,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Penambahan Kolom NIK.pdf',
+            'Rancangan Formulir Layanan dengan NIK.pdf',
+        );
         $this->recordTicket($rfc, $this->at(11, 9, 0), TicketPriority::MEDIUM, ServiceCategory::APPLICATION, 'Perlu pengecekan ulang pada rancangan formulir.');
 
         $returnNote = 'Kelengkapan dokumen belum memadai: rancangan formulir belum mencantumkan persetujuan penggunaan data pribadi. Mohon dilengkapi sebelum diteruskan ke Change Manager.';
@@ -613,6 +665,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Migrasi Basis Data Kearsipan.pdf',
+            'Rencana Migrasi Basis Data Kearsipan.pdf',
+        );
         $this->recordTicket($rfc, $this->at(9, 9, 30), TicketPriority::HIGH, ServiceCategory::DATABASE, 'Rencana migrasi sudah dilampirkan oleh pemohon.');
         $this->recordRiskAssessment($rfc, $this->at(8, 10, 0), 'Sedang', 'Tinggi', 'Normal', 'Normal Change', 'Migrasi menyentuh basis data layanan kearsipan yang aktif digunakan.');
     }
@@ -639,6 +697,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Alur Persetujuan SPPD.pdf',
+            'Draf Alur Persetujuan SPPD.pdf',
+        );
         $this->logTransition($rfc, $this->pemohon, RfcStatus::DRAFT, RfcStatus::SUBMITTED, $submittedAt);
         $this->logTransition($rfc, $this->changeManager, RfcStatus::SUBMITTED, RfcStatus::NEEDS_REVISION, $revisionAt, $revisionNote);
     }
@@ -663,6 +727,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Integrasi Pihak Ketiga.pdf',
+            'Kajian Awal Integrasi API.pdf',
+        );
         $this->recordTicket($rfc, $this->at(7, 9, 0), TicketPriority::HIGH, ServiceCategory::SECURITY, 'Dokumen keamanan belum dilampirkan.');
         $this->recordRiskAssessment($rfc, $this->at(7, 13, 0), 'Tinggi', 'Tinggi', 'Tinggi', 'Emergency Change', 'Integrasi melibatkan pertukaran data pribadi tanpa kendali keamanan yang memadai.');
         $this->recordDecision($rfc, RfcStatus::TICKET_CREATED, RfcStatus::REJECTED, DecisionStatus::REJECTED, $this->at(6, 10, 0), $rejectionReason);
@@ -685,6 +755,11 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Modul Laporan Perizinan.pdf',
+        );
         $this->recordTicket($rfc, $this->at(5, 10, 30), TicketPriority::HIGH, ServiceCategory::APPLICATION, 'Dokumen lengkap, menunggu analisis risiko Change Manager.');
     }
 
@@ -706,6 +781,12 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Integrasi Data Pegawai.pdf',
+            'Rancangan Integrasi API Kepegawaian.pdf',
+        );
         $this->logTransition($rfc, $this->pemohon, RfcStatus::DRAFT, RfcStatus::SUBMITTED, $submittedAt);
     }
 
@@ -726,6 +807,11 @@ class DemoRfcSeeder extends Seeder
         );
 
         $this->recordDraft($rfc, $createdAt);
+        $this->addSupportingAttachments(
+            $rfc,
+            $createdAt,
+            'Formulir Permintaan Perubahan - Template Surat Tugas SIPERKA.pdf',
+        );
     }
 
     /**
@@ -758,6 +844,111 @@ class DemoRfcSeeder extends Seeder
         ])->saveQuietly();
 
         return $rfc;
+    }
+
+    private function addSupportingAttachments(ChangeRequest $rfc, Carbon $createdAt, string ...$fileNames): void
+    {
+        foreach ($fileNames as $index => $fileName) {
+            $this->addSupportingAttachment(
+                $rfc,
+                $createdAt->copy()->addMinutes(30 + ($index * 15)),
+                $fileName,
+            );
+        }
+    }
+
+    private function addSupportingAttachment(ChangeRequest $rfc, Carbon $at, string $fileName): void
+    {
+        $pdf = $this->renderAttachmentPdf($rfc, pathinfo($fileName, PATHINFO_FILENAME), $at);
+        $path = 'rfc-attachments/'.$rfc->id.'/'.Str::uuid()->toString().'.pdf';
+
+        if (! Storage::disk('local')->put($path, $pdf)) {
+            throw new RuntimeException("Lampiran RFC gagal disimpan: {$fileName}");
+        }
+
+        try {
+            $attachment = $rfc->attachments()->create([
+                'uploaded_by_id' => $this->pemohon->id,
+                'document_type' => ChangeRequestAttachment::TYPE_SUPPORTING,
+                'original_name' => $fileName,
+                'path' => $path,
+                'mime_type' => 'application/pdf',
+                'size' => strlen($pdf),
+            ]);
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete($path);
+
+            throw $exception;
+        }
+
+        $attachment->forceFill([
+            'created_at' => $at,
+            'updated_at' => $at,
+        ])->saveQuietly();
+
+        $this->logActivity($this->pemohon, $rfc, 'Lampiran RFC ditambahkan', [
+            'event' => 'attachment_added',
+            'document_type' => ChangeRequestAttachment::TYPE_SUPPORTING,
+            'file_name' => $attachment->original_name,
+            'attachment_id' => $attachment->id,
+        ], $at);
+    }
+
+    private function renderAttachmentPdf(ChangeRequest $rfc, string $documentTitle, Carbon $at): string
+    {
+        $lines = [
+            $documentTitle,
+            '',
+            'Lampiran Pendukung Request for Change (RFC)',
+            '',
+            'Identitas RFC   : '.$rfc->displayIdentifier(),
+            'Judul Perubahan : '.$rfc->title,
+            'Pemohon         : '.$this->pemohon->name,
+            'Tanggal Dokumen : '.$at->copy()->timezone('Asia/Jakarta')->format('d-m-Y H:i').' WIB',
+            '',
+            'Dokumen ini merupakan contoh lampiran pendukung untuk data demo aplikasi manajemen perubahan layanan TI.',
+            'Berkas contoh - tidak memuat data resmi.',
+        ];
+
+        $stream = "BT\n/F1 11 Tf\n50 800 Td\n15 TL\n";
+
+        foreach ($lines as $line) {
+            foreach (explode("\n", wordwrap($line, 90, "\n", true)) as $wrappedLine) {
+                $escaped = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $wrappedLine);
+                $stream .= '('.$escaped.") Tj\nT*\n";
+            }
+        }
+
+        $stream .= 'ET';
+
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+            '<< /Length '.strlen($stream)." >>\nstream\n".$stream."\nendstream",
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        ];
+
+        $pdf = "%PDF-1.4\n";
+        $offsets = [];
+
+        foreach ($objects as $index => $object) {
+            $offsets[] = strlen($pdf);
+            $pdf .= ($index + 1)." 0 obj\n".$object."\nendobj\n";
+        }
+
+        $xrefOffset = strlen($pdf);
+        $pdf .= "xref\n0 ".(count($objects) + 1)."\n";
+        $pdf .= "0000000000 65535 f \n";
+
+        foreach ($offsets as $offset) {
+            $pdf .= sprintf("%010d 00000 n \n", $offset);
+        }
+
+        $pdf .= "trailer\n<< /Size ".(count($objects) + 1)." /Root 1 0 R >>\n";
+        $pdf .= "startxref\n".$xrefOffset."\n%%EOF";
+
+        return $pdf;
     }
 
     private function recordDraft(ChangeRequest $rfc, Carbon $at): void

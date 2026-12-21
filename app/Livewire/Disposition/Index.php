@@ -6,6 +6,7 @@ use App\Enums\DecisionStatus;
 use App\Enums\RfcStatus;
 use App\Models\ChangeRequest;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -18,6 +19,8 @@ class Index extends Component
 
     #[Url(as: 'tab')]
     public string $tab = 'waiting';
+
+    public string $search = '';
 
     public function mount(): void
     {
@@ -35,14 +38,27 @@ class Index extends Component
         $this->resetPage('assignedPage');
     }
 
+    public function updatedSearch(): void
+    {
+        $this->resetPage('waitingPage');
+        $this->resetPage('assignedPage');
+    }
+
     public function render(): View
     {
         // Otorisasi diulang agar request Livewire lanjutan tetap diperiksa.
         $this->authorize('viewDisposition');
 
-        $waitingRfcs = ChangeRequest::query()
+        $waitingBase = ChangeRequest::query()
             ->where('status', RfcStatus::APPROVED->value)
-            ->whereDoesntHave('releaseTasks')
+            ->whereDoesntHave('releaseTasks');
+
+        $assignedBase = ChangeRequest::query()->whereHas('releaseTasks');
+
+        $waitingCount = (clone $waitingBase)->count();
+        $assignedCount = (clone $assignedBase)->count();
+
+        $waitingRfcs = $this->applySearch(clone $waitingBase, false)
             ->with([
                 'submittedBy.opd',
                 'decisions' => fn ($query) => $query
@@ -52,8 +68,7 @@ class Index extends Component
             ->oldest('change_requests.created_at')
             ->paginate(10, ['*'], 'waitingPage');
 
-        $assignedRfcs = ChangeRequest::query()
-            ->whereHas('releaseTasks')
+        $assignedRfcs = $this->applySearch(clone $assignedBase, true)
             ->with([
                 'releaseTasks' => fn ($query) => $query
                     ->with('releaseTeamMember')
@@ -66,8 +81,30 @@ class Index extends Component
         return view('livewire.disposition.index', [
             'waitingRfcs' => $waitingRfcs,
             'assignedRfcs' => $assignedRfcs,
-            'waitingCount' => $waitingRfcs->total(),
-            'assignedCount' => $assignedRfcs->total(),
+            'waitingCount' => $waitingCount,
+            'assignedCount' => $assignedCount,
         ])->title('Disposisi RFC');
+    }
+
+    private function applySearch(Builder $query, bool $includeRecipient): Builder
+    {
+        if ($this->search === '') {
+            return $query;
+        }
+
+        $term = '%'.$this->search.'%';
+
+        return $query->where(function (Builder $sub) use ($term, $includeRecipient): void {
+            $sub->where('rfc_number', 'like', $term)
+                ->orWhere('title', 'like', $term)
+                ->orWhereHas('submittedBy', fn (Builder $user) => $user->where('name', 'like', $term));
+
+            if ($includeRecipient) {
+                $sub->orWhereHas(
+                    'releaseTasks.releaseTeamMember',
+                    fn (Builder $member) => $member->where('name', 'like', $term)
+                );
+            }
+        });
     }
 }

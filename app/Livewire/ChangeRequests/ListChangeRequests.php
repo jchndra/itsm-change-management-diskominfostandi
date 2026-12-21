@@ -352,7 +352,11 @@ class ListChangeRequests extends Component
 
                 $query->where(function (Builder $sub) use ($draftId, $includeTicketNumber): void {
                     $sub->where('title', 'like', "%{$this->search}%")
-                        ->orWhere('rfc_number', 'like', "%{$this->search}%");
+                        ->orWhere('rfc_number', 'like', "%{$this->search}%")
+                        ->orWhereHas(
+                            'submittedBy',
+                            fn (Builder $user) => $user->where('name', 'like', "%{$this->search}%")
+                        );
 
                     if ($includeTicketNumber) {
                         $sub->orWhere('ticket_number', 'like', "%{$this->search}%");

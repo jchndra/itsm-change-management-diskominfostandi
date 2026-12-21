@@ -233,6 +233,57 @@ it('hanya menampilkan RFC approved tanpa tugas pada tab Menunggu Disposisi', fun
         ->assertDontSee($waiting->title);
 });
 
+it('menyaring daftar disposisi berdasarkan pemohon dan penerima', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $budi = dispositionUser(['Pemohon'], ['name' => 'Budi Pemohon Saringan']);
+    $siti = dispositionUser(['Pemohon'], ['name' => 'Siti Pemohon Saringan']);
+
+    $target = dispositionRfc($budi, ['title' => 'RFC Target Saringan Disposisi']);
+    $other = dispositionRfc($siti, ['title' => 'RFC Lain Saringan Disposisi']);
+
+    $recipientUser = dispositionUser(['Tim Rilis'], ['name' => 'Penerima Saringan Unik']);
+    $member = dispositionMember($recipientUser);
+    $assigned = dispositionRfc($siti, ['title' => 'RFC Penerima Saringan Disposisi']);
+    ReleaseTask::factory()->forRfc($assigned)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+    ]);
+
+    $this->actingAs($manager);
+
+    Livewire::test(Index::class)
+        ->set('search', 'Budi Pemohon Saringan')
+        ->assertSee($target->title)
+        ->assertDontSee($other->title)
+        ->assertViewHas('waitingCount', 2)
+        ->assertViewHas('waitingRfcs', fn ($paginator): bool => collect($paginator->items())->pluck('id')->all() === [$target->id]);
+
+    Livewire::test(Index::class)
+        ->call('setTab', 'assigned')
+        ->set('search', 'Penerima Saringan Unik')
+        ->assertSee($assigned->title)
+        ->assertViewHas('assignedCount', 1);
+});
+
+it('menampilkan keadaan kosong saat pencarian disposisi tidak menemukan hasil', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $pemohon = dispositionUser(['Pemohon']);
+
+    $waiting = dispositionRfc($pemohon, ['title' => 'RFC Menunggu Saringan Kosong']);
+    $assigned = dispositionRfc($pemohon, ['title' => 'RFC Didisposisi Saringan Kosong']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+    ReleaseTask::factory()->forRfc($assigned)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+    ]);
+
+    $this->actingAs($manager);
+
+    Livewire::test(Index::class)
+        ->set('search', 'kata-kunci-tanpa-hasil-disposisi')
+        ->assertSee('Tidak ada hasil untuk pencarian ini')
+        ->assertDontSee($waiting->title)
+        ->assertDontSee($assigned->title);
+});
+
 it('menyimpan disposisi untuk penerima yang dipilih tanpa mengubah status RFC', function () {
     $manager = dispositionUser(['Change Manager']);
     $requester = dispositionUser(['Pemohon']);

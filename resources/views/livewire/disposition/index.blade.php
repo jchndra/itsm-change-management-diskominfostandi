@@ -41,6 +41,19 @@
         </x-slot:icon>
 
         <x-slot:actions>
+            <div class="relative w-full sm:w-64">
+                <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
+                    </svg>
+                </span>
+                <input type="search" wire:model.live.debounce.300ms="search"
+                    placeholder="Cari nomor RFC, judul, atau pemohon..."
+                    aria-label="Cari nomor RFC, judul, atau pemohon"
+                    class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+            </div>
+
             <div class="inline-flex rounded-xl bg-slate-100 p-1 ring-1 ring-inset ring-slate-200"
                 role="tablist" aria-label="Status disposisi">
                 <button type="button" wire:click="setTab('waiting')" role="tab"
@@ -119,8 +132,11 @@
                         @empty
                             <tr>
                                 <td colspan="6" class="px-4 py-4">
-                                    <x-dashboard.empty-state title="Tidak ada RFC yang menunggu disposisi"
-                                        description="RFC yang sudah disetujui dan belum memiliki tugas akan muncul di sini." />
+                                    <x-dashboard.empty-state
+                                        :title="$search !== '' ? 'Tidak ada hasil untuk pencarian ini' : 'Tidak ada RFC yang menunggu disposisi'"
+                                        :description="$search !== ''
+                                            ? 'Coba kata kunci nomor RFC, judul, atau nama pemohon lainnya.'
+                                            : 'RFC yang sudah disetujui dan belum memiliki tugas akan muncul di sini.'" />
                                 </td>
                             </tr>
                         @endforelse
@@ -207,8 +223,11 @@
                         @empty
                             <tr>
                                 <td colspan="6" class="px-4 py-4">
-                                    <x-dashboard.empty-state title="Belum ada RFC yang didisposisikan"
-                                        description="Disposisi yang sudah dikirim akan tercatat di sini." />
+                                    <x-dashboard.empty-state
+                                        :title="$search !== '' ? 'Tidak ada hasil untuk pencarian ini' : 'Belum ada RFC yang didisposisikan'"
+                                        :description="$search !== ''
+                                            ? 'Coba kata kunci nomor RFC, judul, nama pemohon, atau nama penerima lainnya.'
+                                            : 'Disposisi yang sudah dikirim akan tercatat di sini.'" />
                                 </td>
                             </tr>
                         @endforelse

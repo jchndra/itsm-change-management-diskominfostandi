@@ -518,31 +518,57 @@
                     </div>
 
                     {{-- Pencarian desktop --}}
-                    <form action="{{ route('change-requests.index') }}" method="GET" class="hidden flex-1 md:block">
-                        <div class="relative max-w-xl">
-                            <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+                    @unless (request()->routeIs([
+                        'change-requests.index',
+                        'change-requests.deletions.index',
+                        'disposition.index',
+                        'super-admin.users.index',
+                        'super-admin.release-team-accounts.index',
+                        'super-admin.audit-log.index',
+                        'super-admin.roles.index',
+                        'release-team.dashboard',
+                        'dashboard-banners.index',
+                    ]))
+                        <form action="{{ route('change-requests.index') }}" method="GET" class="hidden flex-1 md:block">
+                            <div class="relative max-w-xl">
+                                <button type="submit" aria-label="Cari"
+                                    class="absolute left-4 top-1/2 z-10 -translate-y-1/2 text-slate-400 transition hover:text-blue-600 focus:outline-none focus-visible:text-blue-600">
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                        aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
+                                    </svg>
+                                </button>
+                                <input type="search" name="q" value="{{ request('q') }}"
+                                    placeholder="Cari judul, nomor RFC, atau nomor tiket..."
+                                    aria-label="Cari judul, nomor RFC, atau nomor tiket"
+                                    class="h-11 w-full rounded-full border border-slate-200 bg-slate-100/70 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                            </div>
+                        </form>
+                    @endunless
+
+                    <div class="ml-auto flex items-center gap-1.5 sm:gap-3">
+                        {{-- Pencarian mobile --}}
+                        @unless (request()->routeIs([
+                            'change-requests.index',
+                            'change-requests.deletions.index',
+                            'disposition.index',
+                            'super-admin.users.index',
+                            'super-admin.release-team-accounts.index',
+                            'super-admin.audit-log.index',
+                            'super-admin.roles.index',
+                            'release-team.dashboard',
+                            'dashboard-banners.index',
+                        ]))
+                            <button type="button" x-on:click="mobileSearch = !mobileSearch"
+                                class="grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100 md:hidden"
+                                aria-label="Cari">
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
                                 </svg>
-                            </span>
-                            <input type="search" name="q" value="{{ request('q') }}"
-                                placeholder="Cari RFC, nomor tiket, atau kata kunci..."
-                                aria-label="Cari RFC, nomor tiket, atau kata kunci"
-                                class="h-11 w-full rounded-full border border-slate-200 bg-slate-100/70 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
-                        </div>
-                    </form>
-
-                    <div class="ml-auto flex items-center gap-1.5 sm:gap-3">
-                        {{-- Pencarian mobile --}}
-                        <button type="button" x-on:click="mobileSearch = !mobileSearch"
-                            class="grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100 md:hidden"
-                            aria-label="Cari">
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
-                            </svg>
-                        </button>
+                            </button>
+                        @endunless
 
                         {{-- Notifikasi --}}
                         <div class="relative"
@@ -734,19 +760,31 @@
                 </div>
 
                 {{-- Pencarian mobile --}}
-                <div x-show="mobileSearch" x-cloak class="border-t border-slate-100 px-4 py-3 md:hidden">
-                    <form action="{{ route('change-requests.index') }}" method="GET" class="relative">
-                        <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
-                            </svg>
-                        </span>
-                        <input type="search" name="q" value="{{ request('q') }}"
-                            placeholder="Cari RFC, nomor tiket, atau kata kunci..."
-                            class="h-10 w-full rounded-full border border-slate-200 bg-slate-100/70 pl-10 pr-4 text-sm placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
-                    </form>
-                </div>
+                @unless (request()->routeIs([
+                    'change-requests.index',
+                    'change-requests.deletions.index',
+                    'disposition.index',
+                    'super-admin.users.index',
+                    'super-admin.release-team-accounts.index',
+                    'super-admin.audit-log.index',
+                    'super-admin.roles.index',
+                    'release-team.dashboard',
+                    'dashboard-banners.index',
+                ]))
+                    <div x-show="mobileSearch" x-cloak class="border-t border-slate-100 px-4 py-3 md:hidden">
+                        <form action="{{ route('change-requests.index') }}" method="GET" class="relative">
+                            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
+                                </svg>
+                            </span>
+                            <input type="search" name="q" value="{{ request('q') }}"
+                                placeholder="Cari judul, nomor RFC, atau nomor tiket..."
+                                class="h-10 w-full rounded-full border border-slate-200 bg-slate-100/70 pl-10 pr-4 text-sm placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                        </form>
+                    </div>
+                @endunless
             </header>
 
             {{-- Konten halaman --}}
