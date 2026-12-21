@@ -37,6 +37,7 @@ class AccountAuditLog extends Component
         'superadmin_created_via_cli' => 'Super Admin dibuat via CLI',
         'release_team_account_created' => 'Akun Tim Rilis dibuat',
         'release_team_account_linked' => 'Akun Tim Rilis ditautkan',
+        'release_team_account_unlinked' => 'Tautan akun Tim Rilis dilepas',
         'release_team_division_updated' => 'Bagian Tim Rilis diubah',
         'role_created' => 'Role dibuat',
         'role_updated' => 'Role diperbarui',

@@ -123,6 +123,63 @@ test('Super Admin dapat membuat akun Tim Rilis beserta anggotanya', function () 
         ->and($user->releaseTeamMember->role_title)->toBe('Aplikasi');
 });
 
+test('Super Admin dapat menautkan akun Tim Rilis baru ke anggota yang akun sebelumnya nonaktif', function () {
+    $admin = accountUiUser('Super Admin');
+    $opd = accountUiOpd();
+    $previous = accountUiUser('Tim Rilis', ['is_active' => false]);
+    $member = ReleaseTeamMember::factory()->linkedTo($previous)->create([
+        'is_active' => true,
+        'name' => 'Anggota Akun Nonaktif',
+        'role_title' => 'Aplikasi',
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(Users::class)
+        ->call('openCreateModal')
+        ->set('createRole', 'Tim Rilis')
+        ->assertSee('Anggota Akun Nonaktif')
+        ->set('createName', 'Pengganti Anggota Nonaktif')
+        ->set('createNip', '565656565656565656')
+        ->set('createEmail', 'pengganti.nonaktif.anggota@example.test')
+        ->set('createOpdId', (string) $opd->id)
+        ->set('createPosition', 'Staf')
+        ->set('createReleaseTeamMemberId', (string) $member->id)
+        ->call('create')
+        ->assertHasNoErrors()
+        ->assertSet('passwordGenerated', true);
+
+    $user = User::query()->where('email', 'pengganti.nonaktif.anggota@example.test')->first();
+
+    expect($user)->not->toBeNull()
+        ->and($member->fresh()->user_id)->toBe($user->id)
+        ->and($member->fresh()->name)->toBe('Pengganti Anggota Nonaktif');
+});
+
+test('Super Admin dapat melepas tautan anggota dari akun Tim Rilis nonaktif lewat modal edit', function () {
+    $admin = accountUiUser('Super Admin');
+    $opd = accountUiOpd();
+    $target = accountUiUser('Tim Rilis', [
+        'is_active' => false,
+        'opd_id' => $opd->id,
+        'position' => 'Staf',
+    ]);
+    $member = ReleaseTeamMember::factory()->linkedTo($target)->create([
+        'name' => $target->name,
+        'role_title' => 'Aplikasi',
+        'is_active' => true,
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(Users::class)
+        ->call('openEditModal', $target->id)
+        ->assertSee('Lepas Tautan Anggota')
+        ->call('unlinkReleaseTeamMember', $target->id)
+        ->assertHasNoErrors()
+        ->assertSee('berhasil dilepas');
+
+    expect($member->fresh()->user_id)->toBeNull();
+});
+
 test('Super Admin dapat menautkan akun Tim Rilis baru ke anggota lama dari Kelola Pengguna', function () {
     $admin = accountUiUser('Super Admin');
     $opd = accountUiOpd();
@@ -157,6 +214,126 @@ test('Super Admin dapat menautkan akun Tim Rilis baru ke anggota lama dari Kelol
         ->and($member->fresh()->name)->toBe('Pengganti Anggota')
         ->and($member->fresh()->role_title)->toBe('Infrastruktur Jaringan')
         ->and(ReleaseTeamMember::count())->toBe($memberCount);
+});
+
+test('Super Admin dapat menautkan akun yang sudah ada ke anggota Tim Rilis', function () {
+    $admin = accountUiUser('Super Admin');
+    $target = accountUiUser('Pemohon', [
+        'name' => 'Akun Pemohon Lama',
+        'email' => 'akun.lama.rilis@example.test',
+        'password' => 'kata-sandi-lama',
+    ]);
+    $member = ReleaseTeamMember::factory()->create([
+        'user_id' => null,
+        'is_active' => true,
+        'name' => 'Anggota Tujuan',
+        'role_title' => 'Infrastruktur Jaringan',
+    ]);
+    $userCount = User::count();
+    $memberCount = ReleaseTeamMember::count();
+
+    Livewire::actingAs($admin)
+        ->test(Users::class)
+        ->call('openLinkModal')
+        ->assertSet('showLinkModal', true)
+        ->assertSee('Anggota Tujuan')
+        ->assertSee('Akun Pemohon Lama')
+        ->set('linkMemberId', (string) $member->id)
+        ->set('linkUserId', (string) $target->id)
+        ->set('confirmPassword', 'kata-sandi-lama')
+        ->call('linkExistingAccount')
+        ->assertHasNoErrors()
+        ->assertSet('showLinkModal', false)
+        ->assertSee('berhasil ditautkan');
+
+    expect($target->fresh()->hasRole('Tim Rilis'))->toBeTrue()
+        ->and($target->fresh()->hasRole('Pemohon'))->toBeFalse()
+        ->and($target->fresh()->getRoleNames()->all())->toBe(['Tim Rilis'])
+        ->and($member->fresh()->user_id)->toBe($target->id)
+        ->and($member->fresh()->name)->toBe('Akun Pemohon Lama')
+        ->and(User::count())->toBe($userCount)
+        ->and(ReleaseTeamMember::count())->toBe($memberCount);
+
+    $this->assertDatabaseHas('activity_log', [
+        'log_name' => 'release_team',
+        'subject_type' => ReleaseTeamMember::class,
+        'subject_id' => $member->id,
+        'causer_id' => $admin->id,
+    ]);
+});
+
+test('penautan akun lama menolak kata sandi salah dan akun yang tidak memenuhi syarat', function () {
+    $admin = accountUiUser('Super Admin');
+    $target = accountUiUser('Pemohon', [
+        'name' => 'Akun Pemohon Lama',
+        'email' => 'akun.lama.gagal@example.test',
+        'password' => 'kata-sandi-lama',
+    ]);
+    $manager = accountUiUser('Change Manager', [
+        'name' => 'Change Manager Terlarang',
+        'email' => 'cm.terlarang@example.test',
+    ]);
+    $member = ReleaseTeamMember::factory()->create([
+        'user_id' => null,
+        'is_active' => true,
+        'name' => 'Anggota Gagal',
+        'role_title' => 'Aplikasi',
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(Users::class)
+        ->call('openLinkModal')
+        ->set('linkMemberId', (string) $member->id)
+        ->set('linkUserId', (string) $target->id)
+        ->set('confirmPassword', 'kata-sandi-salah')
+        ->call('linkExistingAccount')
+        ->assertHasErrors(['confirmPassword'])
+        ->assertSet('showLinkModal', true);
+
+    expect($target->fresh()->hasRole('Pemohon'))->toBeTrue()
+        ->and($member->fresh()->user_id)->toBeNull();
+
+    Livewire::actingAs($admin)
+        ->test(Users::class)
+        ->call('openLinkModal')
+        ->set('linkMemberId', (string) $member->id)
+        ->set('linkUserId', (string) $manager->id)
+        ->set('confirmPassword', 'kata-sandi-lama')
+        ->call('linkExistingAccount')
+        ->assertHasErrors(['link'])
+        ->assertSet('showLinkModal', true);
+
+    expect($manager->fresh()->hasRole('Change Manager'))->toBeTrue()
+        ->and($manager->fresh()->hasRole('Tim Rilis'))->toBeFalse()
+        ->and($member->fresh()->user_id)->toBeNull();
+});
+
+test('daftar akun untuk penautan hanya memuat akun aktif yang memenuhi syarat', function () {
+    $admin = accountUiUser('Super Admin');
+    $eligible = accountUiUser('Pemohon', ['name' => 'Akun Layak']);
+    $manager = accountUiUser('Change Manager', ['name' => 'Akun Change Manager']);
+    $inactive = accountUiUser('Pemohon', [
+        'name' => 'Akun Nonaktif',
+        'is_active' => false,
+    ]);
+    $linked = accountUiUser('Tim Rilis', ['name' => 'Akun Sudah Tertaut']);
+    ReleaseTeamMember::factory()->linkedTo($linked)->create([
+        'is_active' => true,
+        'name' => 'Anggota Sudah Tertaut',
+    ]);
+
+    $availableIds = Livewire::actingAs($admin)
+        ->test(Users::class)
+        ->call('openLinkModal')
+        ->viewData('linkableUsers')
+        ->pluck('id')
+        ->all();
+
+    expect($availableIds)->toContain($eligible->id)
+        ->and($availableIds)->not->toContain($manager->id)
+        ->and($availableIds)->not->toContain($inactive->id)
+        ->and($availableIds)->not->toContain($linked->id)
+        ->and($availableIds)->not->toContain($admin->id);
 });
 
 test('Super Admin dapat mengubah data akun', function () {

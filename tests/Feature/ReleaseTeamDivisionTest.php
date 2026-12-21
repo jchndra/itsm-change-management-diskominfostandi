@@ -73,6 +73,20 @@ test('model menolak bagian Tim Rilis di luar tiga bagian resmi', function () {
         ->toThrow(DomainException::class, 'Bagian Tim Rilis tidak valid.');
 });
 
+test('model mengisi team_group saat dibuat dan menyinkronkannya saat role_title diubah langsung', function () {
+    $member = ReleaseTeamMember::factory()->create([
+        'role_title' => 'Aplikasi',
+        'team_group' => null,
+    ]);
+
+    expect($member->fresh()->team_group)->toBe('aplikasi');
+
+    $member->update(['role_title' => 'Pusat Data']);
+
+    expect($member->fresh()->role_title)->toBe('Pusat Data')
+        ->and($member->fresh()->team_group)->toBe('database');
+});
+
 test('service akun menolak bagian Tim Rilis yang tidak valid', function () {
     $admin = releaseTeamDivisionUser('Super Admin');
     $opd = Opd::factory()->create(['is_active' => true]);

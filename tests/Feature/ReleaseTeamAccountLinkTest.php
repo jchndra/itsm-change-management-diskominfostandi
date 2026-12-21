@@ -10,6 +10,7 @@ use Database\Seeders\ReleaseTeamSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
@@ -83,6 +84,73 @@ it('mengizinkan anggota yang akun sebelumnya sudah dihapus ditautkan ke akun pen
         ->and($member->fresh()->user_id)->toBe($replacement->id);
 });
 
+it('mengizinkan anggota yang akun sebelumnya nonaktif ditautkan ke akun pengganti', function () {
+    $actor = releaseTeamLinkUser(['Super Admin']);
+    $member = releaseTeamLinkMember();
+    $previousAccount = releaseTeamLinkUser(['Tim Rilis'], ['is_active' => false]);
+    $member->update(['user_id' => $previousAccount->id]);
+
+    $replacement = releaseTeamLinkUser();
+
+    $linked = app(ReleaseTeamAccountLinker::class)->link($member, $replacement, $actor);
+
+    expect($linked->user_id)->toBe($replacement->id)
+        ->and($linked->user->is($replacement))->toBeTrue()
+        ->and($replacement->fresh()->hasRole('Tim Rilis'))->toBeTrue()
+        ->and($previousAccount->fresh()->is_active)->toBeFalse()
+        ->and($member->fresh()->user_id)->toBe($replacement->id);
+});
+
+it('menandai anggota dengan akun nonaktif tidak layak ditugaskan', function () {
+    $account = releaseTeamLinkUser(['Tim Rilis'], ['is_active' => false]);
+    $member = releaseTeamLinkMember(['user_id' => $account->id]);
+
+    expect($member->fresh()->isEligibleForAssignment())->toBeFalse();
+});
+
+it('melepas tautan akun Tim Rilis nonaktif dan mencatat activity log', function () {
+    $actor = releaseTeamLinkUser(['Super Admin']);
+    $member = releaseTeamLinkMember();
+    $previousAccount = releaseTeamLinkUser(['Tim Rilis'], [
+        'is_active' => false,
+        'email' => 'lama.rilis@example.test',
+    ]);
+    $member->update(['user_id' => $previousAccount->id]);
+
+    $unlinked = app(ReleaseTeamAccountLinker::class)->unlink($member, $actor);
+
+    expect($unlinked->user_id)->toBeNull()
+        ->and($member->fresh()->user_id)->toBeNull();
+
+    $this->assertDatabaseHas('activity_log', [
+        'log_name' => 'release_team',
+        'subject_type' => ReleaseTeamMember::class,
+        'subject_id' => $member->id,
+        'causer_id' => $actor->id,
+    ]);
+});
+
+it('menolak melepas tautan akun yang masih aktif atau tanpa permission', function () {
+    $actor = releaseTeamLinkUser(['Super Admin']);
+    $activeMember = releaseTeamLinkMember();
+    $activeAccount = releaseTeamLinkUser(['Tim Rilis'], ['is_active' => true]);
+    $activeMember->update(['user_id' => $activeAccount->id]);
+
+    expect(fn () => app(ReleaseTeamAccountLinker::class)->unlink($activeMember, $actor))
+        ->toThrow(ReleaseTeamAccountException::class, 'Akun Tim Rilis masih aktif. Nonaktifkan atau hapus akun terlebih dahulu sebelum melepas tautan.');
+
+    $inactiveMember = releaseTeamLinkMember();
+    $inactiveAccount = releaseTeamLinkUser(['Tim Rilis'], ['is_active' => false]);
+    $inactiveMember->update(['user_id' => $inactiveAccount->id]);
+    $unauthorizedActor = releaseTeamLinkUser(['Change Manager']);
+
+    expect(fn () => app(ReleaseTeamAccountLinker::class)->unlink($inactiveMember, $unauthorizedActor))
+        ->toThrow(ReleaseTeamAccountException::class, 'Anda tidak berwenang melepas tautan akun Tim Rilis.');
+
+    expect($activeMember->fresh()->user_id)->toBe($activeAccount->id)
+        ->and($inactiveMember->fresh()->user_id)->toBe($inactiveAccount->id);
+});
+
 it('menolak akun Change Manager dan Super Admin lain sebagai target', function (string $role) {
     $actor = releaseTeamLinkUser(['Super Admin']);
     $member = releaseTeamLinkMember();
@@ -97,6 +165,19 @@ it('menolak akun Change Manager dan Super Admin lain sebagai target', function (
     'change manager' => ['Change Manager'],
     'super admin' => ['Super Admin'],
 ]);
+
+it('menolak akun dengan role Admin sebagai target penautan', function () {
+    Role::findOrCreate('Admin', 'web');
+    $actor = releaseTeamLinkUser(['Super Admin']);
+    $member = releaseTeamLinkMember();
+    $target = releaseTeamLinkUser(['Admin']);
+
+    expect(fn () => app(ReleaseTeamAccountLinker::class)->link($member, $target, $actor))
+        ->toThrow(ReleaseTeamAccountException::class, 'Akun dengan role Admin, Change Manager, atau Super Admin tidak dapat ditautkan sebagai Tim Rilis.');
+
+    expect($member->fresh()->user_id)->toBeNull()
+        ->and($target->fresh()->hasRole('Tim Rilis'))->toBeFalse();
+});
 
 it('menolak akun sendiri sebagai target penautan', function () {
     $actor = releaseTeamLinkUser(['Super Admin']);

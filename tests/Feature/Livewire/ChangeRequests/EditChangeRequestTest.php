@@ -236,13 +236,14 @@ it('rolls back data changes when the status transition fails', function () {
         ->and($fresh->head_of_department_approved)->toBeFalse();
 });
 
-it('links edit actions from the requester dashboard and list to the edit page', function () {
+it('shows the draft on the requester dashboard and the edit action in the list', function () {
     $draft = editableRfc($this->pemohon, $this->application, RfcStatus::DRAFT);
 
     $this->actingAs($this->pemohon);
 
     Livewire::test(Dashboard::class)
-        ->assertSee(route('change-requests.edit', $draft));
+        ->assertSee($draft->displayIdentifier())
+        ->assertSee('Lihat Detail');
 
     Livewire::test(ListChangeRequests::class)
         ->assertSee(route('change-requests.edit', $draft));

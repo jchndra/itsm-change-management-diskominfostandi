@@ -58,11 +58,16 @@ class UserAccountService
         DB::transaction(function () use ($target, $actor, $active, $reason): void {
             $this->ensureAllowed($target, $actor, 'toggleActive');
             $this->ensureNotSelf($target, $actor);
+            $this->ensureNotTrashed($target, 'Akun yang sudah dihapus tidak dapat diubah status aktifnya. Pulihkan akun terlebih dahulu.');
 
             if (! $active) {
                 $this->ensureLastSuperAdmin($target, $actor);
                 $this->ensureLastChangeManager($target, $actor);
                 $this->ensureNoActiveTasks($target);
+            }
+
+            if ($active) {
+                $this->ensureReleaseTeamMemberLinked($target);
             }
 
             $target->update([
@@ -99,6 +104,7 @@ class UserAccountService
         DB::transaction(function () use ($actor, $target, $reason): void {
             $this->ensureAllowed($target, $actor, 'delete');
             $this->ensureNotSelf($target, $actor);
+            $this->ensureNotTrashed($target, 'Akun ini sudah dalam keadaan terhapus.');
             $this->ensureLastSuperAdmin($target, $actor);
             $this->ensureLastChangeManager($target, $actor);
             $this->ensureNoActiveTasks($target);
@@ -160,6 +166,48 @@ class UserAccountService
                     'ip' => request()->ip(),
                 ])
                 ->log("{$actor->name} memulihkan akun pengguna {$target->name}.");
+        });
+    }
+
+    public function unlinkReleaseTeamMember(User $actor, User $target): void
+    {
+        DB::transaction(function () use ($actor, $target): void {
+            $this->ensureAllowed($target, $actor, 'update');
+            $this->ensureNotSelf($target, $actor);
+            $this->ensureNotTrashed($target, 'Akun yang sudah dihapus tidak dapat dilepas tautannya.');
+
+            if (! $target->hasRole('Tim Rilis')) {
+                throw new UserAccountException('Hanya akun Tim Rilis yang dapat dilepas tautan anggotanya.');
+            }
+
+            if ($target->is_active) {
+                throw new UserAccountException('Nonaktifkan akun terlebih dahulu sebelum melepas tautan anggota Tim Rilis.');
+            }
+
+            $member = ReleaseTeamMember::query()
+                ->where('user_id', $target->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $member) {
+                throw new UserAccountException('Akun Tim Rilis ini belum tertaut ke data anggota Tim Rilis.');
+            }
+
+            try {
+                app(ReleaseTeamAccountLinker::class)->unlink($member, $actor);
+            } catch (ReleaseTeamAccountException $exception) {
+                throw new UserAccountException($exception->getMessage(), previous: $exception);
+            }
+
+            activity('account')
+                ->performedOn($target)
+                ->causedBy($actor)
+                ->withProperties([
+                    'event' => 'release_team_account_unlinked',
+                    'release_team_member_id' => $member->id,
+                    'ip' => request()->ip(),
+                ])
+                ->log("{$actor->name} melepas tautan akun {$target->name} dari anggota Tim Rilis {$member->name}.");
         });
     }
 
@@ -492,9 +540,11 @@ class UserAccountService
 
             if ($member->user_id !== null) {
                 $linkedUser = User::withTrashed()->find($member->user_id);
-                $linkedUserIsActive = $linkedUser !== null && ! $linkedUser->trashed();
+                $linkedUserIsAvailable = $linkedUser === null
+                    || $linkedUser->trashed()
+                    || ! $linkedUser->is_active;
 
-                if ($linkedUserIsActive) {
+                if (! $linkedUserIsAvailable) {
                     throw new UserAccountException('Anggota Tim Rilis ini sudah tertaut ke akun lain.');
                 }
             }
@@ -531,6 +581,13 @@ class UserAccountService
     {
         if ($target->is($actor)) {
             throw new UserAccountException('Anda tidak dapat mengelola akun sendiri.');
+        }
+    }
+
+    private function ensureNotTrashed(User $target, string $message): void
+    {
+        if ($target->trashed()) {
+            throw new UserAccountException($message);
         }
     }
 
@@ -597,6 +654,21 @@ class UserAccountService
 
         if ($active) {
             throw new UserAccountException('Anggota Tim Rilis yang masih memiliki tugas aktif tidak dapat dinonaktifkan atau dihapus.');
+        }
+    }
+
+    private function ensureReleaseTeamMemberLinked(User $target): void
+    {
+        if (! $target->hasRole('Tim Rilis')) {
+            return;
+        }
+
+        $isLinked = ReleaseTeamMember::query()
+            ->where('user_id', $target->id)
+            ->exists();
+
+        if (! $isLinked) {
+            throw new UserAccountException('Akun Tim Rilis ini belum tertaut ke data anggota Tim Rilis dan tidak dapat diaktifkan.');
         }
     }
 

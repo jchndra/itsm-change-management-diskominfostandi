@@ -40,7 +40,7 @@ class ReleaseTeamMember extends Model
                 throw new DomainException('Bagian Tim Rilis tidak valid.');
             }
 
-            if (blank($member->team_group)) {
+            if (blank($member->team_group) || ($member->exists && $member->isDirty('role_title'))) {
                 $member->team_group = $division->teamGroup();
             }
         });

@@ -66,17 +66,17 @@ Status: siap dikerjakan per tahap. Keputusan yang belum dijawab pengguna memakai
 |Permission tanpa pemakai|`audit\_log.view`, `roles.manage`, `master\_data.manage` tidak dirujuk di `app/`, `routes/`, `resources/`, `bootstrap/`|hasil pencarian|
 |Bypass global|Tidak ada `Gate::before`|`app/Providers/AppServiceProvider.php`|
 |Gate|`viewAdminDashboard` (`rfc.review\_completeness`), `viewChangeManagerDashboard`, `viewDisposition`, `downloadRfcDocument`|`AppServiceProvider.php`|
-|Kelola pengguna|Cari, reset password, aktif/nonaktif. Belum ada buat, edit, ubah role, hapus|`app/Livewire/Admin/Users.php`, `resources/views/livewire/admin/users.blade.php` (242 baris)|
+|Kelola pengguna|Cari, reset password, aktif/nonaktif. Belum ada buat, edit, ubah role, hapus pada rencana awal; implementasi akhir ada di `app/Livewire/SuperAdmin/Users.php` dan `resources/views/livewire/super-admin/users.blade.php` (halaman lama `resources/views/livewire/admin/users.blade.php` sudah dihapus)|`app/Livewire/SuperAdmin/Users.php`, `resources/views/livewire/super-admin/users.blade.php`|
 |Service akun|`resetPassword($target, $actor)`, `setActive($target, $actor, $active)`; keduanya transaksi, hapus sesi, tulis activity log|`app/Services/UserAccountService.php`|
 |Event log akun yang sudah ada|`password\_reset\_by\_admin`, `account\_activated\_by\_admin`, `account\_deactivated\_by\_admin` (di `properties.event`). Pesan memakai kalimat "Admin {nama} ..."|`UserAccountService.php`|
 |Policy akun|`viewAny`, `manage`, `resetPassword`, `toggleActive`, `updateRole` (belum dipakai UI)|`app/Policies/UserPolicy.php`|
-|Rute|`/admin/users` (`can:users.manage`, nama `admin.users.index`), `/admin/release-team-accounts` (halaman terpisah sudah dihapus dan dikonsolidasikan ke Kelola Pengguna)|`routes/web.php`|
-|Tautan Tim Rilis|`ReleaseTeamAccountLinker::link()` hanya menautkan akun ke anggota Tim Rilis, menolak akun ber-role Admin/Change Manager/Super Admin, lalu `syncRoles(['Tim Rilis'])`; anggota yang akun sebelumnya sudah dihapus boleh ditautkan ulang ke akun pengganti. Butuh `release\_team.manage`|`app/Services/ReleaseTeamAccountLinker.php`|
+|Rute|`/super-admin/users` (`can:users.manage`, nama `super-admin.users.index`), `/super-admin/users/{user}` (`super-admin.users.show`), `/super-admin/audit-log` (`super-admin.audit-log.index`), `/super-admin/roles` (`super-admin.roles.index`, baca-saja). Halaman terpisah Akun Tim Rilis sudah dihapus dan dikonsolidasikan ke Kelola Pengguna|`routes/web.php`|
+|Tautan Tim Rilis|`ReleaseTeamAccountLinker::link()` menautkan akun ke anggota Tim Rilis, menolak akun ber-role Admin/Change Manager/Super Admin, lalu `syncRoles(['Tim Rilis'])`; anggota yang akun sebelumnya sudah dihapus atau dinonaktifkan boleh ditautkan ke akun pengganti lewat Buat Akun. Tombol "Tautkan Akun Tim Rilis" di Kelola Pengguna menautkan akun aktif yang sudah ada ke anggota aktif yang belum tertaut ke akun aktif, dengan konfirmasi kata sandi pelaksana. `unlink()` melepas tautan dari akun nonaktif/terhapus. Akun Tim Rilis yang tidak lagi tertaut ke anggota tidak dapat diaktifkan. Butuh `release\_team.manage`|`app/Services/ReleaseTeamAccountLinker.php`, `app/Livewire/SuperAdmin/Users.php`|
 |`ReleaseTeamMember`|Kolom: `user\_id` (nullable, FK `nullOnDelete`, unik), `name`, `nip\_or\_nik`, `role\_title` (wajib), `phone\_number`, `is\_active`|`app/Models/ReleaseTeamMember.php`|
 |Kelayakan penugasan|`isEligibleForAssignment()` memakai relasi `user`; user ter-soft-delete tidak akan terbaca|`ReleaseTeamMember.php`|
 |Login|Rate limit 5 percobaan, activity log `activity('auth')`, tolak akun nonaktif. Belum mencatat `last\_login\_at` dan belum memberi `properties.event`|`app/Livewire/Auth/Login.php`|
 |Register|Pemohon mendaftar sendiri, NIP 18 digit, `Rule::unique('users','nip')` dan `Rule::unique('users','email')`|`app/Livewire/Auth/Register.php`|
-|Password sementara|`must\_change\_password`; middleware `EnsurePasswordChanged` **sudah terdaftar** di grup `web` dan hanya mengizinkan rute `profile.show`, `logout`, dan request Livewire|`bootstrap/app.php`, `app/Http/Middleware/EnsurePasswordChanged.php`|
+|Password sementara|`must\_change\_password`; middleware `EnsurePasswordChanged` **sudah terdaftar** di grup `web` dan hanya mengizinkan rute `profile.show`, `logout`, serta request `livewire.update` untuk komponen `App\Livewire\Profile` dengan aksi `updatePassword`|`bootstrap/app.php`, `app/Http/Middleware/EnsurePasswordChanged.php`|
 |Redirect dashboard|Urutan: `viewChangeManagerDashboard`, `viewAdminDashboard`, `isStaff()`, Tim Rilis, lalu fallback `requester.dashboard`. Super Admin tanpa `rfc.\*` akan jatuh ke fallback|`app/Services/DashboardRedirector.php`|
 |Sidebar|Grup "Administrasi" (id `administration`) memuat "Audit Log", "Kelola Pengguna", dan "Kelola Role", dikendalikan `$canViewAuditLog` dan `$canManageUsers` (menu "Akun Tim Rilis" sudah dihapus)|`resources/views/layouts/app.blade.php`|
 |Komponen UI|`ui/alert`, `ui/button`, `ui/fact`, `ui/page-header`, `sidebar-link`, `sidebar-group`, `status-badge`, `user-avatar`, `flash-toast`|`resources/views/components`|
@@ -112,7 +112,7 @@ Semua kode baru wajib mematuhi aturan ini. **Setiap aturan harus punya tes yang 
 * **R11.** Pemohon yang punya RFC belum final (status selain `closed`, `rejected`, `cancelled`) hanya boleh dinonaktifkan, tidak boleh dihapus.
 * **R12.** Histori RFC, activity log, dan bukti tidak pernah dihapus.
 * **R13.** Tidak ada impersonation (login sebagai pengguna lain).
-* **R14.** Satu akun satu role. Pakai `syncRoles(\[$role])`. Role yang boleh diberikan lewat UI: **Pemohon, Change Manager, Tim Rilis** (Admin tidak diberikan, Super Admin lihat R8). Mengubah role **dari atau ke Tim Rilis** lewat form edit **tidak diizinkan** (role Tim Rilis hanya lewat alur "Buat akun" role Tim Rilis; halaman Akun Tim Rilis terpisah sudah dihapus).
+* **R14.** Satu akun satu role. Pakai `syncRoles(\[$role])`. Role yang boleh diberikan lewat UI: **Pemohon, Change Manager, Tim Rilis** (Admin tidak diberikan, Super Admin lihat R8). Mengubah role **dari atau ke Tim Rilis** lewat form edit/ubah role **tidak diizinkan**; role Tim Rilis hanya diberikan lewat alur "Buat akun" role Tim Rilis atau aksi "Tautkan Akun Tim Rilis" untuk akun aktif yang sudah ada (dengan konfirmasi kata sandi pelaksana; halaman Akun Tim Rilis terpisah sudah dihapus).
 * **R15.** Change Manager aktif terakhir tidak boleh dinonaktifkan, dihapus, atau diubah rolenya, supaya antrean RFC tidak macet.
 * **R16.** Akun yang dihapus atau dinonaktifkan tidak bisa login. Akun yang dipulihkan kembali dalam keadaan **nonaktif** dan harus diaktifkan eksplisit.
 
@@ -207,15 +207,16 @@ Akun soft delete tetap memegang `email` dan `nip` yang unik, sehingga `Rule::uni
 |Rute|Nama|Komponen|Middleware|Tahap|
 |-|-|-|-|-|
 |`GET /super-admin/dashboard`|`super-admin.dashboard`|`App\\Livewire\\Dashboard\\SuperAdminDashboard`|`can:viewSuperAdminDashboard`|T1 (kerangka), T6 (isi)|
-|`GET /admin/users`|`admin.users.index` (sudah ada)|`App\\Livewire\\Admin\\Users` (diperluas)|`can:users.manage`|T3|
-|`GET /admin/users/{user}`|`admin.users.show`|`App\\Livewire\\Admin\\UserDetail` (baru; binding `withTrashed()`)|`can:users.manage`|T4, T5|
-|`GET /admin/audit-log`|`admin.audit-log.index`|`App\\Livewire\\Admin\\AccountAuditLog` (baru)|`can:audit\_log.view`|T5|
-|`GET /admin/release-team-accounts`|(sudah ada)|`ReleaseTeamAccounts` (halaman sudah dihapus; fiturnya dipindahkan ke Kelola Pengguna)||
+|`GET /super-admin/users`|`super-admin.users.index`|`App\\Livewire\\SuperAdmin\\Users`|`can:users.manage`|T3|
+|`GET /super-admin/users/{user}`|`super-admin.users.show`|`App\\Livewire\\SuperAdmin\\UserDetail` (binding `withTrashed()`)|`can:users.manage`|T4, T5|
+|`GET /super-admin/audit-log`|`super-admin.audit-log.index`|`App\\Livewire\\SuperAdmin\\AccountAuditLog`|`can:audit\_log.view`|T5|
+|`GET /super-admin/roles`|`super-admin.roles.index`|`App\\Livewire\\SuperAdmin\\Roles` (baca-saja)|`can:roles.manage`|UI role final|
+|~~`GET /admin/release-team-accounts`~~|(sudah dihapus)|Dikonsolidasikan ke `GET /super-admin/users` (Kelola Pengguna)|||
 
 Sidebar (`resources/views/layouts/app.blade.php`):
 
 * Tambah link "Dashboard Super Admin" (kondisi `@can('viewSuperAdminDashboard')`) di dekat link dashboard lain.
-* Di grup "Administrasi" tambah link "Audit Log" (kondisi `audit\_log.view`). Perluas `:active` grup agar mencakup `admin.audit-log.\*`.
+* Di grup "Administrasi" tambah link "Audit Log" (kondisi `audit\_log.view`). Perluas `:active` grup agar mencakup `super-admin.audit-log.\*` dan `super-admin.users.\*`.
 * Pastikan Super Admin **tidak** melihat menu RFC (menu RFC sudah berbasis permission; verifikasi di T1).
 * Perbarui tes sidebar bila perlu (`SidebarNavigationTest`, `SidebarActiveStateTest`, `SidebarHoverStateTest`).
 
@@ -249,11 +250,11 @@ Sidebar (`resources/views/layouts/app.blade.php`):
    * Buat akun: `is\_active = true`, `must\_change\_password = true`, `created\_by\_id = null`, assign role `Super Admin`.
    * Catat `activity('account')` dengan `properties.event = 'superadmin\_created\_via\_cli'` (tanpa password).
    * Bisa dijalankan di production.
-10. Perbaiki tes yang terdampak (setelah laporan audit disetujui). Jangan menghapus tes. Ubah ekspektasi hanya bila ekspektasi lama bergantung pada Super Admin memiliki `rfc.\*`. `UserManagementTest` yang memakai role Admin untuk `/admin/users` diubah menjadi Super Admin.
+10. Perbaiki tes yang terdampak (setelah laporan audit disetujui). Jangan menghapus tes. Ubah ekspektasi hanya bila ekspektasi lama bergantung pada Super Admin memiliki `rfc.\*`. `UserManagementTest` yang memakai role Admin untuk `/super-admin/users` diubah menjadi Super Admin.
 
 **Kriteria selesai:**
 
-* Tes baru `tests/Feature/SuperAdminRoleTest.php`: Super Admin tidak punya satu pun permission berawalan `rfc.`; mendapat 403 di `change-requests.record-decision`, `change-requests.close`, `change-requests.index`, dan `disposition.index`; login diarahkan ke `super-admin.dashboard`; Admin mendapat 403 di `admin.users.index`.
+* Tes baru `tests/Feature/SuperAdminRoleTest.php`: Super Admin tidak punya satu pun permission berawalan `rfc.`; mendapat 403 di `change-requests.record-decision`, `change-requests.close`, `change-requests.index`, dan `disposition.index`; login diarahkan ke `super-admin.dashboard`; Admin mendapat 403 di `super-admin.users.index`.
 * Tes baru `tests/Feature/CreateSuperAdminCommandTest.php`: membuat akun valid; menolak email duplikat; menolak bila batas `max\_super\_admins` tercapai; menolak bila role belum ada; tidak menyimpan password polos.
 * Seluruh tes lama hijau (setelah penyesuaian yang disetujui).
 
@@ -289,7 +290,7 @@ Dikerjakan setelah T2. Isi dan kriteria selesai ada di bagian 10.6.
 
 **Tujuan:** Super Admin bisa membuat, mengubah, menonaktifkan, menghapus, dan memulihkan akun.
 
-**File:** `app/Services/UserAccountService.php`, `app/Services/ReleaseTeamAccountLinker.php` (hanya bila perlu ekstraksi), `app/Policies/UserPolicy.php`, `app/Livewire/Admin/Users.php`, `resources/views/livewire/admin/users.blade.php`, `app/Enums/RfcStatus.php` (hanya menambah helper), tes terkait.
+**File:** `app/Services/UserAccountService.php`, `app/Services/ReleaseTeamAccountLinker.php` (hanya bila perlu ekstraksi), `app/Policies/UserPolicy.php`, `app/Livewire/SuperAdmin/Users.php`, `resources/views/livewire/super-admin/users.blade.php`, `app/Enums/RfcStatus.php` (hanya menambah helper), tes terkait.
 
 **Pekerjaan:**
 
@@ -351,7 +352,7 @@ public function restore(User $actor, User $target): void;
 * Buat akun Tim Rilis: gagal di tengah (mis. anggota sudah tertaut) tidak meninggalkan `User` atau `ReleaseTeamMember` baru.
 * Request Livewire yang dimanipulasi (id target lain, role terlarang, role Super Admin) ditolak oleh service meskipun lolos UI.
 * Pulihkan akun mengembalikan relasi RFC dan akun berstatus nonaktif.
-* Hanya Super Admin yang bisa membuka `/admin/users`; Admin, Change Manager, Tim Rilis, dan Pemohon mendapat 403.
+* Hanya Super Admin yang bisa membuka `/super-admin/users`; Admin, Change Manager, Tim Rilis, dan Pemohon mendapat 403.
 
 \---
 
@@ -359,7 +360,7 @@ public function restore(User $actor, User $target): void;
 
 **Tujuan:** aksi sensitif terlindungi dan sesi bisa dikendalikan.
 
-**File:** `app/Livewire/Concerns/ConfirmsActorPassword.php` (baru), `app/Http/Middleware/EnforceSuperAdminIdleTimeout.php` (baru), `bootstrap/app.php`, `app/Livewire/Admin/UserDetail.php` (baru), view terkait, `UserAccountService`.
+**File:** `app/Livewire/Concerns/ConfirmsActorPassword.php` (baru), `app/Http/Middleware/EnforceSuperAdminIdleTimeout.php` (baru), `bootstrap/app.php`, `app/Livewire/SuperAdmin/UserDetail.php` (baru), view terkait, `UserAccountService`.
 
 **Pekerjaan:**
 
@@ -371,7 +372,7 @@ public function restore(User $actor, User $target): void;
    * Kosongkan `confirmPassword` setelah dipakai atau modal ditutup.
    * Pasang di modal: Nonaktifkan, Hapus, Ubah role, Reset password, Putus sesi.
 2. **Force logout.** Method service `revokeSessions(User $actor, User $target): int` (hapus semua baris `sessions` target, ganti `remember\_token`) dan `revokeSession(User $actor, User $target, string $sessionId): void` (hapus satu baris; pastikan `user\_id` cocok). Log `sessions\_revoked` atau `session\_revoked`. Pelaksana boleh memutus sesi akun lain; untuk akun sendiri gunakan `logout` biasa.
-3. **Halaman detail akun** `UserDetail` (rute `admin.users.show`): profil ringkas, status, dan **daftar sesi aktif** dari tabel `sessions` (IP, user agent dipotong, `last\_activity` dalam Asia/Jakarta, penanda sesi saat ini bila relevan, tombol "Akhiri sesi" dan "Akhiri semua sesi"). Gunakan `Gate::authorize('update', $user)` dan binding `withTrashed()`.
+3. **Halaman detail akun** `UserDetail` (rute `super-admin.users.show`): profil ringkas, status, dan **daftar sesi aktif** dari tabel `sessions` (IP, user agent dipotong, `last\_activity` dalam Asia/Jakarta, penanda sesi saat ini bila relevan, tombol "Akhiri sesi" dan "Akhiri semua sesi"). Gunakan `Gate::authorize('update', $user)` dan binding `withTrashed()`.
 4. **Batas tidak aktif Super Admin.** Middleware `EnforceSuperAdminIdleTimeout` ditambahkan ke grup `web` di `bootstrap/app.php`. Untuk pengguna Super Admin: bila `now() - session('superadmin\_last\_activity') > config('account.super\_admin\_idle\_minutes')` menit, lakukan `Auth::logout()`, `session()->invalidate()`, `session()->regenerateToken()`, lalu arahkan ke `login` dengan pesan "Sesi berakhir karena tidak ada aktivitas". Perbarui `session('superadmin\_last\_activity')` pada setiap request **kecuali** rute `notifications.unread-count`. Jangan mengubah `SESSION\_LIFETIME` global. Verifikasi bahwa halaman Super Admin tidak memakai `wire:poll` (polling akan menjaga sesi tetap hidup); bila ada, hapus polling di halaman itu.
 5. **2FA tidak dikerjakan** (DEFAULT keputusan 2). Jangan menambah paket.
 
@@ -389,7 +390,7 @@ public function restore(User $actor, User $target): void;
 
 **Tujuan:** setiap perubahan akun bisa ditelusuri.
 
-**File:** `UserAccountService.php`, `Login.php`, `app/Livewire/Admin/AccountAuditLog.php` (baru), view baru, `app/Support/ActivityPropertySanitizer.php` (baru; boleh disesuaikan namanya), sidebar.
+**File:** `UserAccountService.php`, `Login.php`, `app/Livewire/SuperAdmin/AccountAuditLog.php` (baru), view baru, `app/Support/ActivityPropertySanitizer.php` (baru; boleh disesuaikan namanya), sidebar.
 
 **Pekerjaan:**
 
@@ -433,7 +434,7 @@ public function restore(User $actor, User $target): void;
 |Login gagal 24 jam|`Activity` `auth` dengan `properties.event = 'login\_failed'` dalam 24 jam terakhir|
 |Perubahan akun terakhir|10 `Activity` terbaru dengan `log\_name = 'account'`|
 
-Setiap kartu yang bersifat daftar (belum pernah login, belum ganti password, dorman) menaut ke `admin.users.index` dengan filter yang sesuai (parameter query atau properti Livewire `#\[Url]`).
+Setiap kartu yang bersifat daftar (belum pernah login, belum ganti password, dorman) menaut ke `super-admin.users.index` dengan filter yang sesuai (parameter query atau properti Livewire `#\[Url]`).
 
 **Kriteria selesai** (`tests/Feature/SuperAdminDashboardTest.php`): angka tiap metrik benar pada data uji; halaman hanya terbuka untuk Super Admin; jumlah query tidak bertambah seiring jumlah akun (uji dengan `DB::enableQueryLog()` pada 5 dan 50 akun).
 
@@ -448,6 +449,25 @@ Dikerjakan setelah T6. Lihat bagian 10.6.
 ### T7. Opsional (hanya bila diminta pengguna)
 
 Aksi massal (nonaktifkan beberapa akun), impor CSV, nonaktif otomatis akun dorman lewat scheduler, notifikasi kejadian mencurigakan (banyak login gagal, perubahan role), persetujuan dua orang untuk aksi berisiko tinggi, persetujuan akun baru saat register. Jangan dikerjakan tanpa permintaan eksplisit.
+
+### Tahap 2 — Tautan akun Tim Rilis (selesai)
+
+* Anggota Tim Rilis yang akunnya dinonaktifkan kini muncul sebagai pilihan anggota lama di form Buat Akun, sama seperti anggota yang akunnya sudah dihapus; pembuatan akun pengganti memindahkan tautan dan riwayat tugas ke akun baru.
+* `ReleaseTeamAccountLinker::unlink()` dan `UserAccountService::unlinkReleaseTeamMember()` melepas tautan anggota dari akun nonaktif/terhapus. Akun aktif harus dinonaktifkan atau dihapus lebih dulu. Tombol "Lepas Tautan Anggota" tersedia di modal Edit untuk akun Tim Rilis nonaktif.
+* `UserAccountService::setActive(true)` menolak akun Tim Rilis yang tidak tertaut ke data anggota sehingga akun lama tidak dapat diaktifkan kembali setelah tautannya dipindahkan.
+* Event `release_team_account_unlinked` dicatat di activity log dan diberi label di Audit Log Akun.
+* Tombol "Tautkan Akun Tim Rilis" di Kelola Pengguna membuka modal untuk menautkan akun aktif yang sudah ada ke anggota Tim Rilis yang tersedia. Aksi ini meminta konfirmasi kata sandi pelaksana, mengganti role akun menjadi Tim Rilis, dan menolak akun Admin, Change Manager, Super Admin, akun nonaktif, akun yang sudah tertaut, serta akun pelaksana sendiri.
+
+### Tahap 3 — UI dan autentikasi (selesai)
+
+* `EnsurePasswordChanged` hanya mengizinkan request `livewire.update` untuk komponen `App\Livewire\Profile` dengan aksi `updatePassword`.
+
+### Tahap 4 — Hardening dan kebersihan (selesai)
+
+* `UserAccountService::softDelete()` dan `setActive()` menolak akun yang sudah terhapus melalui `ensureNotTrashed()`, dengan pesan Indonesia yang spesifik.
+* Tes regresi R12 (`softDelete` tidak menghapus histori RFC, activity log, dan bukti) dan R13 (tidak ada rute atau aksi impersonation) ditambahkan.
+* Kode mati dihapus: view lama `resources/views/livewire/admin/users.blade.php`, method `UserPolicy::manage()` dan `UserPolicy::assignRoles()` yang tidak dirujuk.
+* Rute dan nama komponen di dokumen ini disinkronkan ke `/super-admin/*` dan `App\Livewire\SuperAdmin\*`.
 
 \---
 

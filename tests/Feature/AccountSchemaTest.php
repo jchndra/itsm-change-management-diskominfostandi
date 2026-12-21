@@ -111,6 +111,14 @@ test('pilihan anggota Tim Rilis lama hanya menampilkan anggota aktif yang belum 
         'name' => 'Anggota Akun Terhapus',
     ]);
 
+    $inactiveLinkedUser = User::factory()->create(['is_active' => false]);
+    $inactiveLinkedUser->assignRole('Tim Rilis');
+    $inactiveLinked = ReleaseTeamMember::factory()->create([
+        'user_id' => $inactiveLinkedUser->id,
+        'is_active' => true,
+        'name' => 'Anggota Akun Nonaktif',
+    ]);
+
     $component = Livewire::actingAs($admin)
         ->test(Users::class)
         ->call('openCreateModal');
@@ -119,6 +127,7 @@ test('pilihan anggota Tim Rilis lama hanya menampilkan anggota aktif yang belum 
 
     expect($availableIds)->toContain($eligible->id)
         ->and($availableIds)->toContain($orphaned->id)
+        ->and($availableIds)->toContain($inactiveLinked->id)
         ->and($availableIds)->not->toContain($linked->id)
         ->and($availableIds)->not->toContain($inactive->id);
 });

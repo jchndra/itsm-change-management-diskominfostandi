@@ -2,6 +2,7 @@
 
 use App\Exceptions\UserAccountException;
 use App\Models\ChangeRequest;
+use App\Models\Evidence;
 use App\Models\Opd;
 use App\Models\ReleaseTask;
 use App\Models\ReleaseTeamMember;
@@ -221,6 +222,44 @@ test('softDelete berhasil untuk akun tanpa kendala dan mencatat log', function (
         ->and($log->properties['reason'])->toBe('Tidak aktif lagi');
 });
 
+test('softDelete menolak akun yang sudah terhapus', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Pemohon');
+
+    app(UserAccountService::class)->softDelete($actor, $target, 'Hapus pertama');
+
+    expect(fn () => app(UserAccountService::class)->softDelete($actor, $target->fresh(), 'Hapus kedua'))
+        ->toThrow(UserAccountException::class, 'Akun ini sudah dalam keadaan terhapus.');
+});
+
+test('softDelete akun tidak menghapus histori RFC, activity log, dan bukti (R12)', function () {
+    $actor = amUser('Super Admin');
+    $pemohon = amUser('Pemohon');
+    $rfc = ChangeRequest::factory()->create([
+        'submitted_by_id' => $pemohon->id,
+        'status' => 'closed',
+    ]);
+
+    $evidence = Evidence::create([
+        'change_request_id' => $rfc->id,
+        'uploaded_by_id' => $pemohon->id,
+        'evidence_type' => 'test_result',
+        'file_path' => 'evidences/contoh.pdf',
+        'original_filename' => 'contoh.pdf',
+        'mime_type' => 'application/pdf',
+        'file_size' => 1024,
+        'checksum_sha256' => str_repeat('a', 64),
+    ]);
+
+    $logCountBefore = Activity::query()->count();
+
+    app(UserAccountService::class)->softDelete($actor, $pemohon, 'Tidak aktif lagi');
+
+    expect(ChangeRequest::query()->whereKey($rfc->id)->exists())->toBeTrue()
+        ->and(Evidence::query()->whereKey($evidence->id)->exists())->toBeTrue()
+        ->and(Activity::query()->count())->toBe($logCountBefore + 1);
+});
+
 test('akun Tim Rilis yang dihapus dapat digantikan akun baru pada anggota yang sama', function () {
     $actor = amUser('Super Admin');
     $opd = Opd::factory()->create(['is_active' => true]);
@@ -260,6 +299,82 @@ test('akun Tim Rilis yang dihapus dapat digantikan akun baru pada anggota yang s
 
     expect(fn () => app(UserAccountService::class)->restore($actor, $first->fresh()))
         ->toThrow(UserAccountException::class, 'Akun Tim Rilis ini tidak dapat dipulihkan karena data keanggotaannya sudah ditautkan ke akun lain.');
+});
+
+test('akun Tim Rilis yang dinonaktifkan dapat digantikan akun baru pada anggota yang sama', function () {
+    $actor = amUser('Super Admin');
+    $opd = Opd::factory()->create(['is_active' => true]);
+    $member = ReleaseTeamMember::factory()->create([
+        'user_id' => null,
+        'is_active' => true,
+        'name' => 'Anggota Lama',
+        'role_title' => 'Aplikasi',
+    ]);
+    $first = amUser('Tim Rilis', [
+        'name' => 'Akun Lama',
+        'email' => 'lama.nonaktif.rilis@example.test',
+        'nip' => '111111111111111112',
+        'is_active' => false,
+    ]);
+    $member->update(['user_id' => $first->id]);
+
+    $replacement = app(UserAccountService::class)->createAccount($actor, [
+        'name' => 'Akun Pengganti Nonaktif',
+        'nip' => '222222222222222223',
+        'email' => 'pengganti.nonaktif.rilis@example.test',
+        'opd_id' => $opd->id,
+        'position' => 'Staf',
+        'role' => 'Tim Rilis',
+        'release_team_member_id' => $member->id,
+        'role_title' => null,
+    ])['user'];
+
+    expect($replacement->hasRole('Tim Rilis'))->toBeTrue()
+        ->and($member->fresh()->user_id)->toBe($replacement->id)
+        ->and($member->fresh()->name)->toBe('Akun Pengganti Nonaktif');
+
+    expect(fn () => app(UserAccountService::class)->setActive($first->fresh(), $actor, true))
+        ->toThrow(UserAccountException::class, 'Akun Tim Rilis ini belum tertaut ke data anggota Tim Rilis dan tidak dapat diaktifkan.');
+});
+
+test('setActive(true) menolak akun Tim Rilis yang belum tertaut ke anggota', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Tim Rilis', ['is_active' => false]);
+
+    expect(fn () => app(UserAccountService::class)->setActive($target, $actor, true))
+        ->toThrow(UserAccountException::class, 'Akun Tim Rilis ini belum tertaut ke data anggota Tim Rilis dan tidak dapat diaktifkan.');
+});
+
+test('setActive(true) mengizinkan akun Tim Rilis yang masih tertaut ke anggota', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Tim Rilis', ['is_active' => false]);
+    ReleaseTeamMember::factory()->linkedTo($target)->create(['is_active' => true]);
+
+    app(UserAccountService::class)->setActive($target, $actor, true);
+
+    expect($target->fresh()->is_active)->toBeTrue();
+});
+
+test('unlinkReleaseTeamMember menolak akun aktif dan melepas tautan akun nonaktif', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Tim Rilis');
+    $member = ReleaseTeamMember::factory()->linkedTo($target)->create(['is_active' => true]);
+
+    expect(fn () => app(UserAccountService::class)->unlinkReleaseTeamMember($actor, $target))
+        ->toThrow(UserAccountException::class, 'Nonaktifkan akun terlebih dahulu sebelum melepas tautan anggota Tim Rilis.');
+
+    app(UserAccountService::class)->setActive($target, $actor, false, 'Tidak aktif');
+    app(UserAccountService::class)->unlinkReleaseTeamMember($actor, $target->fresh());
+
+    expect($member->fresh()->user_id)->toBeNull()
+        ->and($target->fresh()->hasRole('Tim Rilis'))->toBeTrue();
+
+    $this->assertDatabaseHas('activity_log', [
+        'log_name' => 'account',
+        'subject_type' => User::class,
+        'subject_id' => $target->id,
+        'causer_id' => $actor->id,
+    ]);
 });
 
 test('restore mengembalikan akun Tim Rilis nonaktif selama anggota masih tertaut', function () {
@@ -379,6 +494,16 @@ test('setActive(false) menolak akun sendiri (R6) dan mencatat deactivation_reaso
     expect($fresh->is_active)->toBeFalse()
         ->and($fresh->deactivated_at)->not->toBeNull()
         ->and($fresh->deactivation_reason)->toBe('Tidak aktif');
+});
+
+test('setActive menolak akun yang sudah terhapus', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Pemohon');
+
+    app(UserAccountService::class)->softDelete($actor, $target, 'alasan');
+
+    expect(fn () => app(UserAccountService::class)->setActive($target->fresh(), $actor, true))
+        ->toThrow(UserAccountException::class, 'Akun yang sudah dihapus tidak dapat diubah status aktifnya. Pulihkan akun terlebih dahulu.');
 });
 
 test('setActive(false) menolak Tim Rilis dengan tugas aktif (R10)', function () {
