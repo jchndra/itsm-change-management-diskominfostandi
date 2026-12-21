@@ -900,9 +900,7 @@
                             <select id="filter-opd" wire:model.live="opdFilter"
                                 class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-100">
                                 <option value="">Semua unit</option>
-                                @foreach ($opds as $opd)
-                                    <option value="{{ $opd->id }}">{{ $opd->name }}</option>
-                                @endforeach
+                                <x-opd-option-groups :opds="$opds" />
                             </select>
                         </div>
                     @endif

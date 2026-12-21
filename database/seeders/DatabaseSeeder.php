@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\OpdCategory;
 use App\Enums\RfcStatus;
 use App\Models\Application;
 use App\Models\Authority;
@@ -29,20 +30,19 @@ class DatabaseSeeder extends Seeder
         $roleSuperAdmin = Role::findByName('Super Admin');
         $roleChangeManager = Role::findByName('Change Manager');
 
-        // 2. Seed Master OPD Dummy
-        $opdA = Opd::create([
-            'code' => 'PD02',
-            'name' => 'Dinas Perencanaan Sample',
-        ]);
-
-        $opdB = Opd::create([
-            'code' => 'PD01',
-            'name' => 'Dinas Pelayanan Sample',
-        ]);
+        // 2. Seed Master OPD Utama
+        $diskominfostandi = Opd::query()->firstOrCreate(
+            ['code' => 'DISKOMINFOSTANDI'],
+            [
+                'name' => 'Dinas Komunikasi, Informatika, Statistik dan Persandian',
+                'category' => OpdCategory::DINAS,
+                'is_active' => true,
+            ],
+        );
 
         // 3. Seed Users Dummy untuk 3 Role
         $superAdmin = User::create([
-            'opd_id' => $opdA->id,
+            'opd_id' => $diskominfostandi->id,
             'name' => 'User Super Admin',
             'nip' => '199001012020011001',
             'email' => 'superadmin@example.com',
@@ -54,7 +54,7 @@ class DatabaseSeeder extends Seeder
         $superAdmin->assignRole($roleSuperAdmin);
 
         $cm = User::create([
-            'opd_id' => $opdA->id,
+            'opd_id' => $diskominfostandi->id,
             'name' => 'User Change Manager',
             'nip' => '198501012015011002',
             'email' => 'changemanager@example.com',
@@ -66,7 +66,7 @@ class DatabaseSeeder extends Seeder
         $cm->assignRole($roleChangeManager);
 
         $pemohon = User::create([
-            'opd_id' => $opdB->id,
+            'opd_id' => $diskominfostandi->id,
             'name' => 'User Pemohon',
             'nip' => '199501012022012003',
             'email' => 'pemohon@example.com',
@@ -79,7 +79,7 @@ class DatabaseSeeder extends Seeder
 
         // 4. Seed Aplikasi Master Dummy
         $app1 = Application::create([
-            'opd_id' => $opdB->id,
+            'opd_id' => $diskominfostandi->id,
             'code' => 'APP-DUMMY-1',
             'name' => 'Sistem Informasi Sample A',
             'description' => 'Aplikasi contoh untuk pengujian alur perubahan sistem.',
@@ -87,7 +87,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $app2 = Application::create([
-            'opd_id' => $opdA->id,
+            'opd_id' => $diskominfostandi->id,
             'code' => 'APP-DUMMY-2',
             'name' => 'Sistem Informasi Sample B',
             'description' => 'Aplikasi contoh untuk simulasi surat fisik dan revisi data.',

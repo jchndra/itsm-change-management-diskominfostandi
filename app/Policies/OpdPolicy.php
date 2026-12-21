@@ -17,7 +17,12 @@ class OpdPolicy
         return $user->can('master_data.manage');
     }
 
-    public function delete(User $user, Opd $opd): bool
+    public function update(User $user, Opd $opd): bool
+    {
+        return $user->can('master_data.manage');
+    }
+
+    public function toggleActive(User $user, Opd $opd): bool
     {
         return $user->can('master_data.manage');
     }

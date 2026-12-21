@@ -225,7 +225,7 @@ class ListChangeRequests extends Component
         // Opsi filter dipakai oleh seluruh tampilan peran.
         $filterOptions = [
             'applications' => Application::orderBy('name')->get(['id', 'name']),
-            'opds' => Opd::orderBy('name')->get(['id', 'name']),
+            'opds' => Opd::orderBy('name')->get(['id', 'name', 'category']),
             'statuses' => collect(RfcStatus::cases())->mapWithKeys(
                 fn (RfcStatus $status) => [$status->value => $status->filterLabel()]
             ),

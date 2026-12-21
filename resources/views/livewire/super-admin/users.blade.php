@@ -95,9 +95,7 @@
             <select wire:model.live="opdFilter"
                 class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
                 <option value="">Semua OPD</option>
-                @foreach ($opds as $opd)
-                    <option value="{{ $opd->id }}">{{ $opd->name }}</option>
-                @endforeach
+                <x-opd-option-groups :opds="$opds" />
             </select>
         </div>
 
@@ -347,9 +345,7 @@
                                 <select wire:model="createOpdId"
                                     class="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
                                     <option value="">Pilih OPD</option>
-                                    @foreach ($opds as $opd)
-                                        <option value="{{ $opd->id }}">{{ $opd->name }}</option>
-                                    @endforeach
+                                    <x-opd-option-groups :opds="$opds" />
                                 </select>
                                 @error('createOpdId') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                             </div>
@@ -587,9 +583,7 @@
                             <select wire:model="editOpdId"
                                 class="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
                                 <option value="">Pilih OPD</option>
-                                @foreach ($opds as $opd)
-                                    <option value="{{ $opd->id }}">{{ $opd->name }}</option>
-                                @endforeach
+                                <x-opd-option-groups :opds="$opds" />
                             </select>
                             @error('editOpdId') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                         </div>
