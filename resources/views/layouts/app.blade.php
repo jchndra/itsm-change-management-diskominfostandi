@@ -25,6 +25,7 @@
             && ! $canViewOwnRfc;
         $isStaff = $canViewAllRfc;
         $canManageUsers = $currentUser?->can('users.manage') ?? false;
+        $canManageMasterData = $currentUser?->can('master_data.manage') ?? false;
         $canViewAuditLog = $currentUser?->can('audit_log.view') ?? false;
         $unreadCount = $currentUser ? $currentUser->unreadNotifications()->count() : 0;
         $headerDiscussionNotifications = $currentUser
@@ -203,9 +204,9 @@
                         </x-sidebar-link>
                     @endif
 
-                    @if ($canManageUsers || $canViewAuditLog)
+                    @if ($canManageUsers || $canViewAuditLog || $canManageMasterData)
                         <x-sidebar-group id="administration" label="Administrasi"
-                            :active="request()->routeIs(['super-admin.users.*', 'super-admin.roles.*', 'super-admin.audit-log.*'])">
+                            :active="request()->routeIs(['super-admin.users.*', 'super-admin.roles.*', 'super-admin.audit-log.*', 'super-admin.opds.*'])">
                             <x-slot:icon>
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -244,6 +245,18 @@
                                         </svg>
                                     </x-slot:icon>
                                     Kelola Role
+                                </x-sidebar-link>
+                            @endif
+
+                            @if ($canManageMasterData)
+                                <x-sidebar-link nested :href="route('super-admin.opds.index')" :active="request()->routeIs('super-admin.opds.*')">
+                                    <x-slot:icon>
+                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" />
+                                        </svg>
+                                    </x-slot:icon>
+                                    Kelola OPD
                                 </x-sidebar-link>
                             @endif
                         </x-sidebar-group>
@@ -512,6 +525,7 @@
                         'super-admin.users.index',
                         'super-admin.audit-log.index',
                         'super-admin.roles.index',
+                        'super-admin.opds.index',
                         'release-team.dashboard',
                         'dashboard-banners.index',
                     ]))
@@ -542,6 +556,7 @@
                             'super-admin.users.index',
                             'super-admin.audit-log.index',
                             'super-admin.roles.index',
+                            'super-admin.opds.index',
                             'release-team.dashboard',
                             'dashboard-banners.index',
                         ]))
@@ -752,6 +767,7 @@
                     'super-admin.users.index',
                     'super-admin.audit-log.index',
                     'super-admin.roles.index',
+                    'super-admin.opds.index',
                     'release-team.dashboard',
                     'dashboard-banners.index',
                 ]))

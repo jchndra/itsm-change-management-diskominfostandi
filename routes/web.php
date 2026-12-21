@@ -31,6 +31,7 @@ use App\Livewire\Notifications;
 use App\Livewire\Profile;
 use App\Livewire\Requester\Dashboard;
 use App\Livewire\SuperAdmin\AccountAuditLog;
+use App\Livewire\SuperAdmin\Opds;
 use App\Livewire\SuperAdmin\Roles;
 use App\Livewire\SuperAdmin\UserDetail;
 use App\Livewire\SuperAdmin\Users;
@@ -114,6 +115,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/super-admin/roles', Roles::class)
         ->middleware('can:roles.manage')
         ->name('super-admin.roles.index');
+
+    Route::get('/super-admin/opds', Opds::class)
+        ->middleware('can:master_data.manage')
+        ->name('super-admin.opds.index');
 
     // Rute Dasbor Pemohon (Dikeluarkan dari prefix agar URL lebih bersih)
     Route::get('/requester/dashboard', Dashboard::class)->name('requester.dashboard');

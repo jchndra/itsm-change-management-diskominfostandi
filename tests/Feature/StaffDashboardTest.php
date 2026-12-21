@@ -163,14 +163,14 @@ it('menampilkan menu sidebar staf sesuai izin', function (array $roles, array $p
     'super admin' => [
         ['Super Admin'],
         [],
-        ['Ringkasan Akun', 'Kelola Pengguna', 'Kelola Role', 'Profil'],
+        ['Ringkasan Akun', 'Kelola Pengguna', 'Kelola Role', 'Kelola OPD', 'Profil'],
         ['Daftar RFC', 'Buat Tiket Change', 'RFC Saya', 'Riwayat Penghapusan', 'Ajukan RFC'],
     ],
     'change manager' => [
         ['Change Manager'],
         [],
         ['Dashboard', 'Daftar RFC', 'Riwayat Penghapusan', 'Profil'],
-        ['Ringkasan Akun', 'Kelola Pengguna', 'Akun Tim Rilis', 'Ajukan RFC', 'RFC Saya'],
+        ['Ringkasan Akun', 'Kelola Pengguna', 'Akun Tim Rilis', 'Kelola OPD', 'Ajukan RFC', 'RFC Saya'],
     ],
     'dua peran' => [
         ['Super Admin', 'Change Manager'],
