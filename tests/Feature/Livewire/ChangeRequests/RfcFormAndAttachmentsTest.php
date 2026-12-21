@@ -8,6 +8,7 @@ use App\Livewire\ChangeRequests\ShowChangeRequest;
 use App\Models\Application;
 use App\Models\ChangeRequest;
 use App\Models\ChangeRequestAttachment;
+use App\Models\Opd;
 use App\Models\ReleaseTask;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
@@ -557,6 +558,23 @@ it('menampilkan label dan field detail perubahan, alasan, dasar hukum, serta ris
         ->assertDontSee('Sistem / Aplikasi')
         ->assertDontSee('Apa yang diubah dan tujuannya')
         ->assertDontSee('Kenapa ini harus diubah?');
+});
+
+it('mengaktifkan pencarian Select2 pada pilihan sistem terdampak di form create dan edit', function () {
+    $opd = Opd::factory()->create(['code' => 'DISKOMINFO']);
+    $application = Application::factory()->for($opd)->create(['name' => 'Sistem Persuratan']);
+
+    Livewire::test(CreateChangeRequest::class)
+        ->assertSeeHtml('for="application_id-select2"')
+        ->assertSeeHtml('data-select2-enabled data-wire-model="application_id"')
+        ->assertSee('Sistem Persuratan (DISKOMINFO)');
+
+    $rfc = makeRfcForAttachmentTests($this->pemohon, $application);
+
+    Livewire::test(EditChangeRequest::class, ['rfc' => $rfc])
+        ->assertSeeHtml('data-select2-enabled data-wire-model="application_id"')
+        ->assertSee('Sistem Persuratan (DISKOMINFO)')
+        ->assertSeeHtml('value="'.$application->id.'" selected');
 });
 
 it('mewajibkan alasan, dasar hukum, dan risiko perubahan saat menyimpan RFC', function () {

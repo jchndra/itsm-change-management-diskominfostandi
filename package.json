@@ -15,5 +15,9 @@
     },
     "optionalDependencies": {
         "@laravel/multiplex": "^0.4.1"
+    },
+    "dependencies": {
+        "jquery": "^4.1.0",
+        "select2": "^4.2.0"
     }
 }
