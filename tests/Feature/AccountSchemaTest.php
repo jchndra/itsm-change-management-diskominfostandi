@@ -2,7 +2,7 @@
 
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
-use App\Livewire\SuperAdmin\ReleaseTeamAccounts;
+use App\Livewire\SuperAdmin\Users;
 use App\Models\Opd;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
@@ -77,30 +77,50 @@ test('akun terhapus tidak bisa login', function () {
         ->assertHasErrors('email');
 });
 
-test('akun terhapus tidak muncul di pilihan tautan akun Tim Rilis', function () {
+test('pilihan anggota Tim Rilis lama hanya menampilkan anggota aktif yang belum tertaut ke akun aktif', function () {
     $admin = User::factory()->create(['is_active' => true]);
     $admin->assignRole('Super Admin');
 
-    $deletedUser = User::factory()->create([
-        'name' => 'Akun Terhapus',
-        'is_active' => true,
-    ]);
-    $deletedUser->assignRole('Pemohon');
-    $deletedUser->delete();
-
-    $member = ReleaseTeamMember::factory()->create([
+    $eligible = ReleaseTeamMember::factory()->create([
         'user_id' => null,
         'is_active' => true,
-        'name' => 'Anggota Tautan',
+        'name' => 'Anggota Tersedia',
+    ]);
+
+    $linkedUser = User::factory()->create(['is_active' => true]);
+    $linkedUser->assignRole('Tim Rilis');
+    $linked = ReleaseTeamMember::factory()->create([
+        'user_id' => $linkedUser->id,
+        'is_active' => true,
+        'name' => 'Anggota Tertaut',
+    ]);
+
+    $inactive = ReleaseTeamMember::factory()->create([
+        'user_id' => null,
+        'is_active' => false,
+        'name' => 'Anggota Nonaktif',
+    ]);
+
+    $previousUser = User::factory()->create(['is_active' => true]);
+    $previousUser->assignRole('Tim Rilis');
+    $previousUser->delete();
+
+    $orphaned = ReleaseTeamMember::factory()->create([
+        'user_id' => $previousUser->id,
+        'is_active' => true,
+        'name' => 'Anggota Akun Terhapus',
     ]);
 
     $component = Livewire::actingAs($admin)
-        ->test(ReleaseTeamAccounts::class)
-        ->call('openLinkModal', $member->id);
+        ->test(Users::class)
+        ->call('openCreateModal');
 
-    $availableIds = $component->viewData('availableUsers')->pluck('id')->all();
+    $availableIds = $component->viewData('availableReleaseTeamMembers')->pluck('id')->all();
 
-    expect($availableIds)->not->toContain($deletedUser->id);
+    expect($availableIds)->toContain($eligible->id)
+        ->and($availableIds)->toContain($orphaned->id)
+        ->and($availableIds)->not->toContain($linked->id)
+        ->and($availableIds)->not->toContain($inactive->id);
 });
 
 test('Register tetap memblokir email dan NIP milik akun terhapus', function () {

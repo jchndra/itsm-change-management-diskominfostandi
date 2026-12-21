@@ -37,8 +37,7 @@ class PermissionSeeder extends Seeder
     ];
 
     /**
-     * Permission yang hanya boleh dimiliki Super Admin sebagai pengelola akun
-     * dan role. Permission ini tidak dapat diberikan ke role lain.
+     * Permission yang dikunci oleh sistem hanya untuk Super Admin.
      *
      * @var array<int, string>
      */
@@ -48,8 +47,8 @@ class PermissionSeeder extends Seeder
     ];
 
     /**
-     * Role bawaan sistem. Nama role ini tidak boleh diubah atau dihapus,
-     * tetapi permission-nya (selain Super Admin) masih dapat disesuaikan.
+     * Role bawaan sistem. Nama role dan permission-nya ditetapkan oleh seeder
+     * dan tidak dapat dibuat, diubah, atau dihapus melalui UI.
      *
      * @var array<int, string>
      */

@@ -92,7 +92,7 @@ it('menampilkan submenu Administrasi hanya untuk pengguna yang berwenang', funct
     expect($superAdminSidebar)->toContain('aria-controls="sidebar-submenu-administration"')
         ->and($superAdminSidebar)->toContain('Kelola Pengguna')
         ->and($superAdminSidebar)->toContain('Kelola Role')
-        ->and($superAdminSidebar)->toContain('Akun Tim Rilis')
+        ->and($superAdminSidebar)->not->toContain('Akun Tim Rilis')
         ->and($superAdminSidebar)->not->toContain('Daftar RFC');
 
     $managerSidebar = sidebarNavigationHtml(

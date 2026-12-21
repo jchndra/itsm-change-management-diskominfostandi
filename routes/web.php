@@ -31,7 +31,6 @@ use App\Livewire\Notifications;
 use App\Livewire\Profile;
 use App\Livewire\Requester\Dashboard;
 use App\Livewire\SuperAdmin\AccountAuditLog;
-use App\Livewire\SuperAdmin\ReleaseTeamAccounts;
 use App\Livewire\SuperAdmin\Roles;
 use App\Livewire\SuperAdmin\UserDetail;
 use App\Livewire\SuperAdmin\Users;
@@ -99,10 +98,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/kalender', ReleaseCalendar::class)
         ->middleware(RoleMiddleware::class.':Tim Rilis|Change Manager')
         ->name('release-calendar.index');
-
-    Route::get('/super-admin/release-team-accounts', ReleaseTeamAccounts::class)
-        ->middleware('can:release_team.manage')
-        ->name('super-admin.release-team-accounts.index');
 
     Route::get('/super-admin/users', Users::class)
         ->middleware('can:users.manage')

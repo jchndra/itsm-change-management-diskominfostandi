@@ -50,7 +50,7 @@ Status: siap dikerjakan per tahap. Keputusan yang belum dijawab pengguna memakai
 
 * Perubahan alur RFC, status RFC, atau role Pemohon, Change Manager, dan Tim Rilis selain yang disebut dokumen ini.
 * Impersonation, 2FA (butuh paket baru), hard delete akun lewat UI, login massal/SSO.
-* Manajemen role dan permission lewat UI (permission `roles.manage` sudah ada tetapi **tidak** dibuatkan UI).
+* Manajemen role dan permission lewat UI (halaman Kelola Role hanya baca-saja; role dan permission bawaan sistem ditetapkan oleh `PermissionSeeder`).
 
 \---
 
@@ -70,15 +70,15 @@ Status: siap dikerjakan per tahap. Keputusan yang belum dijawab pengguna memakai
 |Service akun|`resetPassword($target, $actor)`, `setActive($target, $actor, $active)`; keduanya transaksi, hapus sesi, tulis activity log|`app/Services/UserAccountService.php`|
 |Event log akun yang sudah ada|`password\_reset\_by\_admin`, `account\_activated\_by\_admin`, `account\_deactivated\_by\_admin` (di `properties.event`). Pesan memakai kalimat "Admin {nama} ..."|`UserAccountService.php`|
 |Policy akun|`viewAny`, `manage`, `resetPassword`, `toggleActive`, `updateRole` (belum dipakai UI)|`app/Policies/UserPolicy.php`|
-|Rute|`/admin/users` (`can:users.manage`, nama `admin.users.index`), `/admin/release-team-accounts`|`routes/web.php`|
-|Tautan Tim Rilis|`ReleaseTeamAccountLinker::link()` hanya menautkan akun yang sudah ada, menolak akun ber-role Admin/Change Manager/Super Admin, lalu `assignRole('Tim Rilis')`. Butuh `release\_team.manage`|`app/Services/ReleaseTeamAccountLinker.php`|
+|Rute|`/admin/users` (`can:users.manage`, nama `admin.users.index`), `/admin/release-team-accounts` (halaman terpisah sudah dihapus dan dikonsolidasikan ke Kelola Pengguna)|`routes/web.php`|
+|Tautan Tim Rilis|`ReleaseTeamAccountLinker::link()` hanya menautkan akun ke anggota Tim Rilis, menolak akun ber-role Admin/Change Manager/Super Admin, lalu `syncRoles(['Tim Rilis'])`; anggota yang akun sebelumnya sudah dihapus boleh ditautkan ulang ke akun pengganti. Butuh `release\_team.manage`|`app/Services/ReleaseTeamAccountLinker.php`|
 |`ReleaseTeamMember`|Kolom: `user\_id` (nullable, FK `nullOnDelete`, unik), `name`, `nip\_or\_nik`, `role\_title` (wajib), `phone\_number`, `is\_active`|`app/Models/ReleaseTeamMember.php`|
 |Kelayakan penugasan|`isEligibleForAssignment()` memakai relasi `user`; user ter-soft-delete tidak akan terbaca|`ReleaseTeamMember.php`|
 |Login|Rate limit 5 percobaan, activity log `activity('auth')`, tolak akun nonaktif. Belum mencatat `last\_login\_at` dan belum memberi `properties.event`|`app/Livewire/Auth/Login.php`|
 |Register|Pemohon mendaftar sendiri, NIP 18 digit, `Rule::unique('users','nip')` dan `Rule::unique('users','email')`|`app/Livewire/Auth/Register.php`|
 |Password sementara|`must\_change\_password`; middleware `EnsurePasswordChanged` **sudah terdaftar** di grup `web` dan hanya mengizinkan rute `profile.show`, `logout`, dan request Livewire|`bootstrap/app.php`, `app/Http/Middleware/EnsurePasswordChanged.php`|
 |Redirect dashboard|Urutan: `viewChangeManagerDashboard`, `viewAdminDashboard`, `isStaff()`, Tim Rilis, lalu fallback `requester.dashboard`. Super Admin tanpa `rfc.\*` akan jatuh ke fallback|`app/Services/DashboardRedirector.php`|
-|Sidebar|Grup "Administrasi" (id `administration`) memuat "Akun Tim Rilis" dan "Kelola Pengguna", dikendalikan `$canManageReleaseTeam` dan `$canManageUsers`|`resources/views/layouts/app.blade.php` (sekitar baris 200-235)|
+|Sidebar|Grup "Administrasi" (id `administration`) memuat "Audit Log", "Kelola Pengguna", dan "Kelola Role", dikendalikan `$canViewAuditLog` dan `$canManageUsers` (menu "Akun Tim Rilis" sudah dihapus)|`resources/views/layouts/app.blade.php`|
 |Komponen UI|`ui/alert`, `ui/button`, `ui/fact`, `ui/page-header`, `sidebar-link`, `sidebar-group`, `status-badge`, `user-avatar`, `flash-toast`|`resources/views/components`|
 |Tabel `users`|Kolom: `opd\_id`, `name`, `nip` (unik, nullable), `email` (unik), `position`, `phone\_number`, `is\_active`, `must\_change\_password`. **Belum ada** soft delete, `last\_login\_at`, `created\_by\_id`|migrations|
 |`UserFactory`|Hanya `name`, `email`, `email\_verified\_at`, `password`, `remember\_token`. Kolom lain memakai default DB|`database/factories/UserFactory.php`|
@@ -89,7 +89,7 @@ Status: siap dikerjakan per tahap. Keputusan yang belum dijawab pengguna memakai
 |Database|**Production: MySQL** (konfirmasi pengguna; `Dockerfile` memasang `pdo\_mysql`). Tes dan `.env.example`: SQLite. Ada migrasi lama yang memakai SQL khusus MySQL. Migration baru **harus portabel** dan diuji di keduanya|`Dockerfile`, `phpunit.xml`, `2026\_11\_19\_103431\_add\_cancelled\_status\_to\_release\_tasks\_table.php`|
 |Seeder dev|`DatabaseSeeder` membuat "User Admin" ber-role Admin; `DemoRfcSeeder` mencari `User::role('Admin')`. Jangan dihapus (data demo), tetapi jangan dijadikan acuan role production|`database/seeders/DatabaseSeeder.php`, `DemoRfcSeeder.php`|
 |Tes yang menyebut `Super Admin`|`RfcDispositionTest`, `SidebarNavigationTest`, `ReleaseTeamAccountLinkTest`, `ReleaseTeamPolicyTest`, `ReleaseTeamPermissionTest`, `Auth/LoginTest`, `Livewire/Calendar/ReleaseCalendarTest`, `ImplementationFlowTest`, `UserManagementTest`, `RfcStatusTransitionTest`, `ChangeRequestImplementationFoundationTest`, `ChangeManagerDashboardMetricsTest`, `StaffDashboardTest`|`tests/Feature`|
-|Referensi role di kode|`RfcStatusTransition.php:153` (`hasRole('Admin')`), `ChangeRequestPolicy.php:279` (`hasRole('Admin') or rfc.view\_all`), `ListChangeRequests.php:204,234`, `RfcHistoryService` (menyembunyikan aktor Admin/Super Admin dari timeline RFC), `ReleaseTeamAccounts.php:139`, `UserPolicy.php`, `users.blade.php:135`. Komentar di service RFC menegaskan aturan "berlaku untuk semua pengguna, termasuk Super Admin"|hasil pencarian|
+|Referensi role di kode|`RfcStatusTransition.php:153` (`hasRole('Admin')`), `ChangeRequestPolicy.php:279` (`hasRole('Admin') or rfc.view\_all`), `ListChangeRequests.php:204,234`, `RfcHistoryService` (menyembunyikan aktor Admin/Super Admin dari timeline RFC), `UserPolicy.php`, `users.blade.php:135`. Komentar di service RFC menegaskan aturan "berlaku untuk semua pengguna, termasuk Super Admin"|hasil pencarian|
 
 **Belum diverifikasi** (verifikasi sebelum bergantung padanya): isi tiap tes di daftar 13 file di atas; isi `SidebarNavigationTest`; apakah ada komponen Livewire Super Admin yang memakai `wire:poll`; isi `resources/views/components/ui/\*`.
 
@@ -112,7 +112,7 @@ Semua kode baru wajib mematuhi aturan ini. **Setiap aturan harus punya tes yang 
 * **R11.** Pemohon yang punya RFC belum final (status selain `closed`, `rejected`, `cancelled`) hanya boleh dinonaktifkan, tidak boleh dihapus.
 * **R12.** Histori RFC, activity log, dan bukti tidak pernah dihapus.
 * **R13.** Tidak ada impersonation (login sebagai pengguna lain).
-* **R14.** Satu akun satu role. Pakai `syncRoles(\[$role])`. Role yang boleh diberikan lewat UI: **Pemohon, Change Manager, Tim Rilis** (Admin tidak diberikan, Super Admin lihat R8). Mengubah role **dari atau ke Tim Rilis** lewat form edit **tidak diizinkan** (role Tim Rilis hanya lewat alur "Buat akun" role Tim Rilis atau halaman Akun Tim Rilis).
+* **R14.** Satu akun satu role. Pakai `syncRoles(\[$role])`. Role yang boleh diberikan lewat UI: **Pemohon, Change Manager, Tim Rilis** (Admin tidak diberikan, Super Admin lihat R8). Mengubah role **dari atau ke Tim Rilis** lewat form edit **tidak diizinkan** (role Tim Rilis hanya lewat alur "Buat akun" role Tim Rilis; halaman Akun Tim Rilis terpisah sudah dihapus).
 * **R15.** Change Manager aktif terakhir tidak boleh dinonaktifkan, dihapus, atau diubah rolenya, supaya antrean RFC tidak macet.
 * **R16.** Akun yang dihapus atau dinonaktifkan tidak bisa login. Akun yang dipulihkan kembali dalam keadaan **nonaktif** dan harus diaktifkan eksplisit.
 
@@ -210,7 +210,7 @@ Akun soft delete tetap memegang `email` dan `nip` yang unik, sehingga `Rule::uni
 |`GET /admin/users`|`admin.users.index` (sudah ada)|`App\\Livewire\\Admin\\Users` (diperluas)|`can:users.manage`|T3|
 |`GET /admin/users/{user}`|`admin.users.show`|`App\\Livewire\\Admin\\UserDetail` (baru; binding `withTrashed()`)|`can:users.manage`|T4, T5|
 |`GET /admin/audit-log`|`admin.audit-log.index`|`App\\Livewire\\Admin\\AccountAuditLog` (baru)|`can:audit\_log.view`|T5|
-|`GET /admin/release-team-accounts`|(sudah ada)|`ReleaseTeamAccounts`|tidak berubah||
+|`GET /admin/release-team-accounts`|(sudah ada)|`ReleaseTeamAccounts` (halaman sudah dihapus; fiturnya dipindahkan ke Kelola Pengguna)||
 
 Sidebar (`resources/views/layouts/app.blade.php`):
 
@@ -269,11 +269,11 @@ Sidebar (`resources/views/layouts/app.blade.php`):
 2. Update model `User` sesuai bagian 6.2.
 3. `Login.php`: saat login berhasil isi `last\_login\_at = now()` dan `last\_login\_ip = request()->ip()` (pakai `forceFill` atau `update`, bukan lewat input pengguna).
 4. `Login.php`: tambahkan `properties.event` pada tiga log yang sudah ada **tanpa mengubah teks deskripsinya**: `login\_success`, `login\_failed`, `login\_denied\_inactive`. Pertahankan `ip` dan `email` yang sudah ada.
-5. Pastikan `ReleaseTeamAccounts::availableUsers` dan daftar lain otomatis mengecualikan akun terhapus (global scope soft delete).
+5. Pastikan daftar akun dan pilihan anggota Tim Rilis di Kelola Pengguna otomatis mengecualikan akun terhapus (global scope soft delete), kecuali anggota yang akun sebelumnya sudah dihapus untuk keperluan akun pengganti.
 
 **Kriteria selesai:**
 
-* `tests/Feature/AccountSchemaTest.php`: migrasi `up()` dan `down()` berhasil; login berhasil mengisi `last\_login\_at` dan `last\_login\_ip`; akun terhapus tidak bisa login; akun terhapus tidak muncul di pilihan tautan Tim Rilis; `Register` tetap memblokir email atau NIP milik akun terhapus.
+* `tests/Feature/AccountSchemaTest.php`: migrasi `up()` dan `down()` berhasil; login berhasil mengisi `last\_login\_at` dan `last\_login\_ip`; akun terhapus tidak bisa login; pilihan anggota Tim Rilis lama hanya memuat anggota aktif yang belum tertaut ke akun aktif; `Register` tetap memblokir email atau NIP milik akun terhapus.
 * Tes login yang sudah ada tetap hijau.
 * **Cek manual di MySQL** (mis. lewat Docker proyek): `php artisan migrate` lalu `php artisan migrate:rollback --step=1` berhasil tanpa error, dan data akun lama tidak berubah.
 
@@ -693,7 +693,7 @@ Beri laporan sesuai format 13.2. Jangan commit sebelum saya cek manual.
 * 2FA atau paket baru tanpa persetujuan.
 * Perubahan alur RFC.
 * Mengedit migration lama.
-* UI manajemen role dan permission (permission `roles.manage` tidak dibuatkan UI).
+* UI manajemen role dan permission (halaman Kelola Role hanya baca-saja; role dan permission bawaan sistem ditetapkan oleh `PermissionSeeder`).
 
 \---
 

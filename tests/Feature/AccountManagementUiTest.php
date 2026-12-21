@@ -2,6 +2,7 @@
 
 use App\Livewire\SuperAdmin\Users;
 use App\Models\Opd;
+use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -120,6 +121,42 @@ test('Super Admin dapat membuat akun Tim Rilis beserta anggotanya', function () 
         ->and($user->hasRole('Tim Rilis'))->toBeTrue()
         ->and($user->releaseTeamMember)->not->toBeNull()
         ->and($user->releaseTeamMember->role_title)->toBe('Aplikasi');
+});
+
+test('Super Admin dapat menautkan akun Tim Rilis baru ke anggota lama dari Kelola Pengguna', function () {
+    $admin = accountUiUser('Super Admin');
+    $opd = accountUiOpd();
+    $member = ReleaseTeamMember::factory()->create([
+        'user_id' => null,
+        'is_active' => true,
+        'name' => 'Anggota Lama',
+        'role_title' => 'Infrastruktur Jaringan',
+    ]);
+    $memberCount = ReleaseTeamMember::count();
+
+    Livewire::actingAs($admin)
+        ->test(Users::class)
+        ->call('openCreateModal')
+        ->set('createName', 'Pengganti Anggota')
+        ->set('createNip', '555555555555555555')
+        ->set('createEmail', 'pengganti.anggota@example.test')
+        ->set('createOpdId', (string) $opd->id)
+        ->set('createPosition', 'Staf')
+        ->set('createRole', 'Tim Rilis')
+        ->set('createReleaseTeamMemberId', (string) $member->id)
+        ->call('create')
+        ->assertHasNoErrors()
+        ->assertSet('passwordGenerated', true);
+
+    $user = User::query()->where('email', 'pengganti.anggota@example.test')->first();
+
+    expect($user)->not->toBeNull()
+        ->and($user->hasRole('Tim Rilis'))->toBeTrue()
+        ->and($user->releaseTeamMember?->id)->toBe($member->id)
+        ->and($member->fresh()->user_id)->toBe($user->id)
+        ->and($member->fresh()->name)->toBe('Pengganti Anggota')
+        ->and($member->fresh()->role_title)->toBe('Infrastruktur Jaringan')
+        ->and(ReleaseTeamMember::count())->toBe($memberCount);
 });
 
 test('Super Admin dapat mengubah data akun', function () {

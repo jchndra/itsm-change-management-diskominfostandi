@@ -1,7 +1,6 @@
 <?php
 
 use App\Exceptions\ReleaseTeamAccountException;
-use App\Livewire\SuperAdmin\ReleaseTeamAccounts;
 use App\Models\ReleaseTask;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
@@ -11,7 +10,6 @@ use Database\Seeders\ReleaseTeamSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
@@ -53,8 +51,10 @@ it('menautkan akun yang sudah ada tanpa membuat akun atau tugas baru', function 
 
     expect($linked->user_id)->toBe($target->id)
         ->and($linked->user->is($target))->toBeTrue()
+        ->and($linked->name)->toBe($target->name)
         ->and($target->fresh()->hasRole('Tim Rilis'))->toBeTrue()
-        ->and($target->fresh()->hasRole('Pemohon'))->toBeTrue()
+        ->and($target->fresh()->hasRole('Pemohon'))->toBeFalse()
+        ->and($target->fresh()->getRoleNames()->all())->toBe(['Tim Rilis'])
         ->and(User::count())->toBe($userCount)
         ->and(ReleaseTask::count())->toBe($taskCount);
 
@@ -66,59 +66,21 @@ it('menautkan akun yang sudah ada tanpa membuat akun atau tugas baru', function 
     ]);
 });
 
-it('menautkan akun lewat halaman pengelolaan Tim Rilis', function () {
+it('mengizinkan anggota yang akun sebelumnya sudah dihapus ditautkan ke akun pengganti', function () {
     $actor = releaseTeamLinkUser(['Super Admin']);
     $member = releaseTeamLinkMember();
-    $target = releaseTeamLinkUser();
+    $previousAccount = releaseTeamLinkUser(['Tim Rilis']);
+    $member->update(['user_id' => $previousAccount->id]);
+    $previousAccount->delete();
 
-    $this->actingAs($actor)
-        ->get(route('super-admin.release-team-accounts.index'))
-        ->assertOk()
-        ->assertSee('Akun Tim Rilis')
-        ->assertSee($member->name);
+    $replacement = releaseTeamLinkUser();
 
-    Livewire::actingAs($actor)
-        ->test(ReleaseTeamAccounts::class)
-        ->assertOk()
-        ->assertSee($member->name)
-        ->call('openLinkModal', $member->id)
-        ->assertSet('showLinkModal', true)
-        ->set('selectedUserId', (string) $target->id)
-        ->set('confirmPassword', 'kata-sandi-lama')
-        ->call('link')
-        ->assertHasNoErrors()
-        ->assertSet('showLinkModal', false)
-        ->assertSee('berhasil ditautkan');
+    $linked = app(ReleaseTeamAccountLinker::class)->link($member, $replacement, $actor);
 
-    expect($member->fresh()->user_id)->toBe($target->id)
-        ->and($target->fresh()->hasRole('Tim Rilis'))->toBeTrue();
-});
-
-it('menampilkan hanya akun yang memenuhi syarat pada pilihan penautan', function () {
-    $actor = releaseTeamLinkUser(['Super Admin']);
-    $member = releaseTeamLinkMember();
-    $eligible = releaseTeamLinkUser();
-    $admin = releaseTeamLinkUser(['Change Manager']);
-    $manager = releaseTeamLinkUser(['Change Manager']);
-    $otherSuperAdmin = releaseTeamLinkUser(['Super Admin']);
-    $inactive = releaseTeamLinkUser(attributes: ['is_active' => false]);
-    $alreadyLinked = releaseTeamLinkUser();
-    releaseTeamLinkMember(['user_id' => $alreadyLinked->id]);
-
-    Livewire::actingAs($actor)
-        ->test(ReleaseTeamAccounts::class)
-        ->call('openLinkModal', $member->id)
-        ->assertViewHas('availableUsers', function ($users) use ($actor, $eligible, $admin, $manager, $otherSuperAdmin, $inactive, $alreadyLinked): bool {
-            $contains = fn (User $user): bool => $users->contains(fn (User $candidate): bool => $candidate->is($user));
-
-            return $contains($eligible)
-                && ! $contains($actor)
-                && ! $contains($admin)
-                && ! $contains($manager)
-                && ! $contains($otherSuperAdmin)
-                && ! $contains($inactive)
-                && ! $contains($alreadyLinked);
-        });
+    expect($linked->user_id)->toBe($replacement->id)
+        ->and($linked->name)->toBe($replacement->name)
+        ->and($replacement->fresh()->hasRole('Tim Rilis'))->toBeTrue()
+        ->and($member->fresh()->user_id)->toBe($replacement->id);
 });
 
 it('menolak akun Change Manager dan Super Admin lain sebagai target', function (string $role) {
@@ -144,23 +106,6 @@ it('menolak akun sendiri sebagai target penautan', function () {
         ->toThrow(ReleaseTeamAccountException::class);
 
     expect($member->fresh()->user_id)->toBeNull();
-});
-
-it('menolak penautan Tim Rilis jika konfirmasi kata sandi salah', function () {
-    $actor = releaseTeamLinkUser(['Super Admin']);
-    $member = releaseTeamLinkMember();
-    $target = releaseTeamLinkUser();
-
-    Livewire::actingAs($actor)
-        ->test(ReleaseTeamAccounts::class)
-        ->call('openLinkModal', $member->id)
-        ->set('selectedUserId', (string) $target->id)
-        ->set('confirmPassword', 'kata-sandi-yang-salah')
-        ->call('link')
-        ->assertHasErrors('confirmPassword');
-
-    expect($member->fresh()->user_id)->toBeNull()
-        ->and($target->fresh()->hasRole('Tim Rilis'))->toBeFalse();
 });
 
 it('menolak target yang tidak aktif', function () {
@@ -202,23 +147,6 @@ it('menolak akun yang sudah tertaut ke anggota Tim Rilis lain', function () {
 
     expect($firstMember->fresh()->user_id)->toBe($target->id)
         ->and($secondMember->fresh()->user_id)->toBeNull();
-});
-
-it('menolak request Livewire yang memanipulasi target akun', function () {
-    $actor = releaseTeamLinkUser(['Super Admin']);
-    $member = releaseTeamLinkMember();
-    $admin = releaseTeamLinkUser(['Change Manager']);
-
-    Livewire::actingAs($actor)
-        ->test(ReleaseTeamAccounts::class)
-        ->call('openLinkModal', $member->id)
-        ->set('selectedUserId', (string) $admin->id)
-        ->set('confirmPassword', 'kata-sandi-lama')
-        ->call('link')
-        ->assertHasErrors('selectedUserId');
-
-    expect($member->fresh()->user_id)->toBeNull()
-        ->and($admin->fresh()->hasRole('Tim Rilis'))->toBeFalse();
 });
 
 it('menjaga keunikan tautan akun pada tingkat database', function () {
@@ -272,10 +200,6 @@ it('menolak penautan oleh pengguna tanpa permission pengelolaan', function () {
     $actor = releaseTeamLinkUser(['Change Manager']);
     $member = releaseTeamLinkMember();
     $target = releaseTeamLinkUser();
-
-    $this->actingAs($actor)
-        ->get(route('super-admin.release-team-accounts.index'))
-        ->assertForbidden();
 
     expect(fn () => app(ReleaseTeamAccountLinker::class)->link($member, $target, $actor))
         ->toThrow(ReleaseTeamAccountException::class);

@@ -370,20 +370,41 @@
                             </div>
 
                             @if ($createRole === 'Tim Rilis')
-                                <div class="sm:col-span-2">
-                                    <label for="createRoleTitle" class="block text-xs font-semibold text-slate-700">Bagian Tim Rilis</label>
-                                    <select id="createRoleTitle" wire:model="createRoleTitle"
-                                        class="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
-                                        <option value="">— Pilih bagian Tim Rilis —</option>
-                                        @foreach ($releaseTeamDivisions as $division)
-                                            <option value="{{ $division->value }}">{{ $division->label() }}</option>
-                                        @endforeach
-                                    </select>
-                                    <p class="mt-1 text-xs text-slate-500">
-                                        Tim Rilis hanya dapat berada di Aplikasi, Infrastruktur Jaringan, atau Pusat Data.
-                                    </p>
-                                    @error('createRoleTitle') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                                </div>
+                                @if ($availableReleaseTeamMembers->isNotEmpty())
+                                    <div class="sm:col-span-2">
+                                        <label for="createReleaseTeamMemberId" class="block text-xs font-semibold text-slate-700">
+                                            Tautkan ke Anggota Tim Rilis Lama (opsional)
+                                        </label>
+                                        <select id="createReleaseTeamMemberId" wire:model.live="createReleaseTeamMemberId"
+                                            class="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
+                                            <option value="">— Buat data anggota Tim Rilis baru —</option>
+                                            @foreach ($availableReleaseTeamMembers as $member)
+                                                <option value="{{ $member->id }}">{{ $member->name }} — {{ $member->role_title }}</option>
+                                            @endforeach
+                                        </select>
+                                        <p class="mt-1 text-xs text-slate-500">
+                                            Pilih anggota lama agar akun baru melanjutkan riwayat tugasnya, termasuk anggota yang akun sebelumnya sudah dihapus.
+                                        </p>
+                                        @error('createReleaseTeamMemberId') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                                    </div>
+                                @endif
+
+                                @if ($createReleaseTeamMemberId === '')
+                                    <div class="sm:col-span-2">
+                                        <label for="createRoleTitle" class="block text-xs font-semibold text-slate-700">Bagian Tim Rilis</label>
+                                        <select id="createRoleTitle" wire:model="createRoleTitle"
+                                            class="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
+                                            <option value="">— Pilih bagian Tim Rilis —</option>
+                                            @foreach ($releaseTeamDivisions as $division)
+                                                <option value="{{ $division->value }}">{{ $division->label() }}</option>
+                                            @endforeach
+                                        </select>
+                                        <p class="mt-1 text-xs text-slate-500">
+                                            Tim Rilis hanya dapat berada di Aplikasi, Infrastruktur Jaringan, atau Pusat Data.
+                                        </p>
+                                        @error('createRoleTitle') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                                    </div>
+                                @endif
                             @endif
                         </div>
 
@@ -477,6 +498,23 @@
                                 class="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
                             @error('editPhoneNumber') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                         </div>
+
+                        @if ($editingUser->hasRole('Tim Rilis'))
+                            <div class="sm:col-span-2">
+                                <label for="editRoleTitle" class="block text-xs font-semibold text-slate-700">Bagian Tim Rilis</label>
+                                <select id="editRoleTitle" wire:model="editRoleTitle"
+                                    class="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
+                                    <option value="">— Pilih bagian Tim Rilis —</option>
+                                    @foreach ($releaseTeamDivisions as $division)
+                                        <option value="{{ $division->value }}">{{ $division->label() }}</option>
+                                    @endforeach
+                                </select>
+                                <p class="mt-1 text-xs text-slate-500">
+                                    Perubahan bagian dicatat di Audit Log. Identitas akun juga disinkronkan ke data anggota Tim Rilis.
+                                </p>
+                                @error('editRoleTitle') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                            </div>
+                        @endif
                     </div>
 
                     @error('update')
@@ -525,7 +563,7 @@
                     </div>
 
                     <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-                        Perubahan role dari atau ke Tim Rilis dilakukan melalui halaman Akun Tim Rilis. Role Super Admin tidak dapat diberikan lewat form ini.
+                        Akun dengan role Tim Rilis tidak dapat diubah rolenya lewat form ini. Untuk membuat akun Tim Rilis atau mengganti akunnya, gunakan tombol Buat Akun. Role Super Admin tidak dapat diberikan lewat form ini.
                     </div>
 
                     <div>

@@ -62,10 +62,11 @@ Super Admin membuat akun Pemohon -> Pemohon membuat RFC (satu nomor RFC sejak di
 * R11: Pemohon dengan RFC belum final hanya boleh dinonaktifkan, tidak boleh dihapus.
 * R12: Histori RFC, activity log, dan bukti tidak pernah dihapus.
 * R13: Tidak ada impersonation.
-* R14: Satu akun satu role (`syncRoles`). Role yang boleh diberikan lewat UI: Pemohon, Change Manager, Tim Rilis. Perubahan dari atau ke Tim Rilis hanya lewat alur akun Tim Rilis.
+* R14: Satu akun satu role (`syncRoles`). Role yang boleh diberikan lewat UI: Pemohon, Change Manager, Tim Rilis. Perubahan dari atau ke Tim Rilis hanya lewat alur Buat Akun role Tim Rilis.
 * R15: Change Manager aktif terakhir tidak boleh dinonaktifkan, dihapus, atau diubah rolenya.
 * R16: Akun terhapus atau nonaktif tidak bisa login. Akun yang dipulihkan kembali nonaktif dan harus diaktifkan eksplisit.
-* Bagian Tim Rilis hanya tiga: Aplikasi, Infrastruktur Jaringan, dan Pusat Data. Form buat akun memakai dropdown, halaman Akun Tim Rilis dapat mengubah bagian lewat modal, dan perubahan dicatat di activity log (`release_team_division_updated`). Migration `2026_12_02_085945_normalize_release_team_divisions` memetakan nilai lama (`DevOps Engineer`, `Application Support`, `APLIKASI`, `System Administrator`, `Data Center Engineer`) ke tiga bagian tersebut, lalu gagal jika masih ada nilai yang tidak dikenal.
+* Bagian Tim Rilis hanya tiga: Aplikasi, Infrastruktur Jaringan, dan Pusat Data. Form Buat Akun memakai dropdown bagian (atau memilih anggota lama), dan halaman Kelola Pengguna dapat mengubah bagian lewat modal Edit Akun untuk akun Tim Rilis; perubahan dicatat di activity log (`release_team_division_updated`). Migration `2026_12_02_085945_normalize_release_team_divisions` memetakan nilai lama (`DevOps Engineer`, `Application Support`, `APLIKASI`, `System Administrator`, `Data Center Engineer`) ke tiga bagian tersebut, lalu gagal jika masih ada nilai yang tidak dikenal. Migration `2026_12_21_093449_backfill_team_group_on_release_team_members_table` mengisi `team_group` anggota yang masih kosong sesuai bagiannya.
+* Halaman terpisah Administrasi > Akun Tim Rilis dihapus dan kemampuannya dikonsolidasikan ke Kelola Pengguna. Akun Tim Rilis baru dapat ditautkan ke anggota lama yang aktif dan belum tertaut ke akun aktif (termasuk anggota yang akun sebelumnya sudah dihapus) agar riwayat tugas berlanjut; identitas akun (nama, NIP, nomor HP) disinkronkan ke data anggota; pemulihan akun Tim Rilis ditolak bila anggotanya sudah ditautkan ke akun pengganti. Penautan memakai `syncRoles(['Tim Rilis'])`.
 
 ## Status implementasi Super Admin (T1-T7)
 
@@ -73,19 +74,19 @@ Super Admin membuat akun Pemohon -> Pemohon membuat RFC (satu nomor RFC sejak di
 * T2 selesai: kolom pelacakan akun, `must_change_password`, soft delete, dan pencatatan login diterapkan lewat dua migration. `User::isSuperAdmin()` tersedia.
 * U1 dan U2 selesai: tema Sky Blue/Cloudy White diterapkan pada dashboard, kelola pengguna, detail akun, audit log, dan kelola role.
 * T3 selesai: halaman Kelola Pengguna memiliki pencarian, filter role/status/OPD, tab status termasuk Terhapus, kolom OPD dan login terakhir, serta modal buat, edit, ubah role, nonaktifkan, hapus, pulihkan, dan reset kata sandi. Validasi email/NIP unik juga menolak akun terhapus; email dinormalisasi ke huruf kecil; OPD harus aktif.
-* T3 catatan deviasi: perubahan role memakai modal khusus (bukan di form edit); pembuatan Tim Rilis selalu membuat anggota baru dan belum menyediakan pemilih `release_team_member_id`; urutan daftar masih berdasarkan nama.
+* T3 catatan deviasi: perubahan role memakai modal khusus (bukan di form edit); urutan daftar masih berdasarkan nama. Pemilih `release_team_member_id` untuk akun Tim Rilis kini tersedia di form Buat Akun setelah konsolidasi halaman Akun Tim Rilis.
 * T4 selesai: konfirmasi kata sandi pelaksana berlaku untuk reset kata sandi, nonaktifkan, hapus, ubah role, dan putus sesi. Idle timeout Super Admin 30 menit dan force logout sudah aktif.
 * T5 selesai: seluruh log akun menyertakan `event` dan `ip`; halaman audit log memakai label Indonesia, filter, detail lama/baru, dan tanpa aksi edit/hapus.
 * T6 selesai: dashboard pemantauan menampilkan metrik akun dan kartu Wajib Ganti Sandi, Belum Pernah Login, serta Akun Dorman menaut ke daftar pengguna dengan filter yang sesuai. Dashboard Super Admin kemudian dirapikan menjadi 4 KPI (Total, Aktif, Nonaktif, Terhapus) dengan tema Sky Blue/Cloudy White; metrik operasional dipadatkan ke panel "Perlu Perhatian" dan metrik Akun Baru 30 Hari menjadi hint pada kartu Total. Distribusi Role ditampilkan sebagai grafik batang horizontal dengan jumlah dan persentase. Istilah "Dorman" diganti menjadi "Lama Tidak Login" di dashboard dan filter Kelola Pengguna, dengan penjelasan bahwa akun masih aktif tetapi tidak login >60 hari, berbeda dari akun nonaktif, dan dapat tumpang tindih dengan "Belum Pernah Login". Tanggal dan tombol "Muat ulang" di hero dashboard Super Admin dihapus; kartu dashboard Super Admin memakai efek kilau hologram (holo-shine) yang tetap menghormati prefers-reduced-motion.
 * T7 (opsional) belum dikerjakan.
-* Keputusan role UI: meskipun di luar rencana awal, halaman Kelola Role dipertahankan karena dibutuhkan Super Admin. Pengamanannya: nama role bawaan sistem tidak dapat diubah/dihapus, permission Super Admin dikunci, permission `users.manage` dan `roles.manage` hanya boleh dimiliki Super Admin, role kustom hanya dapat dihapus bila tidak dipakai akun, dan setiap perubahan role meminta kata sandi pelaksana serta dicatat di activity log.
+* Keputusan role UI: halaman Kelola Role dipertahankan sebagai halaman baca-saja untuk melihat role dan permission bawaan sistem. Super Admin tidak dapat membuat role kustom, mengubah nama/permission role, atau menghapus role lewat UI; role dan permission sepenuhnya ditetapkan oleh `PermissionSeeder`. `RolePolicy` hanya mengizinkan `viewAny` bagi pemegang `roles.manage`, dan `RoleManagementService` dihapus.
 
 ## Keputusan perbaikan Super Admin (eksekusi perbaikan audit dan hardening)
 
 * Batas jumlah Super Admin tetap tiga; `paraf:create-superadmin` kini menggunakan aturan yang konsisten bahwa slot dibuka hanya setelah akun Super Admin dihapus, bukan setelah akun Super Admin dinonaktifkan.
 * Audit Log Akun kini menyertakan log `release_team`; opsi jenis log ditambahkan; label event Tim Rilis ditambahkan; halaman menampilkan riwayat link akun dan perubahan bagian.
-* Menu Administrasi menampilkan Audit Log juga bagi pengguna dengan permission `audit_log.view`, sehingga role kustom Auditor dapat melihat menu dan halaman sesuai izinnya.
-* Aksi penautan akun dan perubahan bagian Tim Rilis kini memakai konfirmasi kata sandi pelaksana seperti aksi sensitif lainnya.
+* Menu Administrasi menampilkan Audit Log juga bagi pengguna dengan permission `audit_log.view`; pada role bawaan sistem permission ini hanya dimiliki Super Admin.
+* Aksi penautan akun dan perubahan bagian Tim Rilis sebelumnya memakai konfirmasi kata sandi pelaksana; setelah konsolidasi ke Kelola Pengguna, penautan terjadi saat Buat Akun dan perubahan bagian mengikuti modal Edit Akun (tanpa konfirmasi kata sandi terpisah).
 * Penjagaan Super Admin/Change Manager aktif terakhir kini mem-lock semua akun aktif role terkait, bukan hanya sisa aktif, dan tidak memblokir aksi untuk akun yang sudah tidak aktif.
 * Test audit log RFC kini memiliki assertion eksplisit sehingga tidak lagi berstatus risky.
 
@@ -94,7 +95,7 @@ Super Admin membuat akun Pemohon -> Pemohon membuat RFC (satu nomor RFC sejak di
 * Role Admin: `users.manage` sudah dicabut dan role Admin dihapus (bukan lagi sekadar peninggalan).
 * 2FA Super Admin: tidak dikerjakan; tidak menambah paket.
 * Register mandiri ditutup (`/register` mengembalikan 404). Semua akun, termasuk Pemohon, dibuat oleh Super Admin dan wajib mengganti kata sandi sementara saat login pertama.
-* Email dan NIP akun terhapus: tetap terkunci; akun dipulihkan, bukan didaftar ulang.
+* Email dan NIP akun terhapus: tetap terkunci; akun dipulihkan, bukan didaftar ulang. Khusus akun Tim Rilis yang anggotanya sudah ditautkan ke akun pengganti, akun lama tidak dapat dipulihkan (gunakan akun pengganti tersebut).
 * Jumlah maksimal Super Admin: 3 (`config('account.max_super_admins')`).
 * Pembuatan akun: kata sandi sementara tampil sekali (bukan undangan email).
 * Cakupan tema Sky Blue/Cloudy White: hanya halaman Super Admin.

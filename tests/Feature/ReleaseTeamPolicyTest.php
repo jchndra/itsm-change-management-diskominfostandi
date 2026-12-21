@@ -596,9 +596,9 @@ it('mempertahankan fungsi baca dan pemulihan hanya untuk Change Manager', functi
     expect($draft->fresh()->status)->toBe(RfcStatus::DRAFT->value);
 });
 
-it('membatasi pengelolaan akun Tim Rilis sesuai status anggota', function () {
-    $superAdmin = releaseTeamPolicyUser(['Super Admin']);
-    $changeManager = releaseTeamPolicyUser(['Change Manager']);
+it('menentukan kelayakan anggota Tim Rilis untuk penugasan', function () {
+    $linkedTarget = releaseTeamPolicyUser(['Tim Rilis']);
+    $linkedMember = releaseTeamPolicyMember($linkedTarget);
 
     $linkableMember = ReleaseTeamMember::factory()->create([
         'user_id' => null,
@@ -608,16 +608,6 @@ it('membatasi pengelolaan akun Tim Rilis sesuai status anggota', function () {
         'user_id' => null,
         'is_active' => false,
     ]);
-
-    $linkedTarget = releaseTeamPolicyUser(['Tim Rilis']);
-    $linkedMember = releaseTeamPolicyMember($linkedTarget);
-
-    expect($superAdmin->can('viewAny', ReleaseTeamMember::class))->toBeTrue()
-        ->and($superAdmin->can('manage', ReleaseTeamMember::class))->toBeTrue()
-        ->and($superAdmin->can('link', $linkableMember))->toBeTrue()
-        ->and($superAdmin->can('link', $inactiveMember))->toBeFalse()
-        ->and($superAdmin->can('link', $linkedMember))->toBeFalse()
-        ->and($changeManager->can('viewAny', ReleaseTeamMember::class))->toBeFalse();
 
     expect($linkedMember->isEligibleForAssignment())->toBeTrue()
         ->and($linkableMember->isEligibleForAssignment())->toBeFalse()

@@ -221,6 +221,62 @@ test('softDelete berhasil untuk akun tanpa kendala dan mencatat log', function (
         ->and($log->properties['reason'])->toBe('Tidak aktif lagi');
 });
 
+test('akun Tim Rilis yang dihapus dapat digantikan akun baru pada anggota yang sama', function () {
+    $actor = amUser('Super Admin');
+    $opd = Opd::factory()->create(['is_active' => true]);
+    $member = ReleaseTeamMember::factory()->create([
+        'user_id' => null,
+        'is_active' => true,
+        'name' => 'Anggota Lama',
+        'role_title' => 'Aplikasi',
+    ]);
+    $first = amUser('Tim Rilis', [
+        'name' => 'Akun Lama',
+        'email' => 'lama.rilis@example.test',
+        'nip' => '111111111111111111',
+    ]);
+    $member->update(['user_id' => $first->id]);
+
+    app(UserAccountService::class)->softDelete($actor, $first, 'Diganti personel baru');
+
+    expect($first->fresh()->trashed())->toBeTrue()
+        ->and($member->fresh()->user_id)->toBe($first->id);
+
+    $replacement = app(UserAccountService::class)->createAccount($actor, [
+        'name' => 'Akun Pengganti',
+        'nip' => '222222222222222222',
+        'email' => 'pengganti.rilis@example.test',
+        'opd_id' => $opd->id,
+        'position' => 'Staf',
+        'role' => 'Tim Rilis',
+        'release_team_member_id' => $member->id,
+        'role_title' => null,
+    ])['user'];
+
+    expect($replacement->hasRole('Tim Rilis'))->toBeTrue()
+        ->and($replacement->getRoleNames()->all())->toBe(['Tim Rilis'])
+        ->and($member->fresh()->user_id)->toBe($replacement->id)
+        ->and($member->fresh()->name)->toBe('Akun Pengganti');
+
+    expect(fn () => app(UserAccountService::class)->restore($actor, $first->fresh()))
+        ->toThrow(UserAccountException::class, 'Akun Tim Rilis ini tidak dapat dipulihkan karena data keanggotaannya sudah ditautkan ke akun lain.');
+});
+
+test('restore mengembalikan akun Tim Rilis nonaktif selama anggota masih tertaut', function () {
+    $actor = amUser('Super Admin');
+    $target = amUser('Tim Rilis');
+    $member = ReleaseTeamMember::factory()->linkedTo($target)->create(['is_active' => true]);
+
+    app(UserAccountService::class)->softDelete($actor, $target, 'alasan');
+    app(UserAccountService::class)->restore($actor, $target->fresh());
+
+    $fresh = $target->fresh();
+
+    expect($fresh->trashed())->toBeFalse()
+        ->and($fresh->is_active)->toBeFalse()
+        ->and($member->fresh()->user_id)->toBe($target->id);
+});
+
 test('restore mengembalikan akun dalam keadaan nonaktif (R16)', function () {
     $actor = amUser('Super Admin');
     $target = amUser('Pemohon');

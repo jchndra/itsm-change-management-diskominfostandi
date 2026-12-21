@@ -6,6 +6,7 @@ use App\Enums\ReleaseTeamDivision;
 use App\Exceptions\UserAccountException;
 use App\Livewire\Concerns\ConfirmsActorPassword;
 use App\Models\Opd;
+use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Services\UserAccountService;
 use Illuminate\Contracts\View\View;
@@ -83,6 +84,8 @@ class Users extends Component
 
     public string $createRoleTitle = '';
 
+    public string $createReleaseTeamMemberId = '';
+
     // Form edit akun
     public string $editName = '';
 
@@ -95,6 +98,8 @@ class Users extends Component
     public string $editPosition = '';
 
     public string $editPhoneNumber = '';
+
+    public string $editRoleTitle = '';
 
     // Form ubah role
     public string $newRole = '';
@@ -147,12 +152,14 @@ class Users extends Component
         $this->createPhoneNumber = '';
         $this->createRole = 'Pemohon';
         $this->createRoleTitle = '';
+        $this->createReleaseTeamMemberId = '';
         $this->showCreateModal = true;
     }
 
     public function closeCreateModal(): void
     {
         $this->showCreateModal = false;
+        $this->createReleaseTeamMemberId = '';
         $this->temporaryPassword = '';
         $this->passwordGenerated = false;
         $this->resetValidation();
@@ -168,6 +175,10 @@ class Users extends Component
         $this->createEmail = Str::lower(trim($this->createEmail));
         $this->createPosition = trim($this->createPosition);
         $this->createPhoneNumber = trim($this->createPhoneNumber);
+        $this->createReleaseTeamMemberId = trim($this->createReleaseTeamMemberId);
+
+        $usesExistingReleaseTeamMember = $this->createRole === 'Tim Rilis'
+            && $this->createReleaseTeamMemberId !== '';
 
         $this->validate([
             'createName' => ['required', 'string', 'max:255'],
@@ -177,7 +188,15 @@ class Users extends Component
             'createPosition' => ['required', 'string', 'max:255'],
             'createPhoneNumber' => ['nullable', 'string', 'max:20'],
             'createRole' => ['required', 'in:Pemohon,Change Manager,Tim Rilis'],
-            'createRoleTitle' => ['required_if:createRole,Tim Rilis', 'nullable', 'string', Rule::in(ReleaseTeamDivision::values())],
+            'createReleaseTeamMemberId' => $this->createRole === 'Tim Rilis'
+                ? ['nullable', 'integer', Rule::exists('release_team_members', 'id')->where('is_active', true)]
+                : ['nullable'],
+            'createRoleTitle' => [
+                Rule::requiredIf(fn (): bool => $this->createRole === 'Tim Rilis' && ! $usesExistingReleaseTeamMember),
+                'nullable',
+                'string',
+                Rule::in(ReleaseTeamDivision::values()),
+            ],
         ], [
             'createName.required' => 'Nama wajib diisi.',
             'createNip.required' => 'NIP wajib diisi.',
@@ -190,7 +209,9 @@ class Users extends Component
             'createOpdId.exists' => 'OPD yang dipilih tidak aktif atau tidak ditemukan.',
             'createPosition.required' => 'Jabatan wajib diisi.',
             'createRole.required' => 'Role wajib dipilih.',
-            'createRoleTitle.required_if' => 'Bagian Tim Rilis wajib dipilih.',
+            'createReleaseTeamMemberId.integer' => 'Anggota Tim Rilis yang dipilih tidak valid.',
+            'createReleaseTeamMemberId.exists' => 'Anggota Tim Rilis yang dipilih tidak ditemukan atau tidak aktif.',
+            'createRoleTitle.required' => 'Bagian Tim Rilis wajib dipilih.',
             'createRoleTitle.in' => 'Bagian Tim Rilis harus Aplikasi, Infrastruktur Jaringan, atau Pusat Data.',
         ]);
 
@@ -206,7 +227,12 @@ class Users extends Component
                 'position' => $this->createPosition,
                 'phone_number' => $this->createPhoneNumber !== '' ? $this->createPhoneNumber : null,
                 'role' => $this->createRole,
-                'role_title' => $this->createRoleTitle !== '' ? trim($this->createRoleTitle) : null,
+                'release_team_member_id' => $usesExistingReleaseTeamMember
+                    ? (int) $this->createReleaseTeamMemberId
+                    : null,
+                'role_title' => $usesExistingReleaseTeamMember || $this->createRoleTitle === ''
+                    ? null
+                    : trim($this->createRoleTitle),
             ]);
         } catch (UserAccountException $exception) {
             $this->addError('create', $exception->getMessage());
@@ -221,7 +247,7 @@ class Users extends Component
 
     public function openEditModal(int $userId): void
     {
-        $user = User::query()->findOrFail($userId);
+        $user = User::query()->with(['roles', 'releaseTeamMember'])->findOrFail($userId);
 
         Gate::authorize('update', $user);
 
@@ -232,6 +258,9 @@ class Users extends Component
         $this->editOpdId = (string) $user->opd_id;
         $this->editPosition = $user->position ?? '';
         $this->editPhoneNumber = $user->phone_number ?? '';
+        $this->editRoleTitle = $user->hasRole('Tim Rilis')
+            ? (string) ($user->releaseTeamMember?->role_title ?? '')
+            : '';
         $this->resetValidation();
         $this->showEditModal = true;
     }
@@ -240,6 +269,7 @@ class Users extends Component
     {
         $this->showEditModal = false;
         $this->selectedEditId = null;
+        $this->editRoleTitle = '';
         $this->resetValidation();
     }
 
@@ -259,14 +289,21 @@ class Users extends Component
         $this->editPosition = trim($this->editPosition);
         $this->editPhoneNumber = trim($this->editPhoneNumber);
 
-        $this->validate([
+        $isReleaseTeam = $user->hasRole('Tim Rilis');
+        $editRules = [
             'editName' => ['required', 'string', 'max:255'],
             'editNip' => ['nullable', 'digits:18', Rule::unique('users', 'nip')->ignore($user->id)],
             'editEmail' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'editOpdId' => ['required', 'integer', Rule::exists('opds', 'id')->where('is_active', true)],
             'editPosition' => ['required', 'string', 'max:255'],
             'editPhoneNumber' => ['nullable', 'string', 'max:20'],
-        ], [
+        ];
+
+        if ($isReleaseTeam) {
+            $editRules['editRoleTitle'] = ['required', 'string', Rule::in(ReleaseTeamDivision::values())];
+        }
+
+        $this->validate($editRules, [
             'editName.required' => 'Nama wajib diisi.',
             'editNip.digits' => 'NIP harus 18 digit.',
             'editNip.unique' => 'NIP sudah dipakai akun lain, termasuk akun terhapus.',
@@ -276,20 +313,28 @@ class Users extends Component
             'editOpdId.required' => 'OPD wajib dipilih.',
             'editOpdId.exists' => 'OPD yang dipilih tidak aktif atau tidak ditemukan.',
             'editPosition.required' => 'Jabatan wajib diisi.',
+            'editRoleTitle.required' => 'Bagian Tim Rilis wajib dipilih.',
+            'editRoleTitle.in' => 'Bagian Tim Rilis harus Aplikasi, Infrastruktur Jaringan, atau Pusat Data.',
         ]);
 
         /** @var User $actor */
         $actor = Auth::user();
 
+        $updateData = [
+            'name' => $this->editName,
+            'nip' => $this->editNip !== '' ? $this->editNip : null,
+            'email' => $this->editEmail,
+            'opd_id' => (int) $this->editOpdId,
+            'position' => $this->editPosition,
+            'phone_number' => $this->editPhoneNumber !== '' ? $this->editPhoneNumber : null,
+        ];
+
+        if ($isReleaseTeam) {
+            $updateData['role_title'] = trim($this->editRoleTitle);
+        }
+
         try {
-            $service->updateAccount($actor, $user, [
-                'name' => $this->editName,
-                'nip' => $this->editNip !== '' ? $this->editNip : null,
-                'email' => $this->editEmail,
-                'opd_id' => (int) $this->editOpdId,
-                'position' => $this->editPosition,
-                'phone_number' => $this->editPhoneNumber !== '' ? $this->editPhoneNumber : null,
-            ]);
+            $service->updateAccount($actor, $user, $updateData);
         } catch (UserAccountException $exception) {
             $this->addError('update', $exception->getMessage());
 
@@ -622,12 +667,17 @@ class Users extends Component
             'opds' => Opd::query()->where('is_active', true)->orderBy('name')->get(),
             'roles' => Role::query()->orderBy('name')->pluck('name'),
             'releaseTeamDivisions' => ReleaseTeamDivision::cases(),
+            'availableReleaseTeamMembers' => ReleaseTeamMember::query()
+                ->where('is_active', true)
+                ->whereDoesntHave('user')
+                ->orderBy('name')
+                ->get(['id', 'name', 'role_title']),
             'selectedUser' => $this->selectedUserId === null
                 ? null
                 : User::query()->with('roles')->find($this->selectedUserId),
             'editingUser' => $this->selectedEditId === null
                 ? null
-                : User::query()->find($this->selectedEditId),
+                : User::query()->with(['roles', 'releaseTeamMember'])->find($this->selectedEditId),
             'roleUser' => $this->selectedRoleId === null
                 ? null
                 : User::query()->with('roles')->find($this->selectedRoleId),

@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 class ReleaseTeamAccountLinker
 {
     /**
-     * Tautkan akun yang sudah ada ke anggota Tim Rilis dan berikan role-nya
-     * dalam satu transaksi. Service ini tidak membuat atau menghapus akun.
+     * Tautkan akun ke anggota Tim Rilis dan pastikan akun hanya memiliki role
+     * Tim Rilis dalam satu transaksi. Service ini tidak membuat atau menghapus akun.
      */
     public function link(ReleaseTeamMember $member, User $targetUser, User $actor): ReleaseTeamMember
     {
@@ -40,7 +40,12 @@ class ReleaseTeamAccountLinker
                 }
 
                 if ($lockedMember->user_id !== null) {
-                    throw new ReleaseTeamAccountException('Anggota Tim Rilis ini sudah tertaut ke akun lain.');
+                    $currentLinkedUser = User::withTrashed()->find($lockedMember->user_id);
+                    $currentLinkedUserIsAvailable = $currentLinkedUser === null || $currentLinkedUser->trashed();
+
+                    if (! $currentLinkedUserIsAvailable) {
+                        throw new ReleaseTeamAccountException('Anggota Tim Rilis ini sudah tertaut ke akun lain.');
+                    }
                 }
 
                 $lockedUser = User::query()
@@ -71,9 +76,14 @@ class ReleaseTeamAccountLinker
                     throw new ReleaseTeamAccountException('Akun ini sudah tertaut ke anggota Tim Rilis lain.');
                 }
 
-                $lockedMember->update(['user_id' => $lockedUser->id]);
+                $lockedMember->update([
+                    'user_id' => $lockedUser->id,
+                    'name' => $lockedUser->name,
+                    'nip_or_nik' => $lockedUser->nip,
+                    'phone_number' => $lockedUser->phone_number,
+                ]);
 
-                $lockedUser->assignRole('Tim Rilis');
+                $lockedUser->syncRoles(['Tim Rilis']);
 
                 activity('release_team')
                     ->performedOn($lockedMember)
