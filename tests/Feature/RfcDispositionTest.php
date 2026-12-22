@@ -141,7 +141,7 @@ it('menolak Pemohon, Super Admin, dan Tim Rilis di halaman disposisi serta mengi
     foreach ([$requester, $admin, $releaseTeam] as $user) {
         $this->actingAs($user);
 
-        $this->get(route('disposition.index'))->assertForbidden();
+        $this->get(route('change-manager.monitoring', ['tab' => 'rfc']))->assertForbidden();
         $this->get(route('disposition.assign', $rfc))->assertForbidden();
 
         Livewire::actingAs($user)
@@ -151,7 +151,7 @@ it('menolak Pemohon, Super Admin, dan Tim Rilis di halaman disposisi serta mengi
 
     $this->actingAs($manager);
 
-    $this->get(route('disposition.index'))->assertOk();
+    $this->get(route('change-manager.monitoring', ['tab' => 'rfc']))->assertOk();
     $this->get(route('disposition.assign', $rfc))->assertOk();
 
     Livewire::actingAs($manager)
@@ -179,7 +179,7 @@ it('mengalihkan tamu ke login dari halaman disposisi', function () {
     $requester = dispositionUser(['Pemohon']);
     $rfc = dispositionRfc($requester);
 
-    $this->get(route('disposition.index'))->assertRedirect(route('login'));
+    $this->get(route('change-manager.monitoring', ['tab' => 'rfc']))->assertRedirect(route('login'));
     $this->get(route('disposition.assign', $rfc))->assertRedirect(route('login'));
 });
 
@@ -201,7 +201,7 @@ it('menolak request Livewire lanjutan ketika pengguna kehilangan hak', function 
     $assign->refresh()->assertForbidden();
 });
 
-it('menampilkan hanya RFC yang sudah didisposisikan dan menempatkan RFC approved tanpa tugas di banner', function () {
+it('menampilkan hanya RFC yang sudah didisposisikan di tab Per RFC', function () {
     $manager = dispositionUser(['Change Manager']);
     $requester = dispositionUser(['Pemohon']);
     $opd = Opd::factory()->create(['name' => 'Dinas Pengujian Disposisi']);
@@ -241,12 +241,10 @@ it('menampilkan hanya RFC yang sudah didisposisikan dan menempatkan RFC approved
         ->assertSee('Dinas Pengujian Disposisi')
         ->assertSee('Anggota Penerima')
         ->assertSee('20 Okt 2026')
-        ->assertSee($waiting->title)
-        ->assertSee('1 RFC disetujui tetapi belum didisposisikan')
+        ->assertDontSee($waiting->title)
         ->assertDontSee($draft->title)
         ->assertDontSee($submitted->title)
         ->assertDontSee($deleted->title)
-        ->assertViewHas('unassignedCount', 1)
         ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 1)
         ->assertViewHas('tasks', function ($paginator) use ($alreadyAssigned): bool {
             return collect($paginator->items())->pluck('change_request_id')->all() === [$alreadyAssigned->id];
@@ -330,7 +328,7 @@ it('menyimpan disposisi untuk penerima yang dipilih tanpa mengubah status RFC', 
         ->set('confirmed', true)
         ->call('assign')
         ->assertHasNoErrors()
-        ->assertRedirect(route('disposition.index'))
+        ->assertRedirect(route('change-manager.monitoring', ['tab' => 'rfc']))
         ->assertSessionHas('success');
 
     expect($rfc->fresh()->status)->toBe(RfcStatus::APPROVED->value)
@@ -373,7 +371,7 @@ it('menyimpan disposisi untuk penerima yang dipilih tanpa mengubah status RFC', 
     Livewire::test(Index::class)
         ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 1 && $summary['pending'] === 1);
 
-    $this->get(route('disposition.index'))
+    $this->get(route('change-manager.monitoring', ['tab' => 'rfc']))
         ->assertOk()
         ->assertSee($rfc->title);
 });
@@ -684,7 +682,7 @@ it('tetap merender notifikasi disposisi baru dan notifikasi lama tanpa error', f
         ->assertSee($legacyMessage);
 });
 
-it('menata menu Ringkasan Disposisi setelah Daftar RFC dan hanya menandai satu menu aktif', function () {
+it('menata menu Pemantauan Tim Rilis setelah Daftar RFC dan hanya menandai satu menu aktif', function () {
     $manager = dispositionUser(['Change Manager']);
     $admin = dispositionUser(['Super Admin']);
     $requester = dispositionUser(['Pemohon']);
@@ -694,8 +692,8 @@ it('menata menu Ringkasan Disposisi setelah Daftar RFC dan hanya menandai satu m
     $this->actingAs($manager)
         ->get(route('notifications.index'))
         ->assertOk()
-        ->assertSee('Ringkasan Disposisi')
-        ->assertSee(route('disposition.index'));
+        ->assertSee('Pemantauan Tim Rilis')
+        ->assertSee(route('change-manager.monitoring'));
 
     $sidebar = dispositionSidebarHtml(
         $this->actingAs($manager)->get(route('notifications.index'))->assertOk()->getContent()
@@ -704,7 +702,7 @@ it('menata menu Ringkasan Disposisi setelah Daftar RFC dan hanya menandai satu m
     $positions = [
         strpos($sidebar, 'Dashboard'),
         strpos($sidebar, 'Daftar RFC'),
-        strpos($sidebar, 'Ringkasan Disposisi'),
+        strpos($sidebar, 'Pemantauan Tim Rilis'),
         strpos($sidebar, 'Riwayat Penghapusan'),
         strpos($sidebar, 'Profil'),
     ];
@@ -720,28 +718,29 @@ it('menata menu Ringkasan Disposisi setelah Daftar RFC dan hanya menandai satu m
             $this->actingAs($user)->get(route('notifications.index'))->assertOk()->getContent()
         );
 
-        expect($hiddenSidebar)->not->toContain('Ringkasan Disposisi');
+        expect($hiddenSidebar)->not->toContain('Pemantauan Tim Rilis');
     }
 
     $this->actingAs($manager);
 
-    $dispositionHtml = $this->get(route('disposition.index'))->assertOk()->getContent();
+    $monitoringUrl = route('change-manager.monitoring');
+    $dispositionHtml = $this->get(route('change-manager.monitoring', ['tab' => 'rfc']))->assertOk()->getContent();
 
     expect(substr_count($dispositionHtml, 'aria-current="page"'))->toBe(1)
-        ->and(dispositionSidebarActive($dispositionHtml, route('disposition.index')))->toBeTrue()
+        ->and(dispositionSidebarActive($dispositionHtml, $monitoringUrl))->toBeTrue()
         ->and(dispositionSidebarActive($dispositionHtml, route('change-requests.index')))->toBeFalse();
 
     $assignHtml = $this->get(route('disposition.assign', $rfc))->assertOk()->getContent();
 
     expect(substr_count($assignHtml, 'aria-current="page"'))->toBe(1)
-        ->and(dispositionSidebarActive($assignHtml, route('disposition.index')))->toBeTrue()
+        ->and(dispositionSidebarActive($assignHtml, $monitoringUrl))->toBeTrue()
         ->and(dispositionSidebarActive($assignHtml, route('change-requests.index')))->toBeFalse();
 
     $listHtml = $this->get(route('change-requests.index'))->assertOk()->getContent();
 
     expect(substr_count($listHtml, 'aria-current="page"'))->toBe(1)
         ->and(dispositionSidebarActive($listHtml, route('change-requests.index')))->toBeTrue()
-        ->and(dispositionSidebarActive($listHtml, route('disposition.index')))->toBeFalse();
+        ->and(dispositionSidebarActive($listHtml, $monitoringUrl))->toBeFalse();
 });
 
 it('tidak mengubah dashboard Change Manager dan daftar RFC yang sudah ada', function () {
@@ -894,36 +893,6 @@ it('menjaga jumlah query halaman disposisi tetap sama saat jumlah anggota bertam
     expect($queriesWithSixMembers)->toBe($queriesWithOneMember);
 });
 
-it('membatasi daftar banner maksimal lima RFC dan menyembunyikannya saat tidak ada RFC menunggu', function () {
-    $manager = dispositionUser(['Change Manager']);
-    $requester = dispositionUser(['Pemohon']);
-
-    foreach (range(1, 6) as $index) {
-        dispositionRfc($requester, ['title' => 'RFC Banner Menunggu '.$index]);
-    }
-
-    $this->actingAs($manager);
-
-    Livewire::test(Index::class)
-        ->assertSee('6 RFC disetujui tetapi belum didisposisikan')
-        ->assertViewHas('unassignedCount', 6)
-        ->assertViewHas('unassignedRfcs', fn ($rfcs): bool => $rfcs->count() === 5);
-
-    ChangeRequest::query()->where('status', RfcStatus::APPROVED->value)->delete();
-
-    $assigned = dispositionRfc($requester, ['title' => 'RFC Sudah Didisposisikan Banner']);
-    $member = dispositionMember(dispositionUser(['Tim Rilis']));
-    ReleaseTask::factory()->forRfc($assigned)->assignedTo($member)->create([
-        'assigned_by_id' => $manager->id,
-    ]);
-
-    $this->actingAs($manager);
-
-    Livewire::test(Index::class)
-        ->assertDontSee('disetujui tetapi belum didisposisikan')
-        ->assertViewHas('unassignedCount', 0);
-});
-
 it('menghitung kartu ringkasan sesuai periode dan mengabaikan periode tidak valid', function () {
     $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
 
@@ -975,7 +944,7 @@ it('menghitung kartu ringkasan sesuai periode dan mengabaikan periode tidak vali
         ])
         ->set('period', '30')
         ->assertSee('Periode: 30 hari terakhir')
-        ->assertSee('Termasuk 1 rollback pada periode ini')
+        ->assertSee('Termasuk 1 tugas Belum Berhasil pada periode ini')
         ->assertViewHas('summary', fn (array $summary): bool => $summary === [
             'total' => 5,
             'pending' => 2,
@@ -1190,7 +1159,7 @@ it('menampilkan penanda menunggu, terlambat, dan estimasi pada tabel disposisi',
         });
 });
 
-it('mengabaikan parameter tab lama tanpa error', function () {
+it('mengabaikan parameter tab lama atau tidak valid tanpa error', function () {
     $manager = dispositionUser(['Change Manager']);
     $requester = dispositionUser(['Pemohon']);
     $member = dispositionMember(dispositionUser(['Tim Rilis']));
@@ -1202,13 +1171,15 @@ it('mengabaikan parameter tab lama tanpa error', function () {
 
     $this->actingAs($manager);
 
-    $this->get(route('disposition.index', ['tab' => 'assigned']))
+    $this->get(route('change-manager.monitoring', ['tab' => 'assigned']))
         ->assertOk()
-        ->assertSee($rfc->title);
+        ->assertSee('Pemantauan Tim Rilis')
+        ->assertSee('Per Anggota');
 
-    $this->get(route('disposition.index', ['tab' => 'waiting']))
+    $this->get(route('change-manager.monitoring', ['tab' => 'waiting']))
         ->assertOk()
-        ->assertSee($rfc->title);
+        ->assertSee('Pemantauan Tim Rilis')
+        ->assertSee('Per Anggota');
 
     Livewire::withQueryParams(['tab' => 'assigned'])
         ->test(Index::class)
@@ -1216,7 +1187,7 @@ it('mengabaikan parameter tab lama tanpa error', function () {
         ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 1);
 });
 
-it('mengecualikan RFC terhapus dari tabel, kartu ringkasan, dan banner', function () {
+it('mengecualikan RFC terhapus dari tabel dan kartu ringkasan', function () {
     $manager = dispositionUser(['Change Manager']);
     $requester = dispositionUser(['Pemohon']);
     $member = dispositionMember(dispositionUser(['Tim Rilis']));
@@ -1241,9 +1212,7 @@ it('mengecualikan RFC terhapus dari tabel, kartu ringkasan, dan banner', functio
         ->assertSee($active->title)
         ->assertDontSee($deletedAssigned->title)
         ->assertDontSee($deletedWaiting->title)
-        ->assertDontSee('disetujui tetapi belum didisposisikan')
-        ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 1)
-        ->assertViewHas('unassignedCount', 0);
+        ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 1);
 });
 
 it('menampilkan beban penerima, mengurutkan dari beban paling ringan, dan menandai satu disarankan di tinjauan', function () {

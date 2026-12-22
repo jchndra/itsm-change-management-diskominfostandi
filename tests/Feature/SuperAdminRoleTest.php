@@ -69,7 +69,12 @@ it('menolak Super Admin di seluruh rute RFC', function (string $routeName) {
     $requester = superAdminRoleUser('Pemohon');
     $rfc = superAdminRoleRfc($requester);
 
-    $parameters = in_array($routeName, ['change-requests.index', 'disposition.index'], true)
+    $parameters = in_array($routeName, [
+        'change-requests.index',
+        'disposition.index',
+        'change-manager.monitoring',
+        'change-manager.release-team',
+    ], true)
         ? []
         : ['rfc' => $rfc];
 
@@ -79,6 +84,8 @@ it('menolak Super Admin di seluruh rute RFC', function (string $routeName) {
 })->with([
     'change-requests.index',
     'disposition.index',
+    'change-manager.monitoring',
+    'change-manager.release-team',
     'change-requests.record-decision',
     'change-requests.evaluate-and-close',
 ]);

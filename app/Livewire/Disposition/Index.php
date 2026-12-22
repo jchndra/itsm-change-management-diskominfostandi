@@ -2,8 +2,6 @@
 
 namespace App\Livewire\Disposition;
 
-use App\Enums\RfcStatus;
-use App\Models\ChangeRequest;
 use App\Models\ReleaseTask;
 use App\Models\ReleaseTeamMember;
 use App\Services\ReleaseTeamMonitoringService;
@@ -11,12 +9,10 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-#[Layout('layouts.app')]
 class Index extends Component
 {
     use WithPagination;
@@ -24,12 +20,13 @@ class Index extends Component
     /**
      * @var array<int, string>
      */
-    private const TASK_STATUSES = [
+    private const FILTER_STATUSES = [
         'pending',
         'in_progress',
         'successful',
         'rolled_back',
         'cancelled',
+        'bermasalah',
     ];
 
     /**
@@ -42,19 +39,19 @@ class Index extends Component
      */
     private const SORTS = ['newest', 'oldest'];
 
-    #[Url(as: 'q')]
+    #[Url(as: 'rfc_q')]
     public string $search = '';
 
-    #[Url(as: 'status')]
+    #[Url(as: 'rfc_status')]
     public string $status = '';
 
-    #[Url(as: 'penerima')]
+    #[Url(as: 'rfc_penerima')]
     public string $recipient = '';
 
-    #[Url(as: 'periode')]
+    #[Url(as: 'rfc_periode')]
     public string $period = 'all';
 
-    #[Url(as: 'urut')]
+    #[Url(as: 'rfc_urut')]
     public string $sort = 'newest';
 
     public function mount(): void
@@ -73,7 +70,7 @@ class Index extends Component
     {
         $this->authorize('viewDisposition');
 
-        if (! in_array($status, self::TASK_STATUSES, true)) {
+        if (! in_array($status, self::FILTER_STATUSES, true)) {
             return;
         }
 
@@ -99,10 +96,11 @@ class Index extends Component
         // Otorisasi diulang agar request Livewire lanjutan tetap diperiksa.
         $this->authorize('viewDisposition');
 
-        $resolvedStatus = in_array($this->status, self::TASK_STATUSES, true) ? $this->status : '';
+        $resolvedStatus = in_array($this->status, self::FILTER_STATUSES, true) ? $this->status : '';
         $resolvedPeriod = in_array($this->period, self::PERIODS, true) ? $this->period : 'all';
         $resolvedSort = in_array($this->sort, self::SORTS, true) ? $this->sort : 'newest';
         $searchTerm = trim($this->search);
+        $now = now();
 
         $members = ReleaseTeamMember::query()
             ->orderBy('name')
@@ -112,19 +110,9 @@ class Index extends Component
         $resolvedRecipientId = $this->resolveRecipientId(
             $members->pluck('id')->map(fn ($id): int => (int) $id)->all()
         );
-
-        $unassignedQuery = ChangeRequest::query()
-            ->where('status', RfcStatus::APPROVED->value)
-            ->whereDoesntHave('releaseTasks');
-
-        $unassignedCount = (clone $unassignedQuery)->count();
-        $unassignedRfcs = $unassignedCount > 0
-            ? (clone $unassignedQuery)
-                ->orderBy('created_at')
-                ->orderBy('id')
-                ->limit(5)
-                ->get(['id', 'rfc_number', 'title', 'status'])
-            : collect();
+        $resolvedRecipientName = $resolvedRecipientId === null
+            ? null
+            : $members->firstWhere('id', $resolvedRecipientId)?->name;
 
         $periodRange = $this->periodRange($resolvedPeriod);
         $summary = $this->summary($periodRange);
@@ -148,7 +136,9 @@ class Index extends Component
                 'estimated_days',
             ]);
 
-        if ($resolvedStatus !== '') {
+        if ($resolvedStatus === 'bermasalah') {
+            $monitoringService->applyProblematicFilter($tasksQuery, $now);
+        } elseif ($resolvedStatus !== '') {
             $tasksQuery->where('release_tasks.execution_status', $resolvedStatus);
         }
 
@@ -171,7 +161,6 @@ class Index extends Component
         }
 
         $tasks = $tasksQuery->paginate(10);
-        $now = now();
 
         $tasks->getCollection()->transform(function (ReleaseTask $task) use ($monitoringService, $now): ReleaseTask {
             $task->setAttribute('is_overdue', $monitoringService->isTaskOverdue($task, $now));
@@ -182,21 +171,56 @@ class Index extends Component
             return $task;
         });
 
+        $baseQuery = [
+            'rfc_q' => $searchTerm,
+            'rfc_status' => $resolvedStatus,
+            'rfc_penerima' => $resolvedRecipientId === null ? '' : (string) $resolvedRecipientId,
+            'rfc_periode' => $resolvedPeriod === 'all' ? '' : $resolvedPeriod,
+            'rfc_urut' => $resolvedSort === 'newest' ? '' : $resolvedSort,
+        ];
+        $filterChips = [];
+
+        if ($resolvedRecipientId !== null) {
+            $filterChips[] = [
+                'label' => 'Penerima: '.($resolvedRecipientName ?? '-'),
+                'url' => $this->monitoringUrl(array_merge($baseQuery, ['rfc_penerima' => ''])),
+                'remove_label' => 'Hapus filter penerima',
+            ];
+        }
+
+        if ($resolvedStatus === 'bermasalah') {
+            $filterChips[] = [
+                'label' => 'Status: Bermasalah',
+                'url' => $this->monitoringUrl(array_merge($baseQuery, ['rfc_status' => ''])),
+                'remove_label' => 'Hapus filter status bermasalah',
+            ];
+        }
+
         return view('livewire.disposition.index', [
             'tasks' => $tasks,
             'summary' => $summary,
             'members' => $members,
-            'unassignedCount' => $unassignedCount,
-            'unassignedRfcs' => $unassignedRfcs,
             'periodLabel' => $this->periodLabel($resolvedPeriod),
             'filtersActive' => $searchTerm !== ''
                 || $resolvedStatus !== ''
                 || $resolvedRecipientId !== null
                 || $resolvedPeriod !== 'all',
+            'filterChips' => $filterChips,
             'resolvedStatus' => $resolvedStatus,
             'resolvedRecipientId' => $resolvedRecipientId,
             'resolvedSort' => $resolvedSort,
-        ])->title('Ringkasan Disposisi');
+        ]);
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     */
+    private function monitoringUrl(array $query): string
+    {
+        return route('change-manager.monitoring', array_merge(
+            ['tab' => 'rfc'],
+            array_filter($query, fn (string $value): bool => $value !== ''),
+        ));
     }
 
     /**

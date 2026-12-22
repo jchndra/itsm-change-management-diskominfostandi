@@ -9,11 +9,9 @@ use App\Services\ReleaseTeamMonitoringService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
-use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-#[Layout('layouts.app')]
 class ReleaseTeamMonitor extends Component
 {
     use ResolvesDashboardPeriod;
@@ -153,8 +151,13 @@ class ReleaseTeamMonitor extends Component
             'divisionOptions' => ReleaseTeamDivision::cases(),
             'filtersActive' => $this->filtersAreActive(),
             'attentionUrl' => $this->filterUrl(['status' => 'attention']),
+            'problematicTasksUrl' => route('change-manager.monitoring', [
+                'tab' => 'rfc',
+                'rfc_status' => 'bermasalah',
+            ]),
+            'detailMemberUrl' => $selectedMember === null ? null : $this->memberDetailUrl($selectedMember),
             'exportUrl' => $this->exportUrl(),
-        ])->title('Pantau Tim Rilis');
+        ]);
     }
 
     private function selectedMemberId(): ?int
@@ -179,7 +182,23 @@ class ReleaseTeamMonitor extends Component
      */
     private function filterUrl(array $overrides = []): string
     {
-        return route('change-manager.release-team', $this->urlQuery($overrides));
+        return route('change-manager.monitoring', array_merge(
+            ['tab' => 'anggota'],
+            $this->urlQuery($overrides),
+        ));
+    }
+
+    private function memberDetailUrl(ReleaseTeamMember $member): string
+    {
+        $rfcPeriod = in_array($this->period, ['7', '30', '90', 'this_month'], true)
+            ? $this->period
+            : 'all';
+
+        return route('change-manager.monitoring', [
+            'tab' => 'rfc',
+            'rfc_penerima' => (string) $member->getKey(),
+            'rfc_periode' => $rfcPeriod,
+        ]);
     }
 
     private function exportUrl(): string

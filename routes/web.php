@@ -10,7 +10,7 @@ use App\Http\Controllers\RfcResultPdfController;
 use App\Livewire\Auth\Login;
 // use App\Livewire\Auth\Register; // Registrasi mandiri ditutup; komponen tetap disimpan untuk dipakai ulang.
 use App\Livewire\Calendar\ReleaseCalendar;
-use App\Livewire\ChangeManager\ReleaseTeamMonitor;
+use App\Livewire\ChangeManager\ReleaseTeamMonitoring;
 use App\Livewire\ChangeRequests\AssessRisk;
 use App\Livewire\ChangeRequests\CreateChangeRequest;
 use App\Livewire\ChangeRequests\DeletionHistory;
@@ -28,7 +28,6 @@ use App\Livewire\Dashboard\ReleaseTeamDashboard;
 use App\Livewire\Dashboard\SuperAdminDashboard;
 use App\Livewire\DashboardBanners\Index;
 use App\Livewire\Disposition\Assign as AssignDisposition;
-use App\Livewire\Disposition\Index as DispositionIndex;
 use App\Livewire\Notifications;
 use App\Livewire\Profile;
 use App\Livewire\Requester\Dashboard;
@@ -94,8 +93,23 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:viewChangeManagerDashboard')
         ->name('change-manager.dashboard');
 
-    Route::get('/change-manager/tim-rilis', ReleaseTeamMonitor::class)
-        ->middleware('can:viewChangeManagerDashboard')
+    Route::get('/change-manager/pemantauan-tim-rilis', ReleaseTeamMonitoring::class)
+        ->middleware('can:viewReleaseTeamMonitoring')
+        ->name('change-manager.monitoring');
+
+    Route::get('/change-manager/tim-rilis', function (Request $request) {
+        $query = ['tab' => 'anggota'];
+
+        foreach (['q', 'bagian', 'status', 'periode', 'dari', 'sampai', 'urut', 'arah', 'anggota'] as $key) {
+            $value = $request->query($key);
+
+            if (is_string($value) && $value !== '') {
+                $query[$key] = $value;
+            }
+        }
+
+        return redirect()->route('change-manager.monitoring', $query);
+    })->middleware('can:viewChangeManagerDashboard')
         ->name('change-manager.release-team');
 
     Route::get('/change-manager/tim-rilis/export', ReleaseTeamExportController::class)
@@ -142,8 +156,26 @@ Route::middleware('auth')->group(function () {
 
     // Disposisi RFC (di luar prefix change-requests agar menu Daftar RFC tidak
     // ikut aktif karena pola routeIs('change-requests.*')).
-    Route::get('/disposition', DispositionIndex::class)
-        ->middleware('can:viewDisposition')
+    Route::get('/disposition', function (Request $request) {
+        $query = ['tab' => 'rfc'];
+        $mapping = [
+            'q' => 'rfc_q',
+            'status' => 'rfc_status',
+            'penerima' => 'rfc_penerima',
+            'periode' => 'rfc_periode',
+            'urut' => 'rfc_urut',
+        ];
+
+        foreach ($mapping as $from => $to) {
+            $value = $request->query($from);
+
+            if (is_string($value) && $value !== '') {
+                $query[$to] = $value;
+            }
+        }
+
+        return redirect()->route('change-manager.monitoring', $query);
+    })->middleware('can:viewDisposition')
         ->name('disposition.index');
     Route::get('/disposition/{rfc}', AssignDisposition::class)
         ->middleware('can:assignRelease,rfc')

@@ -443,6 +443,36 @@ class ReleaseTeamMonitoringService
     }
 
     /**
+     * Batasi query tugas menjadi tugas bermasalah: terlambat atau menunggu
+     * respons pada atau melewati ambang tanpa update respons.
+     *
+     * @param  Builder<ReleaseTask>  $query
+     */
+    public function applyProblematicFilter(Builder $query, ?Carbon $now = null): Builder
+    {
+        $timezone = config('app.timezone');
+        $now = ($now ?? now())->copy()->timezone($timezone);
+        $waitingCutoff = $now->copy()->subDays(self::WAITING_THRESHOLD_DAYS);
+
+        return $query->where(function (Builder $problematic) use ($now, $waitingCutoff): void {
+            $problematic
+                ->where(function (Builder $late) use ($now): void {
+                    $late->where('release_tasks.execution_status', self::OVERDUE_STATUS)
+                        ->whereNotNull('release_tasks.scheduled_end')
+                        ->where('release_tasks.scheduled_end', '<', $now);
+                })
+                ->orWhere(function (Builder $waiting) use ($waitingCutoff): void {
+                    $waiting->where('release_tasks.execution_status', 'pending')
+                        ->whereNotNull('release_tasks.created_at')
+                        ->where('release_tasks.created_at', '<=', $waitingCutoff)
+                        ->whereDoesntHave('updates', function (Builder $updates): void {
+                            $updates->whereIn('type', self::RESPONSE_UPDATE_TYPES);
+                        });
+                });
+        });
+    }
+
+    /**
      * Urutkan anggota dari beban aktif paling ringan lalu nama, serta tentukan
      * satu anggota disarankan yang beban aktifnya paling sedikit dan tanpa tugas terlambat.
      *

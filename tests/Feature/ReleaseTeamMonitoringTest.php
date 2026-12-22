@@ -144,27 +144,28 @@ it('membatasi akses pantau tim rilis untuk change manager', function () {
         ->get(route('change-manager.dashboard'))
         ->assertOk()
         ->assertSee('Lihat detail Tim Rilis')
-        ->assertSee(route('change-manager.release-team'));
+        ->assertSee(route('change-manager.monitoring', ['tab' => 'anggota']));
 
     $response = $this->actingAs($manager)
-        ->get(route('change-manager.release-team'))
+        ->get(route('change-manager.monitoring', ['tab' => 'anggota']))
         ->assertOk()
-        ->assertSee('Pantau Tim Rilis')
-        ->assertSee(route('change-manager.release-team'));
+        ->assertSee('Pemantauan Tim Rilis')
+        ->assertSee('Per Anggota')
+        ->assertSee(route('change-manager.monitoring'));
 
     expect(substr_count($response->getContent(), 'aria-current="page"'))->toBe(1);
 
     $this->actingAs($releaseTeam)
-        ->get(route('change-manager.release-team'))
+        ->get(route('change-manager.monitoring'))
         ->assertForbidden();
 
     $this->actingAs($requester)
-        ->get(route('change-manager.release-team'))
+        ->get(route('change-manager.monitoring'))
         ->assertForbidden();
 
     auth()->logout();
 
-    $this->get(route('change-manager.release-team'))
+    $this->get(route('change-manager.monitoring'))
         ->assertRedirect(route('login'));
 });
 
@@ -590,13 +591,13 @@ it('menjaga jumlah query tetap saat anggota bertambah', function () {
     ]);
 
     $this->actingAs($manager)
-        ->get(route('change-manager.release-team'))
+        ->get(route('change-manager.monitoring', ['tab' => 'anggota']))
         ->assertOk();
 
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    $this->get(route('change-manager.release-team'))->assertOk();
+    $this->get(route('change-manager.monitoring', ['tab' => 'anggota']))->assertOk();
 
     $queriesWithOneMember = count(DB::getQueryLog());
     DB::disableQueryLog();
@@ -613,7 +614,7 @@ it('menjaga jumlah query tetap saat anggota bertambah', function () {
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    $this->get(route('change-manager.release-team'))->assertOk();
+    $this->get(route('change-manager.monitoring', ['tab' => 'anggota']))->assertOk();
 
     $queriesWithEightMembers = count(DB::getQueryLog());
     DB::disableQueryLog();
@@ -878,7 +879,7 @@ it('menampilkan kelompok header bar beban kerja penanda aktivitas dan format res
         ->assertSee('Pada periode ini')
         ->assertSee('Saat ini')
         ->assertSee('Aktivitas terakhir')
-        ->assertSee('Beban kerja Anggota Sibuk: 0 selesai, 1 aktif, 1 terlambat, 0 rollback')
+        ->assertSee('Beban kerja Anggota Sibuk: 0 selesai, 1 aktif, 1 terlambat, 0 Belum Berhasil')
         ->assertSee('1 terlambat')
         ->assertSee('9 hari lalu')
         ->assertSee('Tidak aktif 9 hari')
@@ -987,6 +988,7 @@ it('mengekspor csv sesuai filter dengan bom dan sel formula dinetralkan', functi
 
     expect($content)->toStartWith("\xEF\xBB\xBF")
         ->and($rows[0][0])->toBe('Nama')
+        ->and($rows[0][6])->toBe('Belum Berhasil')
         ->and($rows[1][0])->toBe("'=HYPERLINK(\"http://contoh.test\",\"klik\")")
         ->and($rows[1][1])->toBe('Aplikasi')
         ->and($content)->not->toContain('Anggota Pusat Data')
