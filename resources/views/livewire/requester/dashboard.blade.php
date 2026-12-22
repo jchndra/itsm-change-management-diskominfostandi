@@ -238,11 +238,17 @@
                         offset = pitch + cardW / 2 - viewW / 2;
                         ready = true;
                     }
+
+                    applied.fill(-1);
                 };
 
                 const tick = (time) => {
                     if (!last) last = time;
                     last = time;
+
+                    if (group.offsetWidth !== loop) {
+                        measure();
+                    }
 
                     if (loop > 0) {
                         const isPaused = this.paused || reduceMotion;

@@ -127,15 +127,17 @@ test('Tim Rilis melihat banner grup dengan banner Change Manager lebih dahulu', 
         'audiences' => ['jaringan'],
     ]);
 
-    displayCreateAndActivateBanner($releaseUser, [
-        'title' => 'Banner personal pertama',
-        'position' => 0,
-    ]);
+    $service = app(DashboardBannerService::class);
 
-    displayCreateAndActivateBanner($releaseUser, [
-        'title' => 'Banner personal kedua',
-        'position' => 1,
-    ]);
+    foreach ([['Banner personal pertama', 0], ['Banner personal kedua', 1]] as [$title, $position]) {
+        $personalBanner = $service->create($manager, displayBannerData([
+            'title' => $title,
+            'position' => $position,
+            'audiences' => ['aplikasi'],
+        ]));
+        $personalBanner->forceFill(['owner_user_id' => $releaseUser->id])->save();
+        $service->activate($manager, $personalBanner);
+    }
 
     $banners = app(DashboardBannerDisplayService::class)->forUser($releaseUser);
 

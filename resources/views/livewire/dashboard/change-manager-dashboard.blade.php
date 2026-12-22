@@ -131,6 +131,10 @@
                 };
 
                 const tick = (time) => {
+                    if (group.offsetWidth !== loop) {
+                        measure();
+                    }
+
                     if (loop > 0) {
                         const isPaused = this.paused || reduceMotion;
 

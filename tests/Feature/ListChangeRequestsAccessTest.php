@@ -212,12 +212,14 @@ it('menampilkan ringkasan RFC hanya untuk penugasan anggota Tim Rilis aktif', fu
         ->assertViewHas('roleView', 'release_team')
         ->assertViewHas('stats', fn (array $stats): bool => $stats === [
             'assigned' => 7,
+            'pending' => 1,
             'in_progress' => 2,
             'waiting_evaluation' => 2,
             'closed' => 2,
         ])
         ->assertSee('Distribusi Status Pengerjaan')
         ->assertDontSee('RFC Ditugaskan')
+        ->assertSee('Menunggu Dimulai')
         ->assertSee('Sedang Dikerjakan')
         ->assertSee('Menunggu Evaluasi')
         ->assertSee('Ditutup');

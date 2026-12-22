@@ -253,30 +253,27 @@ class RfcNotifier
     /**
      * Kirim pengingat otomatis kepada satu penerima tanpa mengganggu proses
      * pengingat lainnya. Kegagalan kanal dilaporkan, bukan dilempar ulang.
+     *
+     * Pengiriman dilakukan sinkron agar pemanggil mengetahui hasil sebenarnya
+     * dan dapat mencatat keberhasilan penerima dalam transaksi yang sama.
      */
-    public function reminder(ChangeRequest $rfc, User $recipient, string $kind, int $days): void
+    public function reminder(ChangeRequest $rfc, User $recipient, string $kind, int $days): bool
     {
-        $send = function () use ($rfc, $recipient, $kind, $days): void {
-            try {
-                $recipient->notify(new RfcReminderNotification($rfc, $kind, $days));
-            } catch (Throwable $exception) {
-                report($exception);
+        try {
+            $recipient->notify(new RfcReminderNotification($rfc, $kind, $days));
 
-                Log::warning('Notifikasi pengingat RFC gagal dikirim.', [
-                    'rfc_id' => $rfc->id,
-                    'recipient_id' => $recipient->id,
-                    'kind' => $kind,
-                ]);
-            }
-        };
+            return true;
+        } catch (Throwable $exception) {
+            report($exception);
 
-        if (config('rfc.notify_after_commit', true) && DB::transactionLevel() > 0) {
-            DB::afterCommit($send);
+            Log::warning('Notifikasi pengingat RFC gagal dikirim.', [
+                'rfc_id' => $rfc->id,
+                'recipient_id' => $recipient->id,
+                'kind' => $kind,
+            ]);
 
-            return;
+            return false;
         }
-
-        $send();
     }
 
     /**

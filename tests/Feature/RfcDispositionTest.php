@@ -688,7 +688,6 @@ it('membuat role Tim Rilis dengan izin yang benar tanpa rfc.view_all dan tidak m
     $releaseTeamRole = Role::findByName('Tim Rilis');
 
     expect($releaseTeamRole->permissions->pluck('name')->sort()->values()->all())->toBe([
-        'banner.manage-own',
         'rfc.record_execution',
         'rfc.view_assigned',
     ])->and($releaseTeamRole->hasPermissionTo('rfc.view_all'))->toBeFalse();

@@ -7,8 +7,10 @@ use App\Models\User;
 use App\Services\DashboardBannerService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Activity;
 
@@ -76,7 +78,7 @@ test('Change Manager dapat membuat banner untuk beberapa audiens', function () {
     )->toBeTrue();
 });
 
-test('Tim Rilis tidak dapat memalsukan owner maupun audiens banner', function () {
+test('Tim Rilis tidak dapat membuat banner', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Tim Rilis');
 
@@ -86,34 +88,15 @@ test('Tim Rilis tidak dapat memalsukan owner maupun audiens banner', function ()
         'is_active' => true,
     ]);
 
-    $otherUser = User::factory()->create();
-
-    $banner = app(DashboardBannerService::class)->create(
+    expect(fn () => app(DashboardBannerService::class)->create(
         $actor,
         bannerValidData([
             'audiences' => ['pemohon', 'jaringan'],
-            'owner_user_id' => $otherUser->id,
+            'owner_user_id' => $actor->id,
         ])
-    );
+    ))->toThrow(AuthorizationException::class);
 
-    expect($banner->owner_user_id)->toBe($actor->id)
-        ->and($banner->targets->pluck('audience')->all())
-        ->toBe(['aplikasi']);
-
-    $this->assertDatabaseHas('dashboard_banners', [
-        'id' => $banner->id,
-        'owner_user_id' => $actor->id,
-    ]);
-
-    $this->assertDatabaseMissing('dashboard_banner_targets', [
-        'dashboard_banner_id' => $banner->id,
-        'audience' => 'pemohon',
-    ]);
-
-    $this->assertDatabaseMissing('dashboard_banner_targets', [
-        'dashboard_banner_id' => $banner->id,
-        'audience' => 'jaringan',
-    ]);
+    expect(DashboardBanner::query()->count())->toBe(0);
 });
 
 test('Change Manager ditolak jika memilih audiens yang tidak diizinkan', function () {
@@ -157,9 +140,10 @@ test('Change Manager dapat memperbarui banner tanpa mengubah owner', function ()
     $service = app(DashboardBannerService::class);
 
     $banner = $service->create(
-        $releaseActor,
-        bannerValidData()
+        $actor,
+        bannerValidData(['audiences' => ['jaringan']])
     );
+    $banner->forceFill(['owner_user_id' => $releaseActor->id])->save();
 
     $updated = $service->update(
         $actor,
@@ -177,7 +161,10 @@ test('Change Manager dapat memperbarui banner tanpa mengubah owner', function ()
         ->toBe(['jaringan']);
 });
 
-test('Tim Rilis tidak dapat memperbarui banner milik anggota lain', function () {
+test('Tim Rilis tidak dapat memperbarui banner', function () {
+    $cm = User::factory()->create();
+    $cm->assignRole('Change Manager');
+
     $owner = User::factory()->create();
     $owner->assignRole('Tim Rilis');
 
@@ -197,13 +184,16 @@ test('Tim Rilis tidak dapat memperbarui banner milik anggota lain', function () 
     ]);
 
     $service = app(DashboardBannerService::class);
-    $banner = $service->create($owner, bannerValidData());
+    $banner = $service->create($cm, bannerValidData());
+    $banner->forceFill(['owner_user_id' => $owner->id])->save();
 
-    expect(fn () => $service->update(
-        $otherActor,
-        $banner,
-        bannerValidData(['title' => 'Percobaan edit'])
-    ))->toThrow(AuthorizationException::class);
+    foreach ([$owner, $otherActor] as $actor) {
+        expect(fn () => $service->update(
+            $actor,
+            $banner,
+            bannerValidData(['title' => 'Percobaan edit'])
+        ))->toThrow(AuthorizationException::class);
+    }
 
     expect($banner->fresh()->title)->toBe('Pemeliharaan Sistem');
 });
@@ -375,9 +365,112 @@ test('Batas lima banner aktif per audiens', function () {
     )->toBe(5);
 });
 
+test('Banner aktif berjadwal masa depan ikut dihitung dalam kuota audiens', function () {
+    $actor = User::factory()->create();
+    $actor->assignRole('Change Manager');
+
+    $service = app(DashboardBannerService::class);
+
+    for ($i = 1; $i <= 5; $i++) {
+        $banner = $service->create(
+            $actor,
+            bannerValidData([
+                'title' => "Banner terjadwal {$i}",
+                'starts_at' => now()->addDays(5)->toDateTimeString(),
+                'ends_at' => now()->addDays(10)->toDateTimeString(),
+            ])
+        );
+
+        $service->activate($actor, $banner);
+    }
+
+    $sixthBanner = $service->create(
+        $actor,
+        bannerValidData([
+            'title' => 'Banner keenam terjadwal',
+            'starts_at' => now()->addDays(6)->toDateTimeString(),
+            'ends_at' => now()->addDays(11)->toDateTimeString(),
+        ])
+    );
+
+    expect(fn () => $service->activate($actor, $sixthBanner))
+        ->toThrow(DashboardBannerException::class);
+
+    expect($sixthBanner->fresh()->is_active)->toBeFalse();
+});
+
+test('Banner aktif yang sudah berakhir tidak dihitung dalam kuota', function () {
+    $actor = User::factory()->create();
+    $actor->assignRole('Change Manager');
+
+    $service = app(DashboardBannerService::class);
+
+    for ($i = 1; $i <= 5; $i++) {
+        $banner = $service->create(
+            $actor,
+            bannerValidData([
+                'title' => "Banner berakhir {$i}",
+                'starts_at' => now()->subDays(10)->toDateTimeString(),
+                'ends_at' => now()->subDays(1)->toDateTimeString(),
+            ])
+        );
+
+        $service->activate($actor, $banner);
+    }
+
+    $newBanner = $service->create(
+        $actor,
+        bannerValidData(['title' => 'Banner pengganti'])
+    );
+
+    expect($service->activate($actor, $newBanner)->is_active)->toBeTrue();
+});
+
+test('Update banner aktif yang melampaui kuota ditolak', function () {
+    $actor = User::factory()->create();
+    $actor->assignRole('Change Manager');
+
+    $service = app(DashboardBannerService::class);
+
+    for ($i = 1; $i <= 5; $i++) {
+        $banner = $service->create(
+            $actor,
+            bannerValidData(['title' => "Banner pemohon {$i}"])
+        );
+
+        $service->activate($actor, $banner);
+    }
+
+    $activeOtherAudience = $service->create(
+        $actor,
+        bannerValidData([
+            'title' => 'Banner change manager',
+            'audiences' => ['change_manager'],
+        ])
+    );
+    $service->activate($actor, $activeOtherAudience);
+
+    expect(fn () => $service->update(
+        $actor,
+        $activeOtherAudience,
+        bannerValidData([
+            'title' => 'Banner change manager dipindah',
+            'audiences' => ['pemohon'],
+        ])
+    ))->toThrow(DashboardBannerException::class);
+
+    $fresh = $activeOtherAudience->fresh();
+
+    expect($fresh->title)->toBe('Banner change manager')
+        ->and($fresh->targets->pluck('audience')->all())->toBe(['change_manager']);
+});
+
 test('Batas dua banner aktif untuk setiap anggota Tim Rilis', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Tim Rilis');
+
+    $manager = User::factory()->create();
+    $manager->assignRole('Change Manager');
 
     ReleaseTeamMember::factory()->create([
         'user_id' => $actor->id,
@@ -388,24 +481,26 @@ test('Batas dua banner aktif untuk setiap anggota Tim Rilis', function () {
     $service = app(DashboardBannerService::class);
 
     $firstBanner = $service->create(
-        $actor,
+        $manager,
         bannerValidData(['title' => 'Banner pertama'])
     );
-
     $secondBanner = $service->create(
-        $actor,
+        $manager,
         bannerValidData(['title' => 'Banner kedua'])
     );
-
     $thirdBanner = $service->create(
-        $actor,
+        $manager,
         bannerValidData(['title' => 'Banner ketiga'])
     );
 
-    $service->activate($actor, $firstBanner);
-    $service->activate($actor, $secondBanner);
+    foreach ([$firstBanner, $secondBanner, $thirdBanner] as $banner) {
+        $banner->forceFill(['owner_user_id' => $actor->id])->save();
+    }
 
-    expect(fn () => $service->activate($actor, $thirdBanner))
+    $service->activate($manager, $firstBanner);
+    $service->activate($manager, $secondBanner);
+
+    expect(fn () => $service->activate($manager, $thirdBanner))
         ->toThrow(DashboardBannerException::class);
 
     expect($thirdBanner->fresh()->is_active)->toBeFalse();
@@ -417,6 +512,57 @@ test('Batas dua banner aktif untuk setiap anggota Tim Rilis', function () {
             ->count()
     )->toBe(2);
 });
+test('Aktivasi ulang banner aktif tetap memeriksa kuota', function () {
+    $actor = User::factory()->create();
+    $actor->assignRole('Change Manager');
+
+    $service = app(DashboardBannerService::class);
+
+    for ($i = 1; $i <= 5; $i++) {
+        $banner = $service->create(
+            $actor,
+            bannerValidData(['title' => "Banner {$i}"])
+        );
+
+        $service->activate($actor, $banner);
+    }
+
+    $activeSixth = $service->create(
+        $actor,
+        bannerValidData(['title' => 'Banner keenam aktif'])
+    );
+    $activeSixth->forceFill(['is_active' => true])->save();
+
+    expect(fn () => $service->activate($actor, $activeSixth))
+        ->toThrow(DashboardBannerException::class);
+});
+
+test('Aktivasi ulang banner aktif dalam kuota tidak mencatat audit ganda', function () {
+    $actor = User::factory()->create();
+    $actor->assignRole('Change Manager');
+
+    $service = app(DashboardBannerService::class);
+    $banner = $service->create($actor, bannerValidData());
+    $activated = $service->activate($actor, $banner);
+
+    $auditCount = Activity::query()
+        ->where('subject_type', DashboardBanner::class)
+        ->where('subject_id', $banner->id)
+        ->where('description', 'Banner dashboard diaktifkan.')
+        ->count();
+
+    $reactivated = $service->activate($actor, $activated);
+
+    expect($reactivated->is_active)->toBeTrue()
+        ->and(
+            Activity::query()
+                ->where('subject_type', DashboardBanner::class)
+                ->where('subject_id', $banner->id)
+                ->where('description', 'Banner dashboard diaktifkan.')
+                ->count()
+        )->toBe($auditCount);
+});
+
 test('Penghapusan banner menghapus target dan media privat', function () {
     $actor = User::factory()->create();
     $actor->assignRole('Change Manager');
@@ -455,4 +601,38 @@ test('Penghapusan banner menghapus target dan media privat', function () {
             ->where('description', 'Banner dashboard dihapus.')
             ->exists()
     )->toBeTrue();
+});
+
+test('Kegagalan menghapus file media dicatat sebagai warning tanpa membatalkan penghapusan banner', function () {
+    $actor = User::factory()->create();
+    $actor->assignRole('Change Manager');
+
+    $service = app(DashboardBannerService::class);
+    $banner = $service->create($actor, bannerValidData());
+
+    $imagePath = 'dashboard-banners/gagal-dihapus.jpg';
+    $banner->update(['image_path' => $imagePath]);
+
+    $disk = Mockery::mock(Filesystem::class);
+    $disk->shouldReceive('delete')->once()->with($imagePath)->andReturnFalse();
+    Storage::shouldReceive('disk')->with('local')->andReturn($disk);
+
+    Log::spy();
+
+    $service->delete($actor, $banner);
+
+    $this->assertDatabaseMissing('dashboard_banners', [
+        'id' => $banner->id,
+    ]);
+
+    $this->assertDatabaseMissing('dashboard_banner_targets', [
+        'dashboard_banner_id' => $banner->id,
+    ]);
+
+    Log::shouldHaveReceived('warning')
+        ->once()
+        ->with(
+            'File media banner gagal dihapus.',
+            Mockery::on(fn (array $context): bool => ($context['path'] ?? null) === $imagePath)
+        );
 });

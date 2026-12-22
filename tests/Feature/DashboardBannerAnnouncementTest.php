@@ -223,18 +223,38 @@ test('Pengumuman menolak lebih dari satu lampiran saat dibuat', function () {
     expect($errors)->toHaveKey('attachments');
 });
 
-test('Pemilik Tim Rilis dapat preview lampiran banner miliknya sebelum aktif', function () {
+test('Pemilik Tim Rilis tidak dapat preview lampiran banner personal sebelum aktif', function () {
     $owner = announcementReleaseUser();
+    $manager = announcementManager();
+    $service = app(DashboardBannerService::class);
 
-    $banner = app(DashboardBannerService::class)->create(
-        $owner,
-        announcementBannerData()
-    );
+    $banner = $service->create($manager, announcementBannerData());
+    $banner->forceFill(['owner_user_id' => $owner->id])->save();
 
     $attachment = $banner->attachments->first();
 
-    expect($banner->owner_user_id)->toBe($owner->id)
-        ->and($banner->is_active)->toBeFalse();
+    expect($banner->is_active)->toBeFalse();
+
+    $this->actingAs($owner)->get(
+        route('dashboard-banners.attachments.show', [
+            'banner' => $banner->id,
+            'attachment' => $attachment->id,
+        ])
+    )->assertNotFound();
+});
+
+test('Tim Rilis dapat membuka lampiran banner aktif yang ditujukan kepadanya', function () {
+    $owner = announcementReleaseUser();
+    $manager = announcementManager();
+    $service = app(DashboardBannerService::class);
+
+    $banner = $service->create($manager, announcementBannerData([
+        'audiences' => ['aplikasi'],
+    ]));
+    $banner->forceFill(['owner_user_id' => $owner->id])->save();
+    $service->activate($manager, $banner);
+
+    $attachment = $banner->attachments->first();
 
     $response = $this->actingAs($owner)->get(
         route('dashboard-banners.attachments.show', [
@@ -249,14 +269,17 @@ test('Pemilik Tim Rilis dapat preview lampiran banner miliknya sebelum aktif', f
         ->toContain('inline');
 });
 
-test('Tim Rilis lain tidak dapat preview lampiran banner milik anggota lain', function () {
+test('Tim Rilis dari grup lain tidak dapat membuka lampiran banner audiens lain', function () {
     $owner = announcementReleaseUser('aplikasi');
-    $otherMember = announcementReleaseUser('aplikasi');
+    $otherMember = announcementReleaseUser('jaringan');
+    $manager = announcementManager();
+    $service = app(DashboardBannerService::class);
 
-    $banner = app(DashboardBannerService::class)->create(
-        $owner,
-        announcementBannerData()
-    );
+    $banner = $service->create($manager, announcementBannerData([
+        'audiences' => ['aplikasi'],
+    ]));
+    $banner->forceFill(['owner_user_id' => $owner->id])->save();
+    $service->activate($manager, $banner);
 
     $attachment = $banner->attachments->first();
 
@@ -270,14 +293,13 @@ test('Tim Rilis lain tidak dapat preview lampiran banner milik anggota lain', fu
 
 test('Change Manager dapat preview lampiran banner milik Tim Rilis', function () {
     $owner = announcementReleaseUser();
+    $manager = announcementManager();
+    $service = app(DashboardBannerService::class);
 
-    $banner = app(DashboardBannerService::class)->create(
-        $owner,
-        announcementBannerData()
-    );
+    $banner = $service->create($manager, announcementBannerData());
+    $banner->forceFill(['owner_user_id' => $owner->id])->save();
 
     $attachment = $banner->attachments->first();
-    $manager = announcementManager();
 
     $response = $this->actingAs($manager)->get(
         route('dashboard-banners.attachments.show', [

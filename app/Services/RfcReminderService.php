@@ -10,7 +10,10 @@ use App\Models\RfcReminderLog;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
+use Throwable;
 
 class RfcReminderService
 {
@@ -318,26 +321,142 @@ class RfcReminderService
             return;
         }
 
-        if ($dryRun) {
-            $summary[$kind] += $recipients->count();
+        // Saat cooldown sudah lewat, siklus pengingat baru dimulai sehingga
+        // seluruh penerima kembali dianggap belum menerima. Jika sent_at masih
+        // kosong, pengiriman sebelumnya gagal sebagian dan hanya penerima yang
+        // belum tercatat yang diulang.
+        $deliveredIds = $log !== null && $log->sent_at === null
+            ? array_map(
+                static fn (mixed $id): int => (int) $id,
+                $log->delivered_user_ids ?? []
+            )
+            : [];
+
+        $pendingRecipients = $recipients
+            ->reject(fn (User $user): bool => in_array((int) $user->id, $deliveredIds, true))
+            ->values();
+
+        if ($pendingRecipients->isEmpty()) {
+            if ($log !== null && $log->sent_at === null) {
+                DB::transaction(function () use ($log): void {
+                    $lockedLog = RfcReminderLog::query()
+                        ->lockForUpdate()
+                        ->find($log->id);
+
+                    if ($lockedLog !== null && $lockedLog->sent_at === null) {
+                        $lockedLog->forceFill(['sent_at' => now()])->save();
+                    }
+                });
+            }
 
             return;
         }
 
-        foreach ($recipients as $recipient) {
-            app(RfcNotifier::class)->reminder($rfc, $recipient, $kind, $days);
+        if ($dryRun) {
+            $summary[$kind] += $pendingRecipients->count();
+
+            return;
         }
 
-        RfcReminderLog::query()->updateOrCreate(
-            [
-                'change_request_id' => $rfc->id,
-                'kind' => $kind,
-                'since_at' => $since,
-            ],
-            ['sent_at' => now()],
+        // Cegah scheduler dan command manual memproses log yang sama secara
+        // bersamaan. Kunci per record log melengkapi lockForUpdate di dalam
+        // transaksi sehingga penerima yang sudah berhasil tidak dikirimi ulang.
+        $lock = Cache::lock(
+            sprintf('rfc-reminder:%d:%s:%d', $rfc->id, $kind, $since->getTimestamp()),
+            120
         );
 
-        $summary[$kind] += $recipients->count();
+        if (! $lock->get()) {
+            return;
+        }
+
+        try {
+            $notifier = app(RfcNotifier::class);
+
+            $log = RfcReminderLog::query()->firstOrCreate(
+                [
+                    'change_request_id' => $rfc->id,
+                    'kind' => $kind,
+                    'since_at' => $since,
+                ],
+                [
+                    'delivered_user_ids' => [],
+                    'sent_at' => null,
+                ],
+            );
+
+            $sentCount = 0;
+
+            foreach ($pendingRecipients as $recipient) {
+                try {
+                    $result = DB::transaction(function () use (
+                        $log,
+                        $rfc,
+                        $recipient,
+                        $kind,
+                        $days,
+                        $recipients,
+                        $notifier,
+                        $cooldownStart
+                    ): string {
+                        $lockedLog = RfcReminderLog::query()
+                            ->lockForUpdate()
+                            ->find($log->id);
+
+                        if ($lockedLog === null) {
+                            return 'skipped';
+                        }
+
+                        if (
+                            $lockedLog->sent_at !== null
+                            && $lockedLog->sent_at->greaterThan($cooldownStart)
+                        ) {
+                            return 'skipped';
+                        }
+
+                        $currentDelivered = $lockedLog->sent_at === null
+                            ? array_map(
+                                static fn (mixed $id): int => (int) $id,
+                                $lockedLog->delivered_user_ids ?? []
+                            )
+                            : [];
+
+                        if (in_array((int) $recipient->id, $currentDelivered, true)) {
+                            return 'skipped';
+                        }
+
+                        if (! $notifier->reminder($rfc, $recipient, $kind, $days)) {
+                            return 'failed';
+                        }
+
+                        $currentDelivered[] = (int) $recipient->id;
+                        $currentDelivered = array_values(array_unique($currentDelivered));
+
+                        $allDelivered = $recipients->every(
+                            fn (User $user): bool => in_array((int) $user->id, $currentDelivered, true)
+                        );
+
+                        $lockedLog->forceFill([
+                            'delivered_user_ids' => $currentDelivered,
+                            'sent_at' => $allDelivered ? now() : null,
+                        ])->save();
+
+                        return 'sent';
+                    });
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $result = 'failed';
+                }
+
+                if ($result === 'sent') {
+                    $sentCount++;
+                }
+            }
+
+            $summary[$kind] += $sentCount;
+        } finally {
+            $lock->release();
+        }
     }
 
     /**

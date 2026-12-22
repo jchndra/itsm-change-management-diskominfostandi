@@ -434,11 +434,10 @@
         </div>
     @elseif ($roleView === 'release_team')
         @php
-            $rfcBarTotal = (int) $stats['in_progress']
-                + (int) $stats['waiting_evaluation']
-                + (int) $stats['closed'];
+            $rfcBarTotal = (int) $stats['assigned'];
 
             $rfcStatusItems = collect([
+                ['label' => 'Menunggu Dimulai', 'count' => (int) $stats['pending'], 'color' => 'bg-slate-400'],
                 ['label' => 'Sedang Dikerjakan', 'count' => (int) $stats['in_progress'], 'color' => 'bg-indigo-500'],
                 ['label' => 'Menunggu Evaluasi', 'count' => (int) $stats['waiting_evaluation'], 'color' => 'bg-amber-400'],
                 ['label' => 'Ditutup', 'count' => (int) $stats['closed'], 'color' => 'bg-emerald-500'],

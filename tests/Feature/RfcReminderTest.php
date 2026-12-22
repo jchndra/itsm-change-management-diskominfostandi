@@ -6,6 +6,7 @@ use App\Models\ReleaseTask;
 use App\Models\ReleaseTeamMember;
 use App\Models\RfcReminderLog;
 use App\Models\User;
+use App\Services\RfcNotifier;
 use App\Services\RfcReminderService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -291,4 +292,187 @@ it('mencetak ringkasan dan mengirim melalui command pengingat', function () {
 
     expect($this->cm->notifications()->count())->toBe(1)
         ->and(RfcReminderLog::query()->count())->toBe(1);
+});
+
+it('mengulang pengingat hanya untuk penerima yang gagal tanpa notifikasi ganda', function () {
+    $cmKedua = User::factory()->create(['name' => 'CM Kedua', 'is_active' => true]);
+    $cmKedua->assignRole('Change Manager');
+
+    ($this->makeRfc)(RfcStatus::TICKET_CREATED, [
+        'ticket_created_at' => now()->subDays(4),
+    ]);
+
+    $failingId = (int) $this->cm->id;
+
+    app()->instance(RfcNotifier::class, new class($failingId) extends RfcNotifier
+    {
+        public function __construct(private int $failingId) {}
+
+        public function reminder(ChangeRequest $rfc, User $recipient, string $kind, int $days): bool
+        {
+            if ((int) $recipient->id === $this->failingId) {
+                return false;
+            }
+
+            return parent::reminder($rfc, $recipient, $kind, $days);
+        }
+    });
+
+    $service = app(RfcReminderService::class);
+    $firstSummary = $service->run();
+
+    expect($firstSummary['pending_review'])->toBe(1)
+        ->and($this->cm->notifications()->count())->toBe(0)
+        ->and($cmKedua->notifications()->count())->toBe(1);
+
+    $log = RfcReminderLog::query()->firstOrFail();
+
+    expect($log->sent_at)->toBeNull()
+        ->and($log->delivered_user_ids)->toBe([(int) $cmKedua->id]);
+
+    app()->instance(RfcNotifier::class, new RfcNotifier);
+
+    $secondSummary = $service->run();
+
+    expect($secondSummary['pending_review'])->toBe(1)
+        ->and($this->cm->notifications()->count())->toBe(1)
+        ->and($cmKedua->notifications()->count())->toBe(1);
+
+    $log->refresh();
+
+    expect($log->sent_at)->not->toBeNull()
+        ->and($log->delivered_user_ids)->toContain((int) $this->cm->id, (int) $cmKedua->id);
+
+    $thirdSummary = $service->run();
+
+    expect($thirdSummary['pending_review'])->toBe(0)
+        ->and($this->cm->notifications()->count())->toBe(1)
+        ->and($cmKedua->notifications()->count())->toBe(1);
+});
+
+it('tidak menandai sent_at ketika seluruh penerima gagal dan mengulang seluruhnya', function () {
+    ($this->makeRfc)(RfcStatus::TICKET_CREATED, [
+        'ticket_created_at' => now()->subDays(4),
+    ]);
+
+    app()->instance(RfcNotifier::class, new class extends RfcNotifier
+    {
+        public function reminder(ChangeRequest $rfc, User $recipient, string $kind, int $days): bool
+        {
+            return false;
+        }
+    });
+
+    $service = app(RfcReminderService::class);
+    $firstSummary = $service->run();
+
+    expect($firstSummary['pending_review'])->toBe(0)
+        ->and($this->cm->notifications()->count())->toBe(0);
+
+    $log = RfcReminderLog::query()->firstOrFail();
+
+    expect($log->sent_at)->toBeNull()
+        ->and($log->delivered_user_ids)->toBe([]);
+
+    app()->instance(RfcNotifier::class, new RfcNotifier);
+
+    $secondSummary = $service->run();
+
+    expect($secondSummary['pending_review'])->toBe(1)
+        ->and($this->cm->notifications()->count())->toBe(1)
+        ->and(RfcReminderLog::query()->firstOrFail()->sent_at)->not->toBeNull();
+});
+
+it('mencatat keberhasilan secara inkremental dan menjaga konsistensi saat gagal setelah notifikasi terkirim', function () {
+    $cmKedua = User::factory()->create(['name' => 'CM Kedua', 'is_active' => true]);
+    $cmKedua->assignRole('Change Manager');
+
+    ($this->makeRfc)(RfcStatus::TICKET_CREATED, [
+        'ticket_created_at' => now()->subDays(4),
+    ]);
+
+    $crashingId = (int) $this->cm->id;
+
+    app()->instance(RfcNotifier::class, new class($crashingId) extends RfcNotifier
+    {
+        public function __construct(private int $crashingId) {}
+
+        public function reminder(ChangeRequest $rfc, User $recipient, string $kind, int $days): bool
+        {
+            $sent = parent::reminder($rfc, $recipient, $kind, $days);
+
+            if ($sent && (int) $recipient->id === $this->crashingId) {
+                throw new RuntimeException('Gagal menyimpan status penerima.');
+            }
+
+            return $sent;
+        }
+    });
+
+    $service = app(RfcReminderService::class);
+    $firstSummary = $service->run();
+
+    expect($firstSummary['pending_review'])->toBe(1)
+        ->and($this->cm->notifications()->count())->toBe(0)
+        ->and($cmKedua->notifications()->count())->toBe(1);
+
+    $log = RfcReminderLog::query()->firstOrFail();
+
+    expect($log->sent_at)->toBeNull()
+        ->and($log->delivered_user_ids)->toBe([(int) $cmKedua->id]);
+
+    app()->instance(RfcNotifier::class, new RfcNotifier);
+
+    $secondSummary = $service->run();
+
+    expect($secondSummary['pending_review'])->toBe(1)
+        ->and($this->cm->notifications()->count())->toBe(1)
+        ->and($cmKedua->notifications()->count())->toBe(1);
+
+    $log->refresh();
+
+    expect($log->sent_at)->not->toBeNull()
+        ->and($log->delivered_user_ids)->toContain((int) $this->cm->id, (int) $cmKedua->id);
+});
+
+it('mencegah pemrosesan bersamaan oleh proses lain untuk log pengingat yang sama', function () {
+    $cmKedua = User::factory()->create(['name' => 'CM Kedua', 'is_active' => true]);
+    $cmKedua->assignRole('Change Manager');
+
+    ($this->makeRfc)(RfcStatus::TICKET_CREATED, [
+        'ticket_created_at' => now()->subDays(4),
+    ]);
+
+    $notifier = new class extends RfcNotifier
+    {
+        public bool $triggered = false;
+
+        /** @var array<string, int>|null */
+        public ?array $nestedSummary = null;
+
+        public function reminder(ChangeRequest $rfc, User $recipient, string $kind, int $days): bool
+        {
+            if (! $this->triggered) {
+                $this->triggered = true;
+                $this->nestedSummary = app(RfcReminderService::class)->run();
+            }
+
+            return parent::reminder($rfc, $recipient, $kind, $days);
+        }
+    };
+
+    app()->instance(RfcNotifier::class, $notifier);
+
+    $summary = app(RfcReminderService::class)->run();
+
+    expect($summary['pending_review'])->toBe(2)
+        ->and($notifier->nestedSummary)->not->toBeNull()
+        ->and(array_sum($notifier->nestedSummary))->toBe(0)
+        ->and($this->cm->notifications()->count())->toBe(1)
+        ->and($cmKedua->notifications()->count())->toBe(1);
+
+    $log = RfcReminderLog::query()->firstOrFail();
+
+    expect($log->sent_at)->not->toBeNull()
+        ->and($log->delivered_user_ids)->toContain((int) $this->cm->id, (int) $cmKedua->id);
 });

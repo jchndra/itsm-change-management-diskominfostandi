@@ -2,7 +2,6 @@
 
 use App\Livewire\DashboardBanners\Index;
 use App\Models\DashboardBanner;
-use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Services\DashboardBannerService;
 use Database\Seeders\PermissionSeeder;
@@ -29,51 +28,17 @@ it('menolak Pemohon membuka halaman Kelola Banner', function () {
         ->assertForbidden();
 });
 
-it('membatasi daftar Tim Rilis hanya pada banner miliknya', function () {
+it('menolak Tim Rilis membuka halaman Kelola Banner', function () {
     $member = User::factory()->create();
     $member->assignRole('Tim Rilis');
 
-    ReleaseTeamMember::factory()->create([
-        'user_id' => $member->id,
-        'team_group' => 'aplikasi',
-        'is_active' => true,
-    ]);
-
-    $otherMember = User::factory()->create();
-    $otherMember->assignRole('Tim Rilis');
-
-    ReleaseTeamMember::factory()->create([
-        'user_id' => $otherMember->id,
-        'team_group' => 'jaringan',
-        'is_active' => true,
-    ]);
-
-    $service = app(DashboardBannerService::class);
-
-    $service->create($member, [
-        'template' => 'system_update',
-        'title' => 'Banner Milik Saya',
-        'description' => 'Banner milik anggota Tim Rilis.',
-        'background_color' => '#1D4ED8',
-        'text_color' => '#FFFFFF',
-    ]);
-
-    $service->create($otherMember, [
-        'template' => 'system_update',
-        'title' => 'Banner Milik Anggota Lain',
-        'description' => 'Banner milik anggota Tim Rilis lain.',
-        'background_color' => '#1D4ED8',
-        'text_color' => '#FFFFFF',
-    ]);
-
-    $this->actingAs($member);
+    $this->actingAs($member)
+        ->get(route('dashboard-banners.index'))
+        ->assertForbidden();
 
     Livewire::test(Index::class)
-        ->assertOk()
-        ->assertSee('Banner Milik Saya')
-        ->assertDontSee('Banner Milik Anggota Lain');
+        ->assertForbidden();
 });
-
 it('memungkinkan Change Manager membuat banner', function () {
     $manager = User::factory()->create();
     $manager->assignRole('Change Manager');
@@ -103,44 +68,35 @@ it('memungkinkan Change Manager membuat banner', function () {
         ->toBe(['change_manager', 'pemohon']);
 });
 
-it('mempertahankan owner dan target banner Tim Rilis saat diedit Change Manager', function () {
-    $releaseUser = User::factory()->create();
-    $releaseUser->assignRole('Tim Rilis');
-
-    ReleaseTeamMember::factory()->create([
-        'user_id' => $releaseUser->id,
-        'team_group' => 'jaringan',
-        'is_active' => true,
-    ]);
-
-    $banner = app(DashboardBannerService::class)->create($releaseUser, [
-        'template' => 'system_update',
-        'title' => 'Banner Jaringan Sebelum Edit',
-        'description' => 'Banner jaringan sebelum diedit.',
-        'background_color' => '#1D4ED8',
-        'text_color' => '#FFFFFF',
-    ]);
-
+it('memungkinkan Change Manager mengedit banner tanpa mengubah target audiens', function () {
     $manager = User::factory()->create();
     $manager->assignRole('Change Manager');
+
+    $banner = app(DashboardBannerService::class)->create($manager, [
+        'template' => 'system_update',
+        'title' => 'Banner Sebelum Edit CM',
+        'description' => 'Banner untuk pengujian edit Change Manager.',
+        'background_color' => '#1D4ED8',
+        'text_color' => '#FFFFFF',
+        'audiences' => ['jaringan'],
+    ]);
 
     $this->actingAs($manager);
 
     Livewire::test(Index::class)
         ->call('editBanner', $banner->id)
         ->assertSet('editingBannerId', $banner->id)
-        ->set('title', 'Banner Jaringan Setelah Edit')
+        ->set('title', 'Banner Setelah Edit CM')
         ->call('saveBanner')
         ->assertHasNoErrors();
 
     $banner->refresh();
 
-    expect($banner->title)->toBe('Banner Jaringan Setelah Edit')
-        ->and($banner->owner_user_id)->toBe($releaseUser->id)
+    expect($banner->title)->toBe('Banner Setelah Edit CM')
+        ->and($banner->owner_user_id)->toBeNull()
         ->and($banner->targets()->pluck('audience')->all())
         ->toBe(['jaringan']);
 });
-
 it('tetap memuat dashboard Change Manager saat permission banner belum terdaftar', function () {
     $manager = User::factory()->create();
     $manager->assignRole('Change Manager');

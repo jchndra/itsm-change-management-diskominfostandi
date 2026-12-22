@@ -11,6 +11,7 @@ class RfcReminderLog extends Model
         'change_request_id',
         'kind',
         'since_at',
+        'delivered_user_ids',
         'sent_at',
     ];
 
@@ -18,6 +19,7 @@ class RfcReminderLog extends Model
     {
         return [
             'since_at' => 'datetime',
+            'delivered_user_ids' => 'array',
             'sent_at' => 'datetime',
         ];
     }

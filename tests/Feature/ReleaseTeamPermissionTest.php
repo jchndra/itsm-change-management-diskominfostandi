@@ -48,7 +48,6 @@ it('mendefinisikan permission dan role Tim Rilis secara eksplisit', function () 
     $releaseTeamPermissions = $releaseTeam->permissions->pluck('name')->sort()->values()->all();
 
     expect($releaseTeamPermissions)->toBe([
-        'banner.manage-own',
         'rfc.record_execution',
         'rfc.view_assigned',
     ])->and($releaseTeam->hasPermissionTo('rfc.view_all'))->toBeFalse()

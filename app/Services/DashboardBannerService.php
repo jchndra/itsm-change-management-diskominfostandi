@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -567,53 +568,29 @@ class DashboardBannerService
         }
 
         if (
-            $actor->hasRole('Change Manager')
-            && $actor->checkPermissionTo('banner.manage-any')
-        ) {
-            if ($requestedAudiences === []) {
-                throw new DashboardBannerException('Pilih minimal satu audiens banner.');
-            }
-
-            foreach ($requestedAudiences as $audience) {
-                if (
-                    ! is_string($audience)
-                    || ! in_array($audience, self::CHANGE_MANAGER_AUDIENCES, true)
-                ) {
-                    throw new DashboardBannerException('Terdapat audiens banner yang tidak valid.');
-                }
-            }
-
-            return [
-                'owner_user_id' => null,
-                'audiences' => array_values(array_unique($requestedAudiences)),
-                'is_change_manager' => true,
-            ];
-        }
-
-        if (
-            ! $actor->hasRole('Tim Rilis')
-            || ! $actor->checkPermissionTo('banner.manage-own')
+            ! $actor->hasRole('Change Manager')
+            || ! $actor->checkPermissionTo('banner.manage-any')
         ) {
             throw new DashboardBannerException('Anda tidak memiliki izin mengelola banner.');
         }
 
-        $member = $actor->releaseTeamMember()
-            ->where('is_active', true)
-            ->whereIn('team_group', [
-                DashboardBannerTarget::AUDIENCE_APLIKASI,
-                DashboardBannerTarget::AUDIENCE_JARINGAN,
-                DashboardBannerTarget::AUDIENCE_DATABASE,
-            ])
-            ->first();
+        if ($requestedAudiences === []) {
+            throw new DashboardBannerException('Pilih minimal satu audiens banner.');
+        }
 
-        if ($member === null) {
-            throw new DashboardBannerException('Akun belum terhubung dengan anggota Tim Rilis aktif yang valid.');
+        foreach ($requestedAudiences as $audience) {
+            if (
+                ! is_string($audience)
+                || ! in_array($audience, self::CHANGE_MANAGER_AUDIENCES, true)
+            ) {
+                throw new DashboardBannerException('Terdapat audiens banner yang tidak valid.');
+            }
         }
 
         return [
-            'owner_user_id' => (int) $actor->id,
-            'audiences' => [$member->team_group],
-            'is_change_manager' => false,
+            'owner_user_id' => null,
+            'audiences' => array_values(array_unique($requestedAudiences)),
+            'is_change_manager' => true,
         ];
     }
 
@@ -1348,7 +1325,7 @@ class DashboardBannerService
             return $stored;
         } catch (Throwable $exception) {
             if ($stored !== []) {
-                Storage::disk('local')->delete(array_column($stored, 'file_path'));
+                $this->deleteMediaPaths(array_column($stored, 'file_path'));
             }
 
             throw $exception;
@@ -1871,7 +1848,7 @@ class DashboardBannerService
             }
 
             if ($cleanupPaths !== []) {
-                Storage::disk('local')->delete($cleanupPaths);
+                $this->deleteMediaPaths($cleanupPaths);
             }
 
             throw $exception;
@@ -2118,6 +2095,18 @@ class DashboardBannerService
                     'updated_by' => $actor->id,
                 ]);
 
+                if (
+                    $lockedBanner->is_active
+                    && ($lockedBanner->ends_at === null || $lockedBanner->ends_at->greaterThan(now()))
+                ) {
+                    $this->assertBannerQuota(
+                        $lockedBanner->owner_user_id,
+                        $context['audiences'],
+                        (int) $lockedBanner->id,
+                        now()
+                    );
+                }
+
                 $lockedBanner->save();
 
                 $designSettings = $presentation['design_settings'];
@@ -2190,14 +2179,14 @@ class DashboardBannerService
             }
 
             if ($cleanupPaths !== []) {
-                Storage::disk('local')->delete($cleanupPaths);
+                $this->deleteMediaPaths($cleanupPaths);
             }
 
             throw $exception;
         }
 
         if ($result['old_paths'] !== []) {
-            Storage::disk('local')->delete($result['old_paths']);
+            $this->deleteMediaPaths($result['old_paths']);
         }
 
         return $result['banner'];
@@ -2212,10 +2201,6 @@ class DashboardBannerService
 
             Gate::forUser($actor)->authorize('update', $lockedBanner);
 
-            if ($lockedBanner->is_active) {
-                return $lockedBanner->load(['targets', 'detail', 'attachments']);
-            }
-
             $audiences = $lockedBanner->targets()
                 ->pluck('audience')
                 ->unique()
@@ -2229,48 +2214,15 @@ class DashboardBannerService
 
             $now = now();
 
-            if ($lockedBanner->owner_user_id !== null) {
-                $activeOwnedCount = DashboardBanner::query()
-                    ->where('owner_user_id', $lockedBanner->owner_user_id)
-                    ->where('is_active', true)
-                    ->where(function ($query) use ($now): void {
-                        $query->whereNull('starts_at')
-                            ->orWhere('starts_at', '<=', $now);
-                    })
-                    ->where(function ($query) use ($now): void {
-                        $query->whereNull('ends_at')
-                            ->orWhere('ends_at', '>', $now);
-                    })
-                    ->count();
+            $this->assertBannerQuota(
+                $lockedBanner->owner_user_id,
+                $audiences->all(),
+                (int) $lockedBanner->id,
+                $now
+            );
 
-                if ($activeOwnedCount >= 2) {
-                    throw new DashboardBannerException(
-                        'Maksimal 2 banner aktif untuk setiap anggota Tim Rilis.'
-                    );
-                }
-            }
-
-            foreach ($audiences as $audience) {
-                $activeAudienceCount = DashboardBanner::query()
-                    ->where('is_active', true)
-                    ->where(function ($query) use ($now): void {
-                        $query->whereNull('starts_at')
-                            ->orWhere('starts_at', '<=', $now);
-                    })
-                    ->where(function ($query) use ($now): void {
-                        $query->whereNull('ends_at')
-                            ->orWhere('ends_at', '>', $now);
-                    })
-                    ->whereHas('targets', function ($query) use ($audience): void {
-                        $query->where('audience', $audience);
-                    })
-                    ->count();
-
-                if ($activeAudienceCount >= 5) {
-                    throw new DashboardBannerException(
-                        "Maksimal 5 banner aktif untuk audiens {$audience}."
-                    );
-                }
+            if ($lockedBanner->is_active) {
+                return $lockedBanner->load(['targets', 'detail', 'attachments']);
             }
 
             $lockedBanner->forceFill([
@@ -2363,7 +2315,7 @@ class DashboardBannerService
         });
 
         if ($mediaPaths !== []) {
-            Storage::disk('local')->delete($mediaPaths);
+            $this->deleteMediaPaths($mediaPaths);
         }
     }
 
@@ -2414,9 +2366,88 @@ class DashboardBannerService
         }
 
         if ($result !== []) {
-            Storage::disk('local')->delete($result);
+            $this->deleteMediaPaths($result);
         }
 
         return true;
+    }
+
+    /**
+     * Pastikan kuota banner aktif tidak terlampaui. Kuota menghitung seluruh
+     * banner aktif yang belum berakhir, termasuk yang dijadwalkan mulai di
+     * masa depan.
+     *
+     * @param  array<int, string>  $audiences
+     */
+    private function assertBannerQuota(
+        ?int $ownerUserId,
+        array $audiences,
+        ?int $ignoreBannerId,
+        \DateTimeInterface $now
+    ): void {
+        $notEnded = static function ($query) use ($now): void {
+            $query->whereNull('ends_at')
+                ->orWhere('ends_at', '>', $now);
+        };
+
+        if ($ownerUserId !== null) {
+            $activeOwnedCount = DashboardBanner::query()
+                ->when($ignoreBannerId !== null, fn ($query) => $query->whereKeyNot($ignoreBannerId))
+                ->where('owner_user_id', $ownerUserId)
+                ->where('is_active', true)
+                ->where($notEnded)
+                ->count();
+
+            if ($activeOwnedCount >= 2) {
+                throw new DashboardBannerException(
+                    'Maksimal 2 banner aktif untuk setiap anggota Tim Rilis.'
+                );
+            }
+        }
+
+        foreach ($audiences as $audience) {
+            $activeAudienceCount = DashboardBanner::query()
+                ->when($ignoreBannerId !== null, fn ($query) => $query->whereKeyNot($ignoreBannerId))
+                ->where('is_active', true)
+                ->where($notEnded)
+                ->whereHas('targets', function ($query) use ($audience): void {
+                    $query->where('audience', $audience);
+                })
+                ->count();
+
+            if ($activeAudienceCount >= 5) {
+                throw new DashboardBannerException(
+                    "Maksimal 5 banner aktif untuk audiens {$audience}."
+                );
+            }
+        }
+    }
+
+    /**
+     * Hapus file media banner satu per satu dan catat kegagalan agar tidak
+     * diam-diam meninggalkan file yatim.
+     *
+     * @param  array<int, string>  $paths
+     */
+    private function deleteMediaPaths(array $paths): void
+    {
+        $disk = Storage::disk('local');
+
+        foreach ($paths as $path) {
+            try {
+                if ($disk->delete((string) $path)) {
+                    continue;
+                }
+
+                Log::warning('File media banner gagal dihapus.', [
+                    'path' => (string) $path,
+                ]);
+            } catch (Throwable $exception) {
+                Log::warning('File media banner gagal dihapus.', [
+                    'path' => (string) $path,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
     }
 }

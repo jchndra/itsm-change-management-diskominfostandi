@@ -276,6 +276,15 @@ class ListChangeRequests extends Component
 
             $stats = [
                 'assigned' => (clone $baseQuery)->count(),
+                'pending' => (clone $baseQuery)
+                    ->where('status', RfcStatus::APPROVED->value)
+                    ->whereHas('releaseTasks', function (Builder $task) use ($user): void {
+                        $task->where('execution_status', 'pending')
+                            ->whereHas('releaseTeamMember', function (Builder $member) use ($user): void {
+                                $member->where('user_id', $user->id)
+                                    ->where('is_active', true);
+                            });
+                    })->count(),
                 'in_progress' => (clone $baseQuery)->where('status', RfcStatus::IN_PROGRESS->value)->count(),
                 'waiting_evaluation' => (clone $baseQuery)->whereIn('status', [
                     RfcStatus::IMPLEMENTED->value,
