@@ -3,6 +3,7 @@
 use App\Enums\DecisionStatus;
 use App\Enums\RfcStatus;
 use App\Exceptions\RfcDispositionException;
+use App\Livewire\ChangeRequests\ReviewByChangeManager;
 use App\Livewire\ChangeRequests\ShowChangeRequest;
 use App\Livewire\Disposition\Assign;
 use App\Livewire\Disposition\Index;
@@ -70,6 +71,29 @@ function dispositionRfc(User $requester, array $attributes = []): ChangeRequest
         'created_by_id' => $requester->id,
         'status' => RfcStatus::APPROVED->value,
     ], $attributes));
+}
+
+/**
+ * @param  array<string, mixed>  $attributes
+ */
+function dispositionTask(
+    User $manager,
+    User $requester,
+    ReleaseTeamMember $member,
+    array $attributes = [],
+): ReleaseTask {
+    $rfc = dispositionRfc($requester);
+
+    return ReleaseTask::factory()
+        ->forRfc($rfc)
+        ->assignedTo($member)
+        ->create(array_merge([
+            'assigned_by_id' => $manager->id,
+            'execution_status' => 'in_progress',
+            'scheduled_start' => now()->subDay(),
+            'scheduled_end' => now()->addDay(),
+            'executed_at' => null,
+        ], $attributes));
 }
 
 function dispositionApprovedDecision(ChangeRequest $rfc, User $recorder, ?Carbon $date = null): Decision
@@ -171,13 +195,13 @@ it('menolak request Livewire lanjutan ketika pengguna kehilangan hak', function 
     $assign = Livewire::test(Assign::class, ['rfc' => $rfc])->assertOk();
 
     $this->actingAs($requester);
-    $index->call('setTab', 'assigned')->assertForbidden();
+    $index->call('filterByStatus', 'pending')->assertForbidden();
 
     $this->actingAs($admin);
     $assign->refresh()->assertForbidden();
 });
 
-it('hanya menampilkan RFC approved tanpa tugas pada tab Menunggu Disposisi', function () {
+it('menampilkan hanya RFC yang sudah didisposisikan dan menempatkan RFC approved tanpa tugas di banner', function () {
     $manager = dispositionUser(['Change Manager']);
     $requester = dispositionUser(['Pemohon']);
     $opd = Opd::factory()->create(['name' => 'Dinas Pengujian Disposisi']);
@@ -195,6 +219,7 @@ it('hanya menampilkan RFC approved tanpa tugas pada tab Menunggu Disposisi', fun
     $alreadyAssigned = dispositionRfc($requester, ['title' => 'RFC Sudah Disposisi Unik']);
     ReleaseTask::factory()->forRfc($alreadyAssigned)->assignedTo($member)->create([
         'assigned_by_id' => $manager->id,
+        'created_at' => Carbon::parse('2026-10-20 09:00:00'),
     ]);
 
     $draft = dispositionRfc($requester, [
@@ -210,27 +235,22 @@ it('hanya menampilkan RFC approved tanpa tugas pada tab Menunggu Disposisi', fun
 
     $this->actingAs($manager);
 
-    $component = Livewire::test(Index::class)
+    Livewire::test(Index::class)
         ->assertOk()
-        ->assertSee($waiting->title)
+        ->assertSee($alreadyAssigned->title)
         ->assertSee('Dinas Pengujian Disposisi')
-        ->assertSee('Darurat (Emergency)')
+        ->assertSee('Anggota Penerima')
         ->assertSee('20 Okt 2026')
-        ->assertDontSee($alreadyAssigned->title)
+        ->assertSee($waiting->title)
+        ->assertSee('1 RFC disetujui tetapi belum didisposisikan')
         ->assertDontSee($draft->title)
         ->assertDontSee($submitted->title)
         ->assertDontSee($deleted->title)
-        ->assertViewHas('waitingCount', 1)
-        ->assertViewHas('assignedCount', 1);
-
-    $component->assertViewHas('waitingRfcs', function ($paginator) use ($waiting): bool {
-        return collect($paginator->items())->pluck('id')->all() === [$waiting->id];
-    });
-
-    $component->call('setTab', 'assigned')
-        ->assertSee($alreadyAssigned->title)
-        ->assertSee('Anggota Penerima')
-        ->assertDontSee($waiting->title);
+        ->assertViewHas('unassignedCount', 1)
+        ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 1)
+        ->assertViewHas('tasks', function ($paginator) use ($alreadyAssigned): bool {
+            return collect($paginator->items())->pluck('change_request_id')->all() === [$alreadyAssigned->id];
+        });
 });
 
 it('menyaring daftar disposisi berdasarkan pemohon dan penerima', function () {
@@ -241,12 +261,17 @@ it('menyaring daftar disposisi berdasarkan pemohon dan penerima', function () {
     $target = dispositionRfc($budi, ['title' => 'RFC Target Saringan Disposisi']);
     $other = dispositionRfc($siti, ['title' => 'RFC Lain Saringan Disposisi']);
 
+    $targetMember = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Penerima Target Saringan']));
+    $otherMember = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Penerima Lain Saringan']));
     $recipientUser = dispositionUser(['Tim Rilis'], ['name' => 'Penerima Saringan Unik']);
     $member = dispositionMember($recipientUser);
     $assigned = dispositionRfc($siti, ['title' => 'RFC Penerima Saringan Disposisi']);
-    ReleaseTask::factory()->forRfc($assigned)->assignedTo($member)->create([
-        'assigned_by_id' => $manager->id,
-    ]);
+
+    foreach ([[$target, $targetMember], [$other, $otherMember], [$assigned, $member]] as [$rfc, $recipient]) {
+        ReleaseTask::factory()->forRfc($rfc)->assignedTo($recipient)->create([
+            'assigned_by_id' => $manager->id,
+        ]);
+    }
 
     $this->actingAs($manager);
 
@@ -254,21 +279,21 @@ it('menyaring daftar disposisi berdasarkan pemohon dan penerima', function () {
         ->set('search', 'Budi Pemohon Saringan')
         ->assertSee($target->title)
         ->assertDontSee($other->title)
-        ->assertViewHas('waitingCount', 2)
-        ->assertViewHas('waitingRfcs', fn ($paginator): bool => collect($paginator->items())->pluck('id')->all() === [$target->id]);
+        ->assertDontSee($assigned->title)
+        ->assertViewHas('tasks', fn ($paginator): bool => collect($paginator->items())->pluck('change_request_id')->all() === [$target->id]);
 
     Livewire::test(Index::class)
-        ->call('setTab', 'assigned')
         ->set('search', 'Penerima Saringan Unik')
         ->assertSee($assigned->title)
-        ->assertViewHas('assignedCount', 1);
+        ->assertDontSee($target->title)
+        ->assertDontSee($other->title)
+        ->assertViewHas('tasks', fn ($paginator): bool => collect($paginator->items())->pluck('change_request_id')->all() === [$assigned->id]);
 });
 
 it('menampilkan keadaan kosong saat pencarian disposisi tidak menemukan hasil', function () {
     $manager = dispositionUser(['Change Manager']);
     $pemohon = dispositionUser(['Pemohon']);
 
-    $waiting = dispositionRfc($pemohon, ['title' => 'RFC Menunggu Saringan Kosong']);
     $assigned = dispositionRfc($pemohon, ['title' => 'RFC Didisposisi Saringan Kosong']);
     $member = dispositionMember(dispositionUser(['Tim Rilis']));
     ReleaseTask::factory()->forRfc($assigned)->assignedTo($member)->create([
@@ -279,8 +304,8 @@ it('menampilkan keadaan kosong saat pencarian disposisi tidak menemukan hasil', 
 
     Livewire::test(Index::class)
         ->set('search', 'kata-kunci-tanpa-hasil-disposisi')
-        ->assertSee('Tidak ada hasil untuk pencarian ini')
-        ->assertDontSee($waiting->title)
+        ->assertSee('Tidak ada hasil sesuai filter')
+        ->assertDontSee('Belum ada RFC yang didisposisikan')
         ->assertDontSee($assigned->title);
 });
 
@@ -305,7 +330,7 @@ it('menyimpan disposisi untuk penerima yang dipilih tanpa mengubah status RFC', 
         ->set('confirmed', true)
         ->call('assign')
         ->assertHasNoErrors()
-        ->assertRedirect(route('disposition.index', ['tab' => 'assigned']))
+        ->assertRedirect(route('disposition.index'))
         ->assertSessionHas('success');
 
     expect($rfc->fresh()->status)->toBe(RfcStatus::APPROVED->value)
@@ -346,10 +371,9 @@ it('menyimpan disposisi untuk penerima yang dipilih tanpa mengubah status RFC', 
         ->and($otherRequester->notifications()->count())->toBe(0);
 
     Livewire::test(Index::class)
-        ->assertViewHas('waitingCount', 0)
-        ->assertViewHas('assignedCount', 1);
+        ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 1 && $summary['pending'] === 1);
 
-    $this->get(route('disposition.index', ['tab' => 'assigned']))
+    $this->get(route('disposition.index'))
         ->assertOk()
         ->assertSee($rfc->title);
 });
@@ -660,7 +684,7 @@ it('tetap merender notifikasi disposisi baru dan notifikasi lama tanpa error', f
         ->assertSee($legacyMessage);
 });
 
-it('menata menu Disposisi RFC setelah Daftar RFC dan hanya menandai satu menu aktif', function () {
+it('menata menu Ringkasan Disposisi setelah Daftar RFC dan hanya menandai satu menu aktif', function () {
     $manager = dispositionUser(['Change Manager']);
     $admin = dispositionUser(['Super Admin']);
     $requester = dispositionUser(['Pemohon']);
@@ -670,7 +694,7 @@ it('menata menu Disposisi RFC setelah Daftar RFC dan hanya menandai satu menu ak
     $this->actingAs($manager)
         ->get(route('notifications.index'))
         ->assertOk()
-        ->assertSee('Disposisi RFC')
+        ->assertSee('Ringkasan Disposisi')
         ->assertSee(route('disposition.index'));
 
     $sidebar = dispositionSidebarHtml(
@@ -680,7 +704,7 @@ it('menata menu Disposisi RFC setelah Daftar RFC dan hanya menandai satu menu ak
     $positions = [
         strpos($sidebar, 'Dashboard'),
         strpos($sidebar, 'Daftar RFC'),
-        strpos($sidebar, 'Disposisi RFC'),
+        strpos($sidebar, 'Ringkasan Disposisi'),
         strpos($sidebar, 'Riwayat Penghapusan'),
         strpos($sidebar, 'Profil'),
     ];
@@ -696,7 +720,7 @@ it('menata menu Disposisi RFC setelah Daftar RFC dan hanya menandai satu menu ak
             $this->actingAs($user)->get(route('notifications.index'))->assertOk()->getContent()
         );
 
-        expect($hiddenSidebar)->not->toContain('Disposisi RFC');
+        expect($hiddenSidebar)->not->toContain('Ringkasan Disposisi');
     }
 
     $this->actingAs($manager);
@@ -759,4 +783,557 @@ it('membuat role Tim Rilis dengan izin yang benar tanpa rfc.view_all dan tidak m
     expect($after)->toBe($before)
         ->and(Role::findByName('Change Manager')->hasPermissionTo('rfc.assign_release'))->toBeTrue()
         ->and(Role::findByName('Change Manager')->hasPermissionTo('rfc.view_assigned'))->toBeFalse();
+});
+
+it('mengurutkan penerima berdasarkan beban aktif dan menandai satu anggota disarankan tanpa memilih otomatis', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $targetRfc = dispositionRfc($requester);
+
+    $lightA = dispositionMember(
+        dispositionUser(['Tim Rilis'], ['name' => 'Beban Ringan A']),
+        ['name' => 'Beban Ringan A'],
+    );
+    $lightB = dispositionMember(
+        dispositionUser(['Tim Rilis'], ['name' => 'Beban Ringan B']),
+        ['name' => 'Beban Ringan B'],
+    );
+    $medium = dispositionMember(
+        dispositionUser(['Tim Rilis'], ['name' => 'Beban Sedang']),
+        ['name' => 'Beban Sedang'],
+    );
+    $heavy = dispositionMember(
+        dispositionUser(['Tim Rilis'], ['name' => 'Beban Berat']),
+        ['name' => 'Beban Berat'],
+    );
+
+    dispositionTask($manager, $requester, $heavy, ['scheduled_end' => now()->subDay()]);
+    dispositionTask($manager, $requester, $heavy);
+    dispositionTask($manager, $requester, $heavy);
+    dispositionTask($manager, $requester, $medium);
+    dispositionTask($manager, $requester, $medium);
+
+    $this->actingAs($manager);
+
+    Livewire::test(Assign::class, ['rfc' => $targetRfc])
+        ->assertSet('selectedMemberId', null)
+        ->assertViewHas('eligibleMembers', fn ($members): bool => $members->pluck('id')->all() === [
+            $lightA->id,
+            $lightB->id,
+            $medium->id,
+            $heavy->id,
+        ])
+        ->assertViewHas('suggestedMemberId', $lightA->id)
+        ->assertSee('aktif 0 · terlambat 0')
+        ->assertSee('Disarankan')
+        ->set('selectedMemberId', $heavy->id)
+        ->assertSet('selectedMemberId', $heavy->id)
+        ->assertSee('Beban saat ini:')
+        ->assertSee('3 tugas aktif')
+        ->assertSee('1 terlambat');
+});
+
+it('tidak menyarankan anggota saat semua penerima memiliki tugas terlambat', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $targetRfc = dispositionRfc($requester);
+    $first = dispositionMember(
+        dispositionUser(['Tim Rilis'], ['name' => 'Anggota Terlambat A']),
+        ['name' => 'Anggota Terlambat A'],
+    );
+    $second = dispositionMember(
+        dispositionUser(['Tim Rilis'], ['name' => 'Anggota Terlambat B']),
+        ['name' => 'Anggota Terlambat B'],
+    );
+
+    dispositionTask($manager, $requester, $first, ['scheduled_end' => now()->subDay()]);
+    dispositionTask($manager, $requester, $second, ['scheduled_end' => now()->subDay()]);
+
+    $this->actingAs($manager);
+
+    Livewire::test(Assign::class, ['rfc' => $targetRfc])
+        ->assertSet('selectedMemberId', null)
+        ->assertViewHas('suggestedMemberId', null)
+        ->assertDontSee('Disarankan');
+});
+
+it('menjaga jumlah query halaman disposisi tetap sama saat jumlah anggota bertambah', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $targetRfc = dispositionRfc($requester);
+    $firstMember = dispositionMember(
+        dispositionUser(['Tim Rilis'], ['name' => 'Anggota Awal']),
+        ['name' => 'Anggota Awal'],
+    );
+    dispositionTask($manager, $requester, $firstMember);
+
+    $this->actingAs($manager);
+    $this->get(route('disposition.assign', $targetRfc))->assertOk();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get(route('disposition.assign', $targetRfc))->assertOk();
+    $queriesWithOneMember = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    foreach (range(1, 5) as $index) {
+        $member = dispositionMember(
+            dispositionUser(['Tim Rilis'], ['name' => 'Anggota Tambahan '.$index]),
+            ['name' => 'Anggota Tambahan '.$index],
+        );
+        dispositionTask($manager, $requester, $member);
+        dispositionTask($manager, $requester, $member, ['scheduled_end' => now()->subDay()]);
+    }
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get(route('disposition.assign', $targetRfc))->assertOk();
+    $queriesWithSixMembers = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    expect($queriesWithSixMembers)->toBe($queriesWithOneMember);
+});
+
+it('membatasi daftar banner maksimal lima RFC dan menyembunyikannya saat tidak ada RFC menunggu', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+
+    foreach (range(1, 6) as $index) {
+        dispositionRfc($requester, ['title' => 'RFC Banner Menunggu '.$index]);
+    }
+
+    $this->actingAs($manager);
+
+    Livewire::test(Index::class)
+        ->assertSee('6 RFC disetujui tetapi belum didisposisikan')
+        ->assertViewHas('unassignedCount', 6)
+        ->assertViewHas('unassignedRfcs', fn ($rfcs): bool => $rfcs->count() === 5);
+
+    ChangeRequest::query()->where('status', RfcStatus::APPROVED->value)->delete();
+
+    $assigned = dispositionRfc($requester, ['title' => 'RFC Sudah Didisposisikan Banner']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+    ReleaseTask::factory()->forRfc($assigned)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+    ]);
+
+    $this->actingAs($manager);
+
+    Livewire::test(Index::class)
+        ->assertDontSee('disetujui tetapi belum didisposisikan')
+        ->assertViewHas('unassignedCount', 0);
+});
+
+it('menghitung kartu ringkasan sesuai periode dan mengabaikan periode tidak valid', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    $tasks = [
+        ['pending', Carbon::parse('2026-12-22 08:00:00')],
+        ['in_progress', Carbon::parse('2026-12-20 08:00:00')],
+        ['successful', Carbon::parse('2026-12-12 08:00:00')],
+        ['rolled_back', Carbon::parse('2026-12-02 08:00:00')],
+        ['pending', Carbon::parse('2026-11-30 08:00:00')],
+        ['successful', Carbon::parse('2026-11-10 08:00:00')],
+        ['rolled_back', Carbon::parse('2026-08-01 08:00:00')],
+    ];
+
+    foreach ($tasks as $index => [$status, $createdAt]) {
+        $rfc = dispositionRfc($requester, ['title' => 'RFC Ringkasan '.$index]);
+
+        ReleaseTask::factory()->forRfc($rfc)->assignedTo($member)->create([
+            'assigned_by_id' => $manager->id,
+            'execution_status' => $status,
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+    }
+
+    $this->actingAs($manager);
+
+    Livewire::test(Index::class)
+        ->assertSee('Periode: Semua waktu')
+        ->assertViewHas('summary', fn (array $summary): bool => $summary === [
+            'total' => 7,
+            'pending' => 2,
+            'in_progress' => 1,
+            'successful' => 2,
+            'rolled_back' => 2,
+        ])
+        ->set('period', '7')
+        ->assertSee('Periode: 7 hari terakhir')
+        ->assertSee('Tugas berhasil pada periode ini')
+        ->assertViewHas('summary', fn (array $summary): bool => $summary === [
+            'total' => 2,
+            'pending' => 1,
+            'in_progress' => 1,
+            'successful' => 0,
+            'rolled_back' => 0,
+        ])
+        ->set('period', '30')
+        ->assertSee('Periode: 30 hari terakhir')
+        ->assertSee('Termasuk 1 rollback pada periode ini')
+        ->assertViewHas('summary', fn (array $summary): bool => $summary === [
+            'total' => 5,
+            'pending' => 2,
+            'in_progress' => 1,
+            'successful' => 1,
+            'rolled_back' => 1,
+        ])
+        ->set('period', '90')
+        ->assertViewHas('summary', fn (array $summary): bool => $summary === [
+            'total' => 6,
+            'pending' => 2,
+            'in_progress' => 1,
+            'successful' => 2,
+            'rolled_back' => 1,
+        ])
+        ->set('period', 'this_month')
+        ->assertSee('Periode: Bulan ini')
+        ->assertViewHas('summary', fn (array $summary): bool => $summary === [
+            'total' => 4,
+            'pending' => 1,
+            'in_progress' => 1,
+            'successful' => 1,
+            'rolled_back' => 1,
+        ])
+        ->set('period', 'tidak-valid')
+        ->assertSee('Periode: Semua waktu')
+        ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 7);
+});
+
+it('memfilter tabel berdasarkan status, penerima, periode, urutan, dan pencarian', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon'], ['name' => 'Pemohon Filter Unik']);
+    $memberA = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Penerima Filter A']));
+    $memberB = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Penerima Filter B']));
+
+    $pendingA = dispositionRfc($requester, ['title' => 'RFC Filter Pending A']);
+    $progressB = dispositionRfc($requester, ['title' => 'RFC Filter Progress B']);
+    $successA = dispositionRfc($requester, ['title' => 'RFC Filter Success A']);
+    $cancelB = dispositionRfc($requester, ['title' => 'RFC Filter Cancel B']);
+
+    $fixtures = [
+        [$pendingA, $memberA, 'pending', Carbon::parse('2026-12-21 08:00:00')],
+        [$progressB, $memberB, 'in_progress', Carbon::parse('2026-12-12 08:00:00')],
+        [$successA, $memberA, 'successful', Carbon::parse('2026-09-01 08:00:00')],
+        [$cancelB, $memberB, 'cancelled', Carbon::parse('2026-12-20 08:00:00')],
+    ];
+
+    foreach ($fixtures as [$rfc, $member, $status, $createdAt]) {
+        ReleaseTask::factory()->forRfc($rfc)->assignedTo($member)->create([
+            'assigned_by_id' => $manager->id,
+            'execution_status' => $status,
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+    }
+
+    $taskIdsFor = fn (string $property, string $value): array => collect(
+        Livewire::test(Index::class)->set($property, $value)->viewData('tasks')->items()
+    )->pluck('change_request_id')->all();
+
+    $this->actingAs($manager);
+
+    expect($taskIdsFor('status', 'in_progress'))->toBe([$progressB->id])
+        ->and($taskIdsFor('status', 'tidak-valid'))->toBe([
+            $pendingA->id,
+            $cancelB->id,
+            $progressB->id,
+            $successA->id,
+        ])
+        ->and($taskIdsFor('recipient', (string) $memberA->id))->toBe([$pendingA->id, $successA->id])
+        ->and($taskIdsFor('recipient', '999999'))->toBe([
+            $pendingA->id,
+            $cancelB->id,
+            $progressB->id,
+            $successA->id,
+        ])
+        ->and($taskIdsFor('period', '7'))->toBe([$pendingA->id, $cancelB->id])
+        ->and($taskIdsFor('period', 'tidak-valid'))->toBe([
+            $pendingA->id,
+            $cancelB->id,
+            $progressB->id,
+            $successA->id,
+        ])
+        ->and($taskIdsFor('sort', 'oldest'))->toBe([
+            $successA->id,
+            $progressB->id,
+            $cancelB->id,
+            $pendingA->id,
+        ])
+        ->and($taskIdsFor('sort', 'tidak-valid'))->toBe([
+            $pendingA->id,
+            $cancelB->id,
+            $progressB->id,
+            $successA->id,
+        ])
+        ->and($taskIdsFor('search', $pendingA->rfc_number))->toBe([$pendingA->id])
+        ->and($taskIdsFor('search', 'Filter Progress'))->toBe([$progressB->id])
+        ->and($taskIdsFor('search', 'Pemohon Filter Unik'))->toBe([
+            $pendingA->id,
+            $cancelB->id,
+            $progressB->id,
+            $successA->id,
+        ]);
+
+    Livewire::test(Index::class)
+        ->call('filterByStatus', 'pending')
+        ->assertSet('status', 'pending')
+        ->assertViewHas('tasks', fn ($paginator): bool => collect($paginator->items())->pluck('change_request_id')->all() === [$pendingA->id]);
+
+    Livewire::test(Index::class)
+        ->set('search', 'Filter Pending')
+        ->set('status', 'pending')
+        ->set('recipient', (string) $memberA->id)
+        ->set('period', '7')
+        ->set('sort', 'oldest')
+        ->call('resetFilters')
+        ->assertSet('search', '')
+        ->assertSet('status', '')
+        ->assertSet('recipient', '')
+        ->assertSet('period', 'all')
+        ->assertSet('sort', 'newest')
+        ->assertViewHas('tasks', fn ($paginator): bool => collect($paginator->items())->pluck('change_request_id')->all() === [
+            $pendingA->id,
+            $cancelB->id,
+            $progressB->id,
+            $successA->id,
+        ]);
+});
+
+it('mencari karakter persen dan garis bawah secara literal', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    $literalPercent = dispositionRfc($requester, ['title' => 'Kapasitas 100% Aman']);
+    $nonLiteralPercent = dispositionRfc($requester, ['title' => 'Kapasitas 1000 Aman']);
+    $literalUnderscore = dispositionRfc($requester, ['title' => 'Server_Alpha Stabil']);
+    $nonLiteralUnderscore = dispositionRfc($requester, ['title' => 'ServerXAlpha Stabil']);
+
+    foreach ([$literalPercent, $nonLiteralPercent, $literalUnderscore, $nonLiteralUnderscore] as $rfc) {
+        ReleaseTask::factory()->forRfc($rfc)->assignedTo($member)->create([
+            'assigned_by_id' => $manager->id,
+        ]);
+    }
+
+    $this->actingAs($manager);
+
+    Livewire::test(Index::class)
+        ->set('search', '100%')
+        ->assertSee($literalPercent->title)
+        ->assertDontSee($nonLiteralPercent->title)
+        ->assertDontSee($literalUnderscore->title)
+        ->assertDontSee($nonLiteralUnderscore->title);
+
+    Livewire::test(Index::class)
+        ->set('search', 'Server_Alpha')
+        ->assertSee($literalUnderscore->title)
+        ->assertDontSee($nonLiteralUnderscore->title)
+        ->assertDontSee($literalPercent->title)
+        ->assertDontSee($nonLiteralPercent->title);
+});
+
+it('menampilkan penanda menunggu, terlambat, dan estimasi pada tabel disposisi', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    $pendingRfc = dispositionRfc($requester, ['title' => 'RFC Penanda Menunggu']);
+    $pendingTask = ReleaseTask::factory()->forRfc($pendingRfc)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+        'execution_status' => 'pending',
+        'scheduled_end' => null,
+        'estimated_days' => 4,
+        'created_at' => Carbon::parse('2026-12-19 08:00:00'),
+        'updated_at' => Carbon::parse('2026-12-19 08:00:00'),
+    ]);
+
+    $overdueRfc = dispositionRfc($requester, ['title' => 'RFC Penanda Terlambat']);
+    $overdueTask = ReleaseTask::factory()->forRfc($overdueRfc)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+        'execution_status' => 'in_progress',
+        'scheduled_end' => Carbon::parse('2026-12-21 08:00:00'),
+        'created_at' => Carbon::parse('2026-12-17 08:00:00'),
+        'updated_at' => Carbon::parse('2026-12-17 08:00:00'),
+    ]);
+
+    $futureRfc = dispositionRfc($requester, ['title' => 'RFC Penanda Belum Terlambat']);
+    $futureTask = ReleaseTask::factory()->forRfc($futureRfc)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+        'execution_status' => 'in_progress',
+        'scheduled_end' => Carbon::parse('2026-12-25 08:00:00'),
+        'created_at' => Carbon::parse('2026-12-18 08:00:00'),
+        'updated_at' => Carbon::parse('2026-12-18 08:00:00'),
+    ]);
+
+    $this->actingAs($manager);
+
+    Livewire::test(Index::class)
+        ->assertSee('Menunggu 3 hari')
+        ->assertSee('Terlambat')
+        ->assertSee('4 hari')
+        ->assertViewHas('tasks', function ($paginator) use ($pendingTask, $overdueTask, $futureTask): bool {
+            $tasks = collect($paginator->items())->keyBy('id');
+
+            return $tasks[$pendingTask->id]->is_overdue === false
+                && $tasks[$overdueTask->id]->is_overdue === true
+                && $tasks[$futureTask->id]->is_overdue === false;
+        });
+});
+
+it('mengabaikan parameter tab lama tanpa error', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+    $rfc = dispositionRfc($requester, ['title' => 'RFC Parameter Tab Lama']);
+
+    ReleaseTask::factory()->forRfc($rfc)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+    ]);
+
+    $this->actingAs($manager);
+
+    $this->get(route('disposition.index', ['tab' => 'assigned']))
+        ->assertOk()
+        ->assertSee($rfc->title);
+
+    $this->get(route('disposition.index', ['tab' => 'waiting']))
+        ->assertOk()
+        ->assertSee($rfc->title);
+
+    Livewire::withQueryParams(['tab' => 'assigned'])
+        ->test(Index::class)
+        ->assertOk()
+        ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 1);
+});
+
+it('mengecualikan RFC terhapus dari tabel, kartu ringkasan, dan banner', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    $active = dispositionRfc($requester, ['title' => 'RFC Aktif Tampil']);
+    ReleaseTask::factory()->forRfc($active)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+    ]);
+
+    $deletedAssigned = dispositionRfc($requester, ['title' => 'RFC Terhapus Sembunyi']);
+    ReleaseTask::factory()->forRfc($deletedAssigned)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+    ]);
+    $deletedAssigned->delete();
+
+    $deletedWaiting = dispositionRfc($requester, ['title' => 'RFC Menunggu Terhapus']);
+    $deletedWaiting->delete();
+
+    $this->actingAs($manager);
+
+    Livewire::test(Index::class)
+        ->assertSee($active->title)
+        ->assertDontSee($deletedAssigned->title)
+        ->assertDontSee($deletedWaiting->title)
+        ->assertDontSee('disetujui tetapi belum didisposisikan')
+        ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 1)
+        ->assertViewHas('unassignedCount', 0);
+});
+
+it('menampilkan beban penerima, mengurutkan dari beban paling ringan, dan menandai satu disarankan di tinjauan', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $targetRfc = dispositionRfc($requester, ['status' => RfcStatus::TICKET_CREATED->value]);
+
+    $lightA = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Beban Ringan A']), ['name' => 'Beban Ringan A']);
+    $lightB = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Beban Ringan B']), ['name' => 'Beban Ringan B']);
+    $medium = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Beban Sedang']), ['name' => 'Beban Sedang']);
+    $heavy = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Beban Berat']), ['name' => 'Beban Berat']);
+
+    dispositionTask($manager, $requester, $heavy, ['scheduled_end' => now()->subDay()]);
+    dispositionTask($manager, $requester, $heavy);
+    dispositionTask($manager, $requester, $heavy);
+    dispositionTask($manager, $requester, $medium);
+    dispositionTask($manager, $requester, $medium);
+
+    $this->actingAs($manager);
+
+    $component = Livewire::test(ReviewByChangeManager::class, ['rfc' => $targetRfc])
+        ->set('decisionStatus', DecisionStatus::APPROVED->value)
+        ->assertSet('selectedMemberId', null)
+        ->assertViewHas('eligibleMembers', fn ($members): bool => $members->pluck('id')->all() === [
+            $lightA->id,
+            $lightB->id,
+            $medium->id,
+            $heavy->id,
+        ])
+        ->assertViewHas('suggestedMemberId', $lightA->id)
+        ->assertSee('aktif 0 · terlambat 0')
+        ->assertSee('aktif 2 · terlambat 0')
+        ->assertSee('aktif 3 · terlambat 1')
+        ->assertSee('Disarankan');
+
+    expect(substr_count($component->html(), 'Disarankan'))->toBe(1);
+
+    $component
+        ->set('selectedMemberId', $heavy->id)
+        ->assertSet('selectedMemberId', $heavy->id);
+});
+
+it('tidak menandai anggota disarankan di tinjauan bila semua penerima memiliki tugas terlambat', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $targetRfc = dispositionRfc($requester, ['status' => RfcStatus::TICKET_CREATED->value]);
+    $first = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Anggota Terlambat A']), ['name' => 'Anggota Terlambat A']);
+    $second = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Anggota Terlambat B']), ['name' => 'Anggota Terlambat B']);
+
+    dispositionTask($manager, $requester, $first, ['scheduled_end' => now()->subDay()]);
+    dispositionTask($manager, $requester, $second, ['scheduled_end' => now()->subDay()]);
+
+    $this->actingAs($manager);
+
+    Livewire::test(ReviewByChangeManager::class, ['rfc' => $targetRfc])
+        ->set('decisionStatus', DecisionStatus::APPROVED->value)
+        ->assertSet('selectedMemberId', null)
+        ->assertViewHas('suggestedMemberId', null)
+        ->assertDontSee('Disarankan');
+});
+
+it('menjaga jumlah query halaman tinjauan tetap sama saat jumlah anggota bertambah', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $targetRfc = dispositionRfc($requester, ['status' => RfcStatus::TICKET_CREATED->value]);
+    $firstMember = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Anggota Review Awal']), ['name' => 'Anggota Review Awal']);
+    dispositionTask($manager, $requester, $firstMember);
+
+    $this->actingAs($manager);
+    $this->get(route('change-requests.cm-review', $targetRfc))->assertOk();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get(route('change-requests.cm-review', $targetRfc))->assertOk();
+    $queriesWithOneMember = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    foreach (range(1, 5) as $index) {
+        $member = dispositionMember(
+            dispositionUser(['Tim Rilis'], ['name' => 'Anggota Review Tambahan '.$index]),
+            ['name' => 'Anggota Review Tambahan '.$index],
+        );
+        dispositionTask($manager, $requester, $member);
+    }
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get(route('change-requests.cm-review', $targetRfc))->assertOk();
+    $queriesWithSixMembers = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    expect($queriesWithSixMembers)->toBe($queriesWithOneMember);
 });

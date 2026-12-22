@@ -494,6 +494,34 @@ test('migrasi memindahkan pengguna dan aplikasi dari OPD sample ke DISKOMINFOSTA
         ->and($perencanaan->fresh())->not->toBeNull();
 });
 
+test('migrasi menghapus OPD sample dan memindahkan sisa referensi ke DISKOMINFOSTANDI', function () {
+    $target = Opd::factory()->create([
+        'code' => 'DISKOMINFOSTANDI',
+        'name' => 'Dinas Komunikasi, Informatika, Statistik dan Persandian',
+        'category' => OpdCategory::DINAS,
+    ]);
+    $pelayanan = Opd::factory()->create(['code' => 'PD01', 'name' => 'Dinas Pelayanan Sample']);
+    $perencanaan = Opd::factory()->create(['code' => 'PD02', 'name' => 'Dinas Perencanaan Sample']);
+
+    $userPelayanan = User::factory()->create(['opd_id' => $pelayanan->id]);
+    $userPerencanaan = User::factory()->create(['opd_id' => $perencanaan->id]);
+    $appPelayanan = Application::factory()->create(['opd_id' => $pelayanan->id]);
+    $appPerencanaan = Application::factory()->create(['opd_id' => $perencanaan->id]);
+
+    $migration = require database_path(
+        'migrations/2026_12_21_232931_delete_sample_opds.php'
+    );
+    $migration->up();
+
+    expect($userPelayanan->fresh()->opd_id)->toBe($target->id)
+        ->and($userPerencanaan->fresh()->opd_id)->toBe($target->id)
+        ->and($appPelayanan->fresh()->opd_id)->toBe($target->id)
+        ->and($appPerencanaan->fresh()->opd_id)->toBe($target->id)
+        ->and(Opd::query()->whereKey($pelayanan->id)->exists())->toBeFalse()
+        ->and(Opd::query()->whereKey($perencanaan->id)->exists())->toBeFalse()
+        ->and(Opd::query()->whereKey($target->id)->exists())->toBeTrue();
+});
+
 test('dropdown OPD dikelompokkan per kategori dengan Lainnya di bawah', function () {
     Opd::factory()->create(['name' => 'OPD Tanpa Kategori', 'category' => null, 'is_active' => true]);
     Opd::factory()->create(['name' => 'Kecamatan Uji', 'category' => OpdCategory::KECAMATAN, 'is_active' => true]);

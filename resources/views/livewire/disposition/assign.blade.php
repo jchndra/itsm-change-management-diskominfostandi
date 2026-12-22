@@ -186,19 +186,42 @@
                     dengan role Tim Rilis.
                 </div>
             @else
+                @php
+                    $selectedLoad = $selectedMemberId !== null
+                        ? ($memberLoads[(int) $selectedMemberId] ?? null)
+                        : null;
+                @endphp
                 <div>
                     <label for="selectedMemberId" class="mb-1.5 block text-sm font-semibold text-slate-700">
                         Anggota Tim Rilis <span class="text-rose-500">*</span>
                     </label>
-                    <select id="selectedMemberId" wire:model="selectedMemberId"
+                    <select id="selectedMemberId" wire:model.live="selectedMemberId"
                         class="w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100 {{ $errors->has('selectedMemberId') ? 'border-rose-400' : 'border-slate-200' }}">
                         <option value="">— Pilih anggota Tim Rilis —</option>
                         @foreach ($eligibleMembers as $member)
+                            @php
+                                $load = $memberLoads[(int) $member->id] ?? ['active' => 0, 'late' => 0];
+                            @endphp
                             <option value="{{ $member->id }}">
-                                {{ $member->name }} ({{ $member->user?->email }})
+                                {{ $member->name }} ({{ $member->user?->email }}) · aktif {{ $load['active'] }} · terlambat {{ $load['late'] }}@if ((int) $suggestedMemberId === (int) $member->id) · Disarankan @endif
                             </option>
                         @endforeach
                     </select>
+                    @if ($selectedLoad !== null)
+                        <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs text-slate-600">
+                            <span>Beban saat ini:</span>
+                            <span class="font-semibold text-slate-800">{{ $selectedLoad['active'] }} tugas aktif</span>
+                            <span aria-hidden="true">·</span>
+                            <span class="font-semibold {{ $selectedLoad['late'] > 0 ? 'text-rose-700' : 'text-slate-800' }}">
+                                {{ $selectedLoad['late'] }} terlambat
+                            </span>
+                            @if ((int) $suggestedMemberId === (int) $selectedMemberId)
+                                <span class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                    Disarankan
+                                </span>
+                            @endif
+                        </div>
+                    @endif
                     @error('selectedMemberId')
                         <p class="mt-1.5 text-xs font-medium text-rose-600">{{ $message }}</p>
                     @enderror

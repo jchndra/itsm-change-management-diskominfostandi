@@ -8,6 +8,7 @@ use App\Exceptions\RfcDispositionException;
 use App\Models\ChangeRequest;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
+use App\Services\ReleaseTeamMonitoringService;
 use App\Services\RfcChangeManagerReviewService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
@@ -129,12 +130,18 @@ class ReviewByChangeManager extends Component
         $this->redirectRoute('change-requests.index');
     }
 
-    public function render(): View
+    public function render(ReleaseTeamMonitoringService $monitoringService): View
     {
         $this->authorize('assessRisk', $this->rfc);
 
+        $eligibleMembers = $this->eligibleMembers();
+        $memberLoads = $monitoringService->currentLoadByMember($eligibleMembers->modelKeys());
+        $ranking = $monitoringService->rankMembersByLoad($eligibleMembers, $memberLoads);
+
         return view('livewire.change-requests.review-by-change-manager', [
-            'eligibleMembers' => $this->eligibleMembers(),
+            'eligibleMembers' => $ranking['members'],
+            'memberLoads' => $memberLoads,
+            'suggestedMemberId' => $ranking['suggested_member_id'],
         ])->title('Tinjauan Change Manager - '.$this->rfc->displayIdentifier());
     }
 

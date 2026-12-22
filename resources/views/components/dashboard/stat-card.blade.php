@@ -8,6 +8,9 @@
     'comparisonPolarity' => 'normal',
     'tone' => 'blue',
     'variant' => 'default',
+    'href' => null,
+    'comparisonLabel' => null,
+    'emptyComparisonText' => 'Belum ada data pembanding',
 ])
 
 @php
@@ -58,6 +61,8 @@
     $cardClass = $isCloud
         ? 'group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-sky-100/90 bg-white p-5 shadow-[0_1px_0_rgba(255,255,255,0.95)_inset,0_24px_55px_-38px_rgba(2,132,199,0.55)] transition duration-300 hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-[0_2px_0_rgba(255,255,255,0.95)_inset,0_28px_60px_-36px_rgba(2,132,199,0.65)]'
         : 'group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.45)] transition duration-300 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-[0_2px_4px_rgba(15,23,42,0.04),0_24px_50px_-30px_rgba(15,23,42,0.45)]';
+    $isInteractive = filled($href);
+    $cardClass .= $isInteractive ? ' cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2' : '';
 
     $changeValue = $change === null ? null : (float) $change;
     $percentValue = $percent === null ? null : (float) $percent;
@@ -76,7 +81,11 @@
             : 'bg-rose-50 text-rose-700 ring-rose-100');
 @endphp
 
-<article {{ $attributes->merge(['class' => $cardClass]) }}>
+@if ($isInteractive)
+    <a href="{{ $href }}" {{ $attributes->merge(['class' => $cardClass]) }}>
+@else
+    <article {{ $attributes->merge(['class' => $cardClass]) }}>
+@endif
     @if ($isCloud)
         <span class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400/80 via-cyan-300/70 to-transparent"
             aria-hidden="true"></span>
@@ -138,7 +147,7 @@
                     <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 12h14" />
                     </svg>
-                    Belum ada data pembanding
+                    {{ $emptyComparisonText }}
                 </span>
             @else
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -169,9 +178,13 @@
                             {{ $isStable ? 'stabil' : ($isIncrease ? 'naik' : 'turun') }}
                         </span>
                     </span>
-                    <span class="text-[10px] leading-relaxed text-slate-400">dibanding 30 hari sebelumnya</span>
+                    <span class="text-[10px] leading-relaxed text-slate-400">{{ $comparisonLabel ?? 'dibanding 30 hari sebelumnya' }}</span>
                 </div>
             @endif
         </div>
     @endif
-</article>
+@if ($isInteractive)
+    </a>
+@else
+    </article>
+@endif

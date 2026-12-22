@@ -541,6 +541,14 @@
                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
                     Data aktif
                 </span>
+
+                <a href="{{ route('change-manager.release-team') }}" wire:navigate
+                    class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-blue-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200">
+                    Lihat detail Tim Rilis
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 5 7 7-7 7" />
+                    </svg>
+                </a>
             </x-slot:actions>
 
             <x-dashboard.bar-chart id="distribusi-tim-rilis" title="Jumlah RFC per Tim Rilis"

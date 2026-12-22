@@ -3,12 +3,14 @@
 use App\Http\Controllers\ChangeRequestAttachmentController;
 use App\Http\Controllers\DashboardBannerAttachmentController;
 use App\Http\Controllers\ImplementationEvidenceController;
+use App\Http\Controllers\ReleaseTeamExportController;
 use App\Http\Controllers\RfcDocumentController;
 use App\Http\Controllers\RfcExportController;
 use App\Http\Controllers\RfcResultPdfController;
 use App\Livewire\Auth\Login;
 // use App\Livewire\Auth\Register; // Registrasi mandiri ditutup; komponen tetap disimpan untuk dipakai ulang.
 use App\Livewire\Calendar\ReleaseCalendar;
+use App\Livewire\ChangeManager\ReleaseTeamMonitor;
 use App\Livewire\ChangeRequests\AssessRisk;
 use App\Livewire\ChangeRequests\CreateChangeRequest;
 use App\Livewire\ChangeRequests\DeletionHistory;
@@ -91,6 +93,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/change-manager/dashboard', ChangeManagerDashboard::class)
         ->middleware('can:viewChangeManagerDashboard')
         ->name('change-manager.dashboard');
+
+    Route::get('/change-manager/tim-rilis', ReleaseTeamMonitor::class)
+        ->middleware('can:viewChangeManagerDashboard')
+        ->name('change-manager.release-team');
+
+    Route::get('/change-manager/tim-rilis/export', ReleaseTeamExportController::class)
+        ->middleware('can:viewChangeManagerDashboard')
+        ->name('change-manager.release-team.export');
 
     Route::get('/release-team/dashboard', ReleaseTeamDashboard::class)
         ->middleware('can:rfc.view_assigned')

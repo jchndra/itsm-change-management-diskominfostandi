@@ -274,6 +274,16 @@
                             Dashboard
                         </x-sidebar-link>
 
+                        <x-sidebar-link :href="route('change-manager.release-team')" :active="request()->routeIs('change-manager.release-team')">
+                            <x-slot:icon>
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                        d="M15 19.5v-1.5a3 3 0 0 0-3-3H6.75a3 3 0 0 0-3 3v1.5M9.375 9.75a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.875 9.75v-1.5a3 3 0 0 0-2.25-2.9M14.625 4.02a3 3 0 0 1 0 5.46" />
+                                </svg>
+                            </x-slot:icon>
+                            Pantau Tim Rilis
+                        </x-sidebar-link>
+
                                                 @can('viewAny', \App\Models\DashboardBanner::class)
                             <x-sidebar-link :href="route('dashboard-banners.index')" :active="request()->routeIs('dashboard-banners.*')">
                                 <x-slot:icon>
@@ -314,7 +324,7 @@
                                         d="M6 12 3.27 3.125a59.769 59.769 0 0 1 21.485 9.375 59.769 59.769 0 0 1-21.485 9.375L6 12Zm0 0h8.25" />
                                 </svg>
                             </x-slot:icon>
-                            Disposisi RFC
+                            Ringkasan Disposisi
                         </x-sidebar-link>
                     @endif
                 @elseif (! $canViewSuperAdminDashboard)

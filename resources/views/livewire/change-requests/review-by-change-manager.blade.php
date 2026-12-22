@@ -236,10 +236,20 @@
                             @else
                                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     @foreach ($eligibleMembers as $member)
+                                        @php
+                                            $memberLoad = $memberLoads[(int) $member->id] ?? ['active' => 0, 'late' => 0];
+                                            $isSuggested = (int) $suggestedMemberId === (int) $member->id;
+                                        @endphp
                                         <label class="block cursor-pointer" wire:key="member-{{ $member->id }}">
                                             <input type="radio" wire:model.live="selectedMemberId" value="{{ $member->id }}" class="peer sr-only">
-                                            <div class="flex min-h-14 items-center rounded-xl border border-slate-200 bg-white p-4 transition hover:border-indigo-300 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:ring-2 peer-checked:ring-indigo-200">
-                                                <p class="text-sm font-semibold text-slate-800">{{ $member->name }}</p>
+                                            <div class="flex min-h-14 items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-indigo-300 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:ring-2 peer-checked:ring-indigo-200">
+                                                <div class="min-w-0">
+                                                    <p class="text-sm font-semibold text-slate-800">{{ $member->name }}</p>
+                                                    <p class="mt-1 text-xs text-slate-500">aktif {{ $memberLoad['active'] }} · terlambat {{ $memberLoad['late'] }}</p>
+                                                </div>
+                                                @if ($isSuggested)
+                                                    <span class="inline-flex shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700">Disarankan</span>
+                                                @endif
                                             </div>
                                         </label>
                                     @endforeach
