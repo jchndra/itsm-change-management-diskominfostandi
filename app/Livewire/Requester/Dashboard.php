@@ -75,6 +75,6 @@ class Dashboard extends Component
             'latestActiveRfc' => $latestActiveRfc,
             'timeline' => $timeline,
             'rfcDocuments' => app(RfcDocumentService::class)->all(),
-        ])->title('Dashboard Pemohon');
+        ])->title('Dashboard');
     }
 }

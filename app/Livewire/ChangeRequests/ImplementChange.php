@@ -168,6 +168,6 @@ class ImplementChange extends Component
 
         return view('livewire.change-requests.implement-change', [
             'releaseTask' => $this->rfc->releaseTaskFor($user),
-        ]);
+        ])->title('Catat Implementasi - '.$this->rfc->displayIdentifier());
     }
 }

@@ -195,6 +195,7 @@ class AssessRisk extends Component
 
     public function render()
     {
-        return view('livewire.change-requests.assess-risk');
+        return view('livewire.change-requests.assess-risk')
+            ->title('Penilaian Risiko - '.$this->rfc->displayIdentifier());
     }
 }
