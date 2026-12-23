@@ -73,6 +73,6 @@ class RejectRfc extends Component
 
         return view('livewire.change-requests.reject-rfc', [
             'activeTasks' => $activeTasks,
-        ]);
+        ])->title('Tolak RFC - '.$this->rfc->displayIdentifier());
     }
 }
