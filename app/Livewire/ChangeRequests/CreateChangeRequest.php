@@ -178,7 +178,7 @@ class CreateChangeRequest extends Component
             'applications' => $applications,
             'requester' => $requester,
             'submittedAt' => now(),
-        ]);
+        ])->title('Ajukan Request for Change (RFC)');
     }
 
     private function redirectAfterSave(User $user): void

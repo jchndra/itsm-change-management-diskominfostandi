@@ -83,7 +83,7 @@ class ReleaseCalendar extends Component
             'isChangeManager' => $isChangeManager,
             'teamOptions' => $isChangeManager ? $this->teamOptions() : collect(),
             'dateTime' => now()->locale('id')->translatedFormat('l, d F Y'),
-        ]);
+        ])->title('Kalender Jadwal');
     }
 
     private function currentUser(): User

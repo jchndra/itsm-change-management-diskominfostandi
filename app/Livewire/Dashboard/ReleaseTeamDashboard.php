@@ -160,7 +160,7 @@ class ReleaseTeamDashboard extends Component
                 'doing' => $overview['counts']['doing'],
                 'pending' => $overview['counts']['pending'],
             ],
-        ])->title('Tugas Saya');
+        ])->title('Dashboard');
     }
 
     public function startTask(int $taskId): void

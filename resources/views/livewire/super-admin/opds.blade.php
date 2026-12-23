@@ -111,7 +111,7 @@
                                 @endif
                             </td>
                             <td class="px-5 py-4">
-                                <div class="flex flex-wrap justify-end gap-2">
+                                <div class="flex flex-nowrap justify-end gap-2 whitespace-nowrap">
                                     <x-ui.button type="button" size="sm" variant="secondary"
                                         wire:click="openEditModal({{ $opd->id }})">
                                         Edit

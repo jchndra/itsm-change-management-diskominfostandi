@@ -51,4 +51,16 @@ return [
 
     'temporary_password_length' => 12,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Panjang Minimal Kata Sandi Baru
+    |--------------------------------------------------------------------------
+    |
+    | Panjang minimal kata sandi yang wajib dipenuhi pengguna saat mengganti
+    | kata sandi melalui halaman Profil. Nilai ini juga diteruskan ke tampilan.
+    |
+    */
+
+    'password_min_length' => 12,
+
 ];

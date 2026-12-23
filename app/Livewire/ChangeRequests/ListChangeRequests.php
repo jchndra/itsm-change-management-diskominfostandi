@@ -219,7 +219,7 @@ class ListChangeRequests extends Component
         if ($this->selectedRfc) {
             return view('livewire.change-requests.show-change-request', [
                 'rfc' => $this->selectedRfc,
-            ]);
+            ])->title('Detail RFC - '.$this->selectedRfc->displayIdentifier());
         }
 
         // Opsi filter dipakai oleh seluruh tampilan peran.
@@ -267,7 +267,7 @@ class ListChangeRequests extends Component
                 'stats' => $stats,
                 'rfcs' => $rfcs,
                 'notifications' => $user->unreadNotifications()->take(5)->get(),
-            ] + $filterOptions);
+            ] + $filterOptions)->title('Daftar Permintaan Perubahan');
         }
 
         // 2. Tampilan Tim Rilis: hanya RFC yang ditugaskan ke akunnya.
@@ -308,7 +308,7 @@ class ListChangeRequests extends Component
                 'stats' => $stats,
                 'rfcs' => $rfcs,
                 'notifications' => $user->unreadNotifications()->take(5)->get(),
-            ] + $filterOptions);
+            ] + $filterOptions)->title('Tugas Saya');
         }
 
         // 3. Tampilan Pemohon: hanya RFC milik pengguna dengan izin view_own.
@@ -340,7 +340,7 @@ class ListChangeRequests extends Component
             'stats' => $stats,
             'rfcs' => $rfcs,
             'notifications' => $user->unreadNotifications()->take(5)->get(),
-        ] + $filterOptions);
+        ] + $filterOptions)->title('RFC Saya');
     }
 
     private function orderFilteredRfcs(Builder $query): Builder

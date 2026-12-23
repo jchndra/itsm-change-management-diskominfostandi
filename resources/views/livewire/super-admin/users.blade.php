@@ -1,4 +1,89 @@
-<div class="theme-sky space-y-6">
+<div class="theme-sky space-y-6"
+    x-data="{
+        openActionMenu: null,
+        menuStyle: { top: '-9999px', left: '-9999px' },
+        menuTrigger: null,
+        removeMenuCommitHook: null,
+        init() {
+            this.removeMenuCommitHook = window.Livewire?.hook('commit', () => this.closeActionMenu(false));
+        },
+        destroy() {
+            this.removeMenuCommitHook?.();
+            this.removeMenuCommitHook = null;
+        },
+        toggleActionMenu(userId, trigger, focusLast = false) {
+            if (this.openActionMenu === userId) {
+                this.closeActionMenu(false);
+                return;
+            }
+            this.openActionMenuWithFocus(userId, trigger, focusLast);
+        },
+        openActionMenuWithFocus(userId, trigger, focusLast = false) {
+            this.menuTrigger = trigger;
+            this.menuStyle = { top: '-9999px', left: '-9999px' };
+            this.openActionMenu = userId;
+            this.$nextTick(() => {
+                this.positionActionMenu(userId);
+                this.$nextTick(() => {
+                    if (this.openActionMenu !== userId) return;
+                    this.focusMenuEdge(focusLast);
+                });
+            });
+        },
+        positionActionMenu(userId) {
+            const panel = document.getElementById(`user-action-menu-${userId}`);
+            const trigger = this.menuTrigger;
+            if (!panel || !trigger) return;
+            const margin = 8;
+            const gap = 6;
+            const triggerRect = trigger.getBoundingClientRect();
+            const panelRect = panel.getBoundingClientRect();
+            let left = triggerRect.right - panelRect.width;
+            left = Math.max(margin, Math.min(left, window.innerWidth - panelRect.width - margin));
+            let top = triggerRect.bottom + gap;
+            if (top + panelRect.height > window.innerHeight - margin) {
+                const above = triggerRect.top - gap - panelRect.height;
+                top = above >= margin ? above : Math.max(margin, window.innerHeight - margin - panelRect.height);
+            }
+            this.menuStyle = {
+                top: `${Math.max(margin, top)}px`,
+                left: `${left}px`,
+            };
+        },
+        closeActionMenu(restoreFocus = false) {
+            if (this.openActionMenu === null) return;
+            const trigger = this.menuTrigger;
+            this.openActionMenu = null;
+            this.menuTrigger = null;
+            this.menuStyle = { top: '-9999px', left: '-9999px' };
+            if (restoreFocus && trigger?.isConnected) {
+                this.$nextTick(() => trigger.focus({ preventScroll: true }));
+            }
+        },
+        menuItems() {
+            const panel = document.getElementById(`user-action-menu-${this.openActionMenu}`);
+            if (!panel) return [];
+            return Array.from(panel.querySelectorAll('[role=menuitem]:not([disabled])'));
+        },
+        focusMenuItem(direction) {
+            const items = this.menuItems();
+            if (!items.length) return;
+            let index = items.indexOf(document.activeElement) + direction;
+            if (index < 0) index = items.length - 1;
+            if (index >= items.length) index = 0;
+            items[index]?.focus({ preventScroll: true });
+        },
+        focusMenuEdge(last = false) {
+            const items = this.menuItems();
+            if (!items.length) return;
+            items[last ? items.length - 1 : 0]?.focus({ preventScroll: true });
+        },
+    }"
+    x-on:click.window="if (openActionMenu !== null && ! ($event.target instanceof Element && $event.target.closest('[data-user-action-trigger], [data-user-action-menu]'))) closeActionMenu(false)"
+    x-on:keydown.escape.window="if (openActionMenu !== null) { $event.preventDefault(); closeActionMenu(true); }"
+    x-on:livewire:navigating.window="closeActionMenu(false)"
+    x-on:resize.window="closeActionMenu(false)"
+    x-on:scroll.window.capture="if (! ($event.target instanceof Element && $event.target.closest('[data-user-action-menu]'))) closeActionMenu(false)">
     <x-ui.page-header eyebrow="Administrasi Akun" title="Kelola Pengguna"
         description="Buat, ubah, tautkan akun Tim Rilis, atur role, nonaktifkan, hapus, dan pulihkan akun pengguna."
         icon-tone="navy">
@@ -69,11 +154,13 @@
                     </svg>
                 </span>
                 <input type="search" wire:model.live.debounce.300ms="search"
+                    x-on:input="closeActionMenu(false)"
                     placeholder="Cari nama, email, atau NIP..."
                     class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
             </div>
 
             <select wire:model.live="roleFilter"
+                x-on:change="closeActionMenu(false)"
                 class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
                 <option value="">Semua role</option>
                 @foreach ($roles as $roleName)
@@ -82,6 +169,7 @@
             </select>
 
             <select wire:model.live="statusFilter"
+                x-on:change="closeActionMenu(false)"
                 class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
                 <option value="">Semua status</option>
                 <option value="active">Aktif</option>
@@ -93,6 +181,7 @@
             </select>
 
             <select wire:model.live="opdFilter"
+                x-on:change="closeActionMenu(false)"
                 class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:border-sky-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-sky-100">
                 <option value="">Semua OPD</option>
                 <x-opd-option-groups :opds="$opds" />
@@ -178,68 +267,128 @@
                             </td>
                             <td class="px-5 py-4 text-slate-600">
                                 @if ($user->last_login_at)
-                                    <span title="{{ $user->last_login_at->timezone(config('app.timezone'))->format('d M Y H:i') }}">
-                                        {{ $user->last_login_at->timezone(config('app.timezone'))->diffForHumans() }}
+                                    <span title="{{ $user->last_login_at->copy()->timezone(config('app.timezone'))->locale('id')->translatedFormat('d M Y H:i') }}">
+                                        {{ $user->last_login_at->copy()->timezone(config('app.timezone'))->locale('id')->diffForHumans() }}
                                     </span>
                                 @else
                                     Belum pernah
                                 @endif
                             </td>
-                                                        <td class="min-w-[170px] px-5 py-4 text-left">
-                                <div class="flex flex-wrap items-center justify-start gap-1.5">
-                                    @if (! $isTrashed && ! $isSelf)
+                            <td class="min-w-[170px] px-5 py-4 text-left">
+                                @if ($isTrashed)
+                                    <button type="button" wire:click="restore({{ $user->id }})"
+                                        wire:loading.attr="disabled" wire:target="restore"
+                                        class="inline-flex h-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50">
+                                        Pulihkan
+                                    </button>
+                                @elseif ($isSelf)
+                                    <span class="inline-flex h-8 items-center text-[11px] font-medium text-slate-400">Akun Anda</span>
+                                @else
+                                    <div class="flex flex-wrap items-center justify-start gap-1.5">
                                         <a href="{{ route('super-admin.users.show', $user->id) }}"
-                                            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50">
+                                            class="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1">
                                             Detail
                                         </a>
+
                                         <button type="button" wire:click="openEditModal({{ $user->id }})"
-                                            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50">
+                                            class="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1">
                                             Edit
                                         </button>
-                                    @endif
 
-                                    @if ($isTrashed)
-                                        <button type="button" wire:click="restore({{ $user->id }})"
-                                            wire:loading.attr="disabled" wire:target="restore"
-                                            class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50">
-                                            Pulihkan
+                                        <button type="button"
+                                            id="user-action-trigger-{{ $user->id }}"
+                                            data-user-action-trigger
+                                            x-on:click="toggleActionMenu({{ $user->id }}, $el)"
+                                            x-on:keydown.arrow-down.prevent="openActionMenuWithFocus({{ $user->id }}, $el)"
+                                            x-on:keydown.arrow-up.prevent="openActionMenuWithFocus({{ $user->id }}, $el, true)"
+                                            aria-label="Aksi untuk {{ $user->name }}"
+                                            aria-haspopup="menu"
+                                            aria-controls="user-action-menu-{{ $user->id }}"
+                                            x-bind:aria-expanded="openActionMenu === {{ $user->id }} ? 'true' : 'false'"
+                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-base font-bold leading-none text-slate-600 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1">
+                                            <span aria-hidden="true">&#8943;</span>
                                         </button>
-                                    @elseif (! $isSelf)
-                                        <button type="button" wire:click="openResetModal({{ $user->id }})"
-                                            class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-100">
-                                            Reset Sandi
-                                        </button>
 
-                                        @if (! $user->hasRole('Tim Rilis') && ! $user->hasRole('Super Admin'))
-                                            <button type="button" wire:click="openRoleModal({{ $user->id }})"
-                                                class="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100">
-                                                Ubah Role
-                                            </button>
-                                        @endif
+                                        <div id="user-action-menu-{{ $user->id }}"
+                                            data-user-action-menu
+                                            x-show="openActionMenu === {{ $user->id }}"
+                                            x-cloak
+                                            x-bind:style="menuStyle"
+                                            role="menu"
+                                            aria-labelledby="user-action-trigger-{{ $user->id }}"
+                                            x-on:keydown.arrow-down.prevent="focusMenuItem(1)"
+                                            x-on:keydown.arrow-up.prevent="focusMenuItem(-1)"
+                                            x-on:keydown.home.prevent="focusMenuEdge(false)"
+                                            x-on:keydown.end.prevent="focusMenuEdge(true)"
+                                            x-on:keydown.tab.prevent="closeActionMenu(true)"
+                                            class="fixed z-[60] max-h-[calc(100dvh-1rem)] w-52 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 text-left shadow-xl shadow-slate-900/10">
 
-                                        @if ($user->is_active)
-                                            <button type="button" wire:click="openDeactivateModal({{ $user->id }})"
-                                                class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-100">
-                                                Nonaktifkan
-                                            </button>
-                                        @else
-                                            <button type="button" wire:click="activate({{ $user->id }})"
-                                                wire:loading.attr="disabled" wire:target="activate"
-                                                class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50">
-                                                Aktifkan
-                                            </button>
-                                        @endif
+                                            @if (! $user->hasRole('Tim Rilis') && ! $user->hasRole('Super Admin'))
+                                                <button type="button" role="menuitem"
+                                                    wire:click="openRoleModal({{ $user->id }})"
+                                                    x-on:click="closeActionMenu(false)"
+                                                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 focus:bg-slate-50 focus:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500">
+                                                    <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+        d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a8.25 8.25 0 0115 0" />
+</svg>
+<span>Ubah Role</span>
+                                                </button>
+                                            @endif
 
-                                        @if (! $user->hasRole('Super Admin'))
-                                            <button type="button" wire:click="openDeleteModal({{ $user->id }})"
-                                                class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-100">
-                                                Hapus
+                                            <button type="button" role="menuitem"
+                                                wire:click="openResetModal({{ $user->id }})"
+                                                x-on:click="closeActionMenu(false)"
+                                                class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 focus:bg-slate-50 focus:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500">
+                                                <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+        d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+</svg>
+<span>Reset Sandi</span>
                                             </button>
-                                        @endif
-                                    @else
-                                        <span class="self-center text-[11px] font-medium text-slate-400">Akun Anda</span>
-                                    @endif
-                                </div>
+
+                                            <div role="separator" class="my-1 h-px bg-slate-100"></div>
+
+                                            @if ($user->is_active)
+                                                <button type="button" role="menuitem"
+                                                    wire:click="openDeactivateModal({{ $user->id }})"
+                                                    x-on:click="closeActionMenu(false)"
+                                                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 focus:bg-slate-50 focus:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500">
+                                                    <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+        d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+</svg>
+<span>Nonaktifkan</span>
+                                                </button>
+                                            @else
+                                                <button type="button" role="menuitem"
+                                                    wire:click="activate({{ $user->id }})"
+                                                    wire:loading.attr="disabled" wire:target="activate"
+                                                    x-on:click="closeActionMenu(false)"
+                                                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 focus:bg-slate-50 focus:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50">
+                                                    <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+        d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+</svg>
+<span>Aktifkan</span>
+                                                </button>
+                                            @endif
+
+                                            @if (! $user->hasRole('Super Admin'))
+                                                <button type="button" role="menuitem"
+                                                    wire:click="openDeleteModal({{ $user->id }})"
+                                                    x-on:click="closeActionMenu(false)"
+                                                    class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 focus:bg-rose-50 focus:text-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rose-400">
+                                                    <svg class="h-4 w-4 shrink-0 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+        d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+</svg>
+<span>Hapus</span>
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -255,7 +404,7 @@
         </div>
 
         @if ($users->hasPages())
-            <div class="border-t border-slate-100 px-5 py-4">
+            <div class="border-t border-slate-100 px-5 py-4" x-on:click="closeActionMenu(false)">
                 {{ $users->links() }}
             </div>
         @endif

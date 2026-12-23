@@ -7,6 +7,7 @@ use App\Services\ProfilePhotoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
@@ -23,13 +24,10 @@ class Profile extends Component
     #[Validate('nullable|string|max:20')]
     public string $phone_number = '';
 
-    #[Validate('required|string|min:8|max:100')]
     public string $current_password = '';
 
-    #[Validate('required|string|min:8|confirmed')]
     public string $password = '';
 
-    #[Validate('required|string')]
     public string $password_confirmation = '';
 
     public ?TemporaryUploadedFile $profile_photo = null;
@@ -121,32 +119,72 @@ class Profile extends Component
 
     public function updatePassword(): void
     {
-        $this->validateOnly('current_password');
-        $this->validateOnly('password');
-
         /** @var User $user */
         $user = Auth::user();
 
-        if (! Hash::check($this->current_password, $user->password)) {
-            throw ValidationException::withMessages([
-                'current_password' => 'Kata sandi saat ini tidak sesuai.',
+        $throttleKey = 'profile-password-update|'.$user->id;
+        $minPasswordLength = (int) config('account.password_min_length', 12);
+
+        try {
+            if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+                throw ValidationException::withMessages([
+                    'current_password' => 'Terlalu banyak percobaan. Coba lagi beberapa saat lagi.',
+                ]);
+            }
+
+            RateLimiter::hit($throttleKey, 60);
+
+            $this->validate(
+                [
+                    'current_password' => ['required', 'string'],
+                    'password' => ['required', 'string', 'min:'.$minPasswordLength, 'confirmed'],
+                    'password_confirmation' => ['required', 'string'],
+                ],
+                [
+                    'current_password.required' => 'Kata sandi saat ini wajib diisi.',
+                    'current_password.string' => 'Kata sandi saat ini harus berupa teks.',
+                    'password.required' => 'Kata sandi baru wajib diisi.',
+                    'password.string' => 'Kata sandi baru harus berupa teks.',
+                    'password.min' => 'Kata sandi baru minimal '.$minPasswordLength.' karakter.',
+                    'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+                    'password_confirmation.required' => 'Konfirmasi kata sandi wajib diisi.',
+                    'password_confirmation.string' => 'Konfirmasi kata sandi harus berupa teks.',
+                ]
+            );
+
+            if (! Hash::check($this->current_password, $user->password)) {
+                throw ValidationException::withMessages([
+                    'current_password' => 'Kata sandi saat ini salah.',
+                ]);
+            }
+
+            if (Hash::check($this->password, $user->password)) {
+                throw ValidationException::withMessages([
+                    'password' => 'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+                ]);
+            }
+
+            $user->update([
+                'password' => $this->password,
+                'must_change_password' => false,
             ]);
+
+            RateLimiter::clear($throttleKey);
+
+            activity('account')
+                ->performedOn($user)
+                ->causedBy($user)
+                ->withProperties([
+                    'event' => 'password_changed',
+                    'ip' => request()->ip(),
+                ])
+                ->log('Kata sandi diganti.');
+
+            $this->dispatch('password-updated');
+        } finally {
+            $this->reset('current_password', 'password', 'password_confirmation');
+            $this->dispatch('password-form-reset');
         }
-
-        if (Hash::check($this->password, $user->password)) {
-            throw ValidationException::withMessages([
-                'password' => 'Kata sandi baru tidak boleh sama dengan kata sandi saat ini.',
-            ]);
-        }
-
-        $user->update([
-            'password' => $this->password,
-            'must_change_password' => false,
-        ]);
-
-        $this->reset('current_password', 'password', 'password_confirmation');
-
-        $this->dispatch('password-updated');
     }
 
     public function render(): View
@@ -157,6 +195,7 @@ class Profile extends Component
         return view('livewire.profile.show', [
             'user' => $user->loadMissing('opd'),
             'roles' => $user->getRoleNames(),
+            'minPasswordLength' => (int) config('account.password_min_length', 12),
         ])->title('Profil Saya');
     }
 

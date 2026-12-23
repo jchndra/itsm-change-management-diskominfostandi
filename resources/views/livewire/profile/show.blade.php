@@ -10,7 +10,7 @@
         </x-slot:icon>
     </x-ui.page-header>
 
-    @if (session('warning'))
+    @if (session('warning') && ! ($user->must_change_password && session('warning') === 'Anda harus mengganti kata sandi sementara terlebih dahulu.'))
         <x-ui.alert tone="warning">
             <span class="font-medium">{{ session('warning') }}</span>
         </x-ui.alert>
@@ -220,38 +220,184 @@
 
             {{-- Keamanan --}}
             <div x-show="tab === 'keamanan'" class="p-6">
-                <form wire:submit="updatePassword" class="space-y-5">
+                <form wire:submit="updatePassword"
+                    x-data="window.passwordForm({ minLength: {{ $minPasswordLength }} })"
+                    data-user-name="{{ $user->name }}" data-user-email="{{ $user->email }}"
+                    x-on:input="syncFromDom()" x-on:change="syncFromDom()" class="space-y-5">
                     <div>
                         <label for="current_password" class="mb-1.5 block text-sm font-semibold text-slate-700">Kata
                             Sandi Saat Ini</label>
-                        <input id="current_password" type="password" wire:model="current_password"
-                            class="w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100 {{ $errors->has('current_password') ? 'border-rose-400' : 'border-slate-200' }}">
+                        <x-password-input id="current_password" model="current_password" show="showCurrent"
+                            autocomplete="current-password" x-ref="currentPassword"
+                            :error="$errors->has('current_password')"
+                            :describedby="$errors->has('current_password') ? 'current-password-error' : null" />
                         @error('current_password')
-                            <span class="mt-1 block text-xs text-rose-500">{{ $message }}</span>
+                            <span id="current-password-error" role="alert"
+                                class="mt-1 block text-xs text-rose-500">{{ $message }}</span>
                         @enderror
                     </div>
 
                     <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                        <div>
+                        <div class="min-w-0">
                             <label for="password" class="mb-1.5 block text-sm font-semibold text-slate-700">Kata Sandi
                                 Baru</label>
-                            <input id="password" type="password" wire:model="password"
-                                class="w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100 {{ $errors->has('password') ? 'border-rose-400' : 'border-slate-200' }}">
+                            <x-password-input id="password" model="password" show="showPassword"
+                                autocomplete="new-password" x-ref="password" :error="$errors->has('password')"
+                                :describedby="'password-error password-strength password-requirements-summary'" />
+
+                            <div class="mt-2 min-h-[1.75rem]" data-password-meter>
+                                <div x-show="strengthVisible" x-cloak>
+                                    <div class="grid grid-cols-4 gap-1.5" aria-hidden="true">
+                                        <span class="h-1 rounded-full transition-colors duration-200"
+                                            :class="segmentClass(1)"></span>
+                                        <span class="h-1 rounded-full transition-colors duration-200"
+                                            :class="segmentClass(2)"></span>
+                                        <span class="h-1 rounded-full transition-colors duration-200"
+                                            :class="segmentClass(3)"></span>
+                                        <span class="h-1 rounded-full transition-colors duration-200"
+                                            :class="segmentClass(4)"></span>
+                                    </div>
+                                    <p id="password-strength" aria-live="polite"
+                                        class="mt-1.5 text-[11px] font-medium text-slate-400"
+                                        :class="strength.labelClass" x-text="strength.label"></p>
+                                </div>
+                            </div>
+                            <p class="mt-1 text-[11px] leading-relaxed text-slate-500">Meter ini hanya saran. Yang wajib: minimal {{ $minPasswordLength }} karakter dan berbeda dari kata sandi saat ini.
+                            </p>
+
                             @error('password')
-                                <span class="mt-1 block text-xs text-rose-500">{{ $message }}</span>
+                                <span id="password-error" role="alert"
+                                    class="mt-1 block text-xs text-rose-500">{{ $message }}</span>
                             @enderror
+
+                            <ul class="mt-3 space-y-1.5" aria-label="Syarat kata sandi baru">
+                                <li class="flex items-start gap-2 text-xs transition-colors duration-150"
+                                    :class="requirements.minLength ? 'text-emerald-700' : 'text-slate-600'">
+                                    <span class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center">
+                                        <svg x-show="requirements.minLength" x-cloak class="h-4 w-4 text-emerald-500"
+                                            fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                                            aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        <svg x-show="!requirements.minLength" class="h-4 w-4 text-slate-300"
+                                            fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                                            aria-hidden="true">
+                                            <circle cx="12" cy="12" r="9" />
+                                        </svg>
+                                    </span>
+                                    <span>
+                                        Minimal {{ $minPasswordLength }} karakter
+                                        <span
+                                            class="ml-1 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600">Wajib</span>
+                                    </span>
+                                </li>
+                                <li class="flex items-start gap-2 text-xs transition-colors duration-150"
+                                    :class="requirements.mixedCase ? 'text-emerald-700' : 'text-slate-600'">
+                                    <span class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center">
+                                        <svg x-show="requirements.mixedCase" x-cloak class="h-4 w-4 text-emerald-500"
+                                            fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                                            aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        <svg x-show="!requirements.mixedCase" class="h-4 w-4 text-slate-300"
+                                            fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                                            aria-hidden="true">
+                                            <circle cx="12" cy="12" r="9" />
+                                        </svg>
+                                    </span>
+                                    <span>
+                                        Mengandung huruf besar dan huruf kecil
+                                        <span
+                                            class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">disarankan</span>
+                                    </span>
+                                </li>
+                                <li class="flex items-start gap-2 text-xs transition-colors duration-150"
+                                    :class="requirements.number ? 'text-emerald-700' : 'text-slate-600'">
+                                    <span class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center">
+                                        <svg x-show="requirements.number" x-cloak class="h-4 w-4 text-emerald-500"
+                                            fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                                            aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        <svg x-show="!requirements.number" class="h-4 w-4 text-slate-300"
+                                            fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                                            aria-hidden="true">
+                                            <circle cx="12" cy="12" r="9" />
+                                        </svg>
+                                    </span>
+                                    <span>
+                                        Mengandung angka
+                                        <span
+                                            class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">disarankan</span>
+                                    </span>
+                                </li>
+                                <li class="flex items-start gap-2 text-xs transition-colors duration-150"
+                                    :class="requirements.symbol ? 'text-emerald-700' : 'text-slate-600'">
+                                    <span class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center">
+                                        <svg x-show="requirements.symbol" x-cloak class="h-4 w-4 text-emerald-500"
+                                            fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                                            aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        <svg x-show="!requirements.symbol" class="h-4 w-4 text-slate-300"
+                                            fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                                            aria-hidden="true">
+                                            <circle cx="12" cy="12" r="9" />
+                                        </svg>
+                                    </span>
+                                    <span>
+                                        Mengandung simbol
+                                        <span
+                                            class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">disarankan</span>
+                                    </span>
+                                </li>
+                                <li class="flex items-start gap-2 text-xs transition-all duration-150"
+                                    :class="[
+                                        confirmation.length > 0 ? '' : 'invisible',
+                                        requirements.confirmation ? 'text-emerald-700' : 'text-slate-600',
+                                    ]"
+                                    :aria-hidden="confirmation.length === 0 ? 'true' : 'false'">
+                                    <span class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center">
+                                        <svg x-show="requirements.confirmation" x-cloak
+                                            class="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24"
+                                            stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M5 13l4 4L19 7" />
+                                        </svg>
+                                        <svg x-show="!requirements.confirmation" class="h-4 w-4 text-slate-300"
+                                            fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                                            aria-hidden="true">
+                                            <circle cx="12" cy="12" r="9" />
+                                        </svg>
+                                    </span>
+                                    <span>Konfirmasi sama dengan kata sandi baru</span>
+                                </li>
+                            </ul>
+                            <p id="password-requirements-summary" class="sr-only" aria-live="polite"
+                                x-text="requirementSummary">Syarat minimal {{ $minPasswordLength }} karakter belum
+                                terpenuhi.</p>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <label for="password_confirmation"
                                 class="mb-1.5 block text-sm font-semibold text-slate-700">Konfirmasi Kata Sandi</label>
-                            <input id="password_confirmation" type="password" wire:model="password_confirmation"
-                                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                            <x-password-input id="password_confirmation" model="password_confirmation"
+                                show="showConfirmation" autocomplete="new-password" x-ref="passwordConfirmation"
+                                :error="$errors->has('password_confirmation')"
+                                :describedby="$errors->has('password_confirmation') ? 'password-confirmation-error' : null" />
+                            @error('password_confirmation')
+                                <span id="password-confirmation-error" role="alert"
+                                    class="mt-1 block text-xs text-rose-500">{{ $message }}</span>
+                            @enderror
                         </div>
                     </div>
 
                     <div class="flex items-center gap-3 border-t border-slate-100 pt-5">
-                        <button type="submit"
-                            class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800">
+                        <button type="submit" :disabled="! canSubmit"
+                            class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-slate-900">
                             Perbarui Kata Sandi
                         </button>
 

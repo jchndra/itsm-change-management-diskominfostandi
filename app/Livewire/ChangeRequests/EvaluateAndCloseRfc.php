@@ -70,6 +70,7 @@ class EvaluateAndCloseRfc extends Component
 
     public function render(): View
     {
-        return view('livewire.change-requests.evaluate-and-close-rfc');
+        return view('livewire.change-requests.evaluate-and-close-rfc')
+            ->title('Evaluasi & Tutup RFC - '.$this->rfc->displayIdentifier());
     }
 }

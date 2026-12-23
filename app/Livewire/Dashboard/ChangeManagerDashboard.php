@@ -39,6 +39,6 @@ class ChangeManagerDashboard extends Component
                 ->changeManagerOverview(null, $trendStart, $trendEnd),
             'periodLabel' => $periodLabel,
             'periodError' => $this->periodErrorMessage(),
-        ])->title('Dashboard Change Manager');
+        ])->title('Dashboard');
     }
 }

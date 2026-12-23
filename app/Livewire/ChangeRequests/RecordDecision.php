@@ -104,6 +104,6 @@ class RecordDecision extends Component
         return view('livewire.change-requests.record-decision', [
             'recordedBy' => Auth::user(),
             'decisionOptions' => DecisionStatus::formOptions(),
-        ]);
+        ])->title('Pencatatan Keputusan Change Manager - '.$this->rfc->displayIdentifier());
     }
 }
