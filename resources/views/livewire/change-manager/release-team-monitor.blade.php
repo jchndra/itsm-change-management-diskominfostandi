@@ -1,4 +1,4 @@
-<div class="space-y-5 sm:space-y-6">
+<div class="space-y-4">
     @php
         $statusLabels = [
             'attention' => 'Perlu Perhatian',
@@ -87,11 +87,14 @@
         };
     @endphp
 
-    {{-- Pemilih periode --}}
-    <section class="dashboard-rise dashboard-rise-1 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5"
-        aria-label="Pemilih periode pemantauan">
+    {{-- Tab dan pemilih periode --}}
+    <section class="dashboard-rise dashboard-rise-1" aria-label="Pemilih periode pemantauan">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2">
+            <x-dashboard.monitoring-tabs
+                :active-tab="\App\Livewire\ChangeManager\ReleaseTeamMonitoring::TAB_MEMBERS"
+                :allowed-tabs="$allowedTabs" />
+
+            <div class="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
                 <label for="periode-tim-rilis" class="text-xs font-semibold text-slate-600">Periode pemantauan</label>
                 <select id="periode-tim-rilis" wire:model.live="period"
                     class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500">
@@ -121,14 +124,15 @@
                     {{ $periodLabel }}
                 </span>
             </div>
-            <p class="text-xs text-slate-500">
-                Kinerja anggota Tim Rilis aktif yang tertaut akun pada periode {{ $periodLabel }}.
-                RFC yang sudah dihapus tidak dihitung.
-            </p>
         </div>
 
+        <p class="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+            Kinerja anggota Tim Rilis aktif yang tertaut akun pada periode {{ $periodLabel }}.
+            RFC yang sudah dihapus tidak dihitung.
+        </p>
+
         @if (filled($periodError))
-            <p role="alert" class="mt-3 text-xs font-medium text-rose-700">
+            <p role="alert" class="mt-1.5 text-xs font-medium text-rose-700">
                 {{ $periodError }}
             </p>
         @endif
@@ -137,8 +141,8 @@
     {{-- Empat kartu ringkas --}}
     <section aria-labelledby="ringkasan-tim-rilis" class="dashboard-rise dashboard-rise-2">
         <h2 id="ringkasan-tim-rilis" class="sr-only">Ringkasan Tim Rilis</h2>
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <x-dashboard.stat-card label="Anggota aktif" :value="$summary['members']"
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <x-dashboard.stat-card compact label="Anggota aktif" :value="$summary['members']"
                 hint="Anggota aktif yang tertaut akun" tone="blue">
                 <x-slot:icon>
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -148,7 +152,7 @@
                 </x-slot:icon>
             </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card label="RFC diterima" :value="$summary['received']"
+            <x-dashboard.stat-card compact label="RFC diterima" :value="$summary['received']"
                 :hint="'Diterima pada periode '.$periodLabel" tone="sky" show-comparison
                 :change="$summary['previous']['received_change_percentage']"
                 comparison-label="dibanding periode sebelumnya" empty-comparison-text="Belum ada pembanding"
@@ -161,7 +165,7 @@
                 </x-slot:icon>
             </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card label="RFC selesai" :value="$summary['successful']"
+            <x-dashboard.stat-card compact label="RFC selesai" :value="$summary['successful']"
                 hint="Tugas berhasil pada periode ini" tone="emerald" show-comparison
                 :change="$summary['previous']['successful_change_percentage']"
                 comparison-label="dibanding periode sebelumnya" empty-comparison-text="Belum ada pembanding"
@@ -174,7 +178,7 @@
                 </x-slot:icon>
             </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card label="Perlu perhatian" :value="$summary['status_counts']['attention']"
+            <x-dashboard.stat-card compact label="Perlu perhatian" :value="$summary['status_counts']['attention']"
                 hint="Anggota dengan tugas terlambat atau menunggu respons. Klik untuk memfilter tabel."
                 tone="rose" :href="$attentionUrl" wire:click.prevent="filterAttention">
                 <x-slot:icon>
@@ -188,8 +192,8 @@
     </section>
 
     {{-- Tabel utama per anggota --}}
-    <x-dashboard.panel class="dashboard-rise dashboard-rise-3" title="Kinerja Anggota Tim Rilis" id="kinerja-tim-rilis"
-        description="Metrik dihitung dari tugas yang RFC-nya tidak dihapus. Kolom Saat ini mengikuti posisi terkini, bukan periode.">
+    <x-dashboard.panel compact class="dashboard-rise dashboard-rise-3" title="Kinerja Anggota Tim Rilis" id="kinerja-tim-rilis"
+        description="Metrik dari RFC yang tidak dihapus; kolom Saat ini mengikuti posisi terkini, bukan periode.">
         <x-slot:icon>
             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -210,26 +214,15 @@
             </span>
         </x-slot:actions>
 
-        @if ($withoutTasksCount > 0)
-            <div class="border-b border-slate-100 bg-slate-50/70 px-5 py-2.5">
-                <span
-                    class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600">
-                    <span class="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true"></span>
-                    {{ $withoutTasksCount }} anggota belum menerima RFC pada periode ini
-                </span>
-            </div>
-        @endif
-
-        {{-- Filter dan ekspor --}}
-        <div class="border-b border-slate-100 px-5 py-4">
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end">
+        <x-slot:toolbar>
+            <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end">
                 <div>
                     <label for="cari-anggota" class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
                         Cari nama
                     </label>
                     <input id="cari-anggota" type="search" wire:model.live.debounce.300ms="search"
                         placeholder="Cari nama anggota..."
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 placeholder:text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+                        class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
                 </div>
 
                 <div>
@@ -237,7 +230,7 @@
                         Bagian
                     </label>
                     <select id="filter-bagian" wire:model.live="division"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                         <option value="">Semua bagian</option>
                         @foreach ($divisionOptions as $divisionOption)
                             <option value="{{ $divisionOption->value }}">{{ $divisionOption->label() }}</option>
@@ -250,23 +243,23 @@
                         Status
                     </label>
                     <select id="filter-status" wire:model.live="severity"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                         <option value="">Semua status</option>
                         <option value="attention">Perlu perhatian (terlambat/menunggu)</option>
-                        <option value="critical">Kritis — terlambat</option>
-                        <option value="warning">Peringatan — menunggu respons</option>
-                        <option value="ok">Baik — sedang bekerja</option>
-                        <option value="neutral">Netral — siaga/belum pernah</option>
+                        <option value="critical">Kritis – terlambat</option>
+                        <option value="warning">Peringatan – menunggu respons</option>
+                        <option value="ok">Baik – sedang bekerja</option>
+                        <option value="neutral">Netral – siaga/belum pernah</option>
                     </select>
                 </div>
 
                 <button type="button" wire:click="resetFilters" @disabled(! $filtersActive)
-                    class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50">
+                    class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50">
                     Atur ulang filter
                 </button>
 
                 <a href="{{ $exportUrl }}"
-                    class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                    class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
                     <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                             d="M12 3v12m0 0 4-4m-4 4-4-4M4.5 19.5h15" />
@@ -274,7 +267,17 @@
                     Ekspor CSV
                 </a>
             </div>
-        </div>
+        </x-slot:toolbar>
+
+        @if ($withoutTasksCount > 0)
+            <div class="border-b border-slate-100 bg-slate-50/70 px-5 py-2">
+                <span
+                    class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                    <span class="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true"></span>
+                    {{ $withoutTasksCount }} anggota belum menerima RFC pada periode ini
+                </span>
+            </div>
+        @endif
 
         @if (! $hasMembers)
             <div class="p-5">

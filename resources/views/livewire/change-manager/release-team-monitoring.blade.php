@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-4">
     <x-ui.page-header eyebrow="Manajemen Perubahan" title="Pemantauan Tim Rilis"
         description="Pantau kinerja anggota Tim Rilis dan disposisi RFC dalam satu halaman."
         icon-tone="navy">
@@ -57,36 +57,9 @@
         </x-ui.alert>
     @endif
 
-    <div class="inline-flex flex-wrap rounded-full border border-slate-200 bg-white p-1 shadow-sm"
-        role="tablist" aria-label="Tab pemantauan Tim Rilis">
-        @if (in_array(\App\Livewire\ChangeManager\ReleaseTeamMonitoring::TAB_MEMBERS, $allowedTabs, true))
-            <a id="tab-anggota" href="{{ route('change-manager.monitoring', ['tab' => 'anggota']) }}"
-                role="tab" aria-selected="{{ $tab === 'anggota' ? 'true' : 'false' }}"
-                aria-controls="panel-anggota" tabindex="{{ $tab === 'anggota' ? '0' : '-1' }}"
-                wire:navigate
-                @class([
-                    'rounded-full px-4 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
-                    'bg-blue-600 text-white shadow-sm' => $tab === 'anggota',
-                    'text-slate-600 hover:bg-slate-100 hover:text-slate-900' => $tab !== 'anggota',
-                ])>
-                Per Anggota
-            </a>
-        @endif
-
-        @if (in_array(\App\Livewire\ChangeManager\ReleaseTeamMonitoring::TAB_RFC, $allowedTabs, true))
-            <a id="tab-rfc" href="{{ route('change-manager.monitoring', ['tab' => 'rfc']) }}"
-                role="tab" aria-selected="{{ $tab === 'rfc' ? 'true' : 'false' }}"
-                aria-controls="panel-rfc" tabindex="{{ $tab === 'rfc' ? '0' : '-1' }}"
-                wire:navigate
-                @class([
-                    'rounded-full px-4 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
-                    'bg-blue-600 text-white shadow-sm' => $tab === 'rfc',
-                    'text-slate-600 hover:bg-slate-100 hover:text-slate-900' => $tab !== 'rfc',
-                ])>
-                Per RFC
-            </a>
-        @endif
-    </div>
+    @if ($tab !== \App\Livewire\ChangeManager\ReleaseTeamMonitoring::TAB_MEMBERS)
+        <x-dashboard.monitoring-tabs :active-tab="$tab" :allowed-tabs="$allowedTabs" />
+    @endif
 
     @if ($tab === \App\Livewire\ChangeManager\ReleaseTeamMonitoring::TAB_MEMBERS)
         <div id="panel-anggota" role="tabpanel" aria-labelledby="tab-anggota">

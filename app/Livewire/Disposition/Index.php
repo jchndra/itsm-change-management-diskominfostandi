@@ -4,9 +4,9 @@ namespace App\Livewire\Disposition;
 
 use App\Models\ReleaseTask;
 use App\Models\ReleaseTeamMember;
+use App\Services\DispositionTaskQuery;
 use App\Services\ReleaseTeamMonitoringService;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Url;
@@ -16,28 +16,6 @@ use Livewire\WithPagination;
 class Index extends Component
 {
     use WithPagination;
-
-    /**
-     * @var array<int, string>
-     */
-    private const FILTER_STATUSES = [
-        'pending',
-        'in_progress',
-        'successful',
-        'rolled_back',
-        'cancelled',
-        'bermasalah',
-    ];
-
-    /**
-     * @var array<int, string>
-     */
-    private const PERIODS = ['all', '7', '30', '90', 'this_month'];
-
-    /**
-     * @var array<int, string>
-     */
-    private const SORTS = ['newest', 'oldest'];
 
     #[Url(as: 'rfc_q')]
     public string $search = '';
@@ -70,7 +48,7 @@ class Index extends Component
     {
         $this->authorize('viewDisposition');
 
-        if (! in_array($status, self::FILTER_STATUSES, true)) {
+        if (! in_array($status, DispositionTaskQuery::FILTER_STATUSES, true)) {
             return;
         }
 
@@ -96,76 +74,42 @@ class Index extends Component
         $this->authorize('viewDisposition');
     }
 
-    public function render(ReleaseTeamMonitoringService $monitoringService): View
-    {
+    public function render(
+        DispositionTaskQuery $dispositionTaskQuery,
+        ReleaseTeamMonitoringService $monitoringService,
+    ): View {
         // Otorisasi diulang agar request Livewire lanjutan tetap diperiksa.
         $this->authorize('viewDisposition');
-
-        $resolvedStatus = in_array($this->status, self::FILTER_STATUSES, true) ? $this->status : '';
-        $resolvedPeriod = in_array($this->period, self::PERIODS, true) ? $this->period : 'all';
-        $resolvedSort = in_array($this->sort, self::SORTS, true) ? $this->sort : 'newest';
-        $searchTerm = trim($this->search);
-        $now = now();
 
         $members = ReleaseTeamMember::query()
             ->orderBy('name')
             ->orderBy('id')
             ->get(['id', 'name', 'role_title']);
 
-        $resolvedRecipientId = $this->resolveRecipientId(
-            $members->pluck('id')->map(fn ($id): int => (int) $id)->all()
+        $memberIds = $members->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $filters = $dispositionTaskQuery->normalizeFilters(
+            $this->search,
+            $this->status,
+            $this->recipient,
+            $this->period,
+            $this->sort,
+            $memberIds,
         );
+
+        $searchTerm = $filters['search'];
+        $resolvedStatus = $filters['status'];
+        $resolvedPeriod = $filters['period'];
+        $resolvedSort = $filters['sort'];
+        $resolvedRecipientId = $filters['recipient_id'];
         $resolvedRecipientName = $resolvedRecipientId === null
             ? null
             : $members->firstWhere('id', $resolvedRecipientId)?->name;
+        $now = now();
 
-        $periodRange = $this->periodRange($resolvedPeriod);
+        $periodRange = $dispositionTaskQuery->periodRange($resolvedPeriod, $now);
         $summary = $this->summary($periodRange);
 
-        $tasksQuery = ReleaseTask::query()
-            ->whereHas('changeRequest')
-            ->with([
-                'changeRequest:id,rfc_number,title,status,submitted_by_id',
-                'changeRequest.submittedBy:id,name,opd_id',
-                'changeRequest.submittedBy.opd:id,name',
-                'changeRequest.implementation:id,change_request_id,implementation_result',
-                'releaseTeamMember:id,name,role_title',
-            ])
-            ->select([
-                'id',
-                'change_request_id',
-                'release_team_member_id',
-                'execution_status',
-                'created_at',
-                'scheduled_end',
-                'estimated_days',
-            ]);
-
-        if ($resolvedStatus === 'bermasalah') {
-            $monitoringService->applyProblematicFilter($tasksQuery, $now);
-        } elseif ($resolvedStatus !== '') {
-            $tasksQuery->where('release_tasks.execution_status', $resolvedStatus);
-        }
-
-        if ($resolvedRecipientId !== null) {
-            $tasksQuery->where('release_tasks.release_team_member_id', $resolvedRecipientId);
-        }
-
-        if ($periodRange !== null) {
-            $tasksQuery->whereBetween('release_tasks.created_at', $periodRange);
-        }
-
-        if ($searchTerm !== '') {
-            $this->applySearch($tasksQuery, $searchTerm);
-        }
-
-        if ($resolvedSort === 'oldest') {
-            $tasksQuery->orderBy('release_tasks.created_at')->orderBy('release_tasks.id');
-        } else {
-            $tasksQuery->orderByDesc('release_tasks.created_at')->orderByDesc('release_tasks.id');
-        }
-
-        $monitoringService->withResponseUpdateFlag($tasksQuery);
+        $tasksQuery = $dispositionTaskQuery->build($filters, $now);
         $tasks = $tasksQuery->paginate(10);
 
         $tasks->getCollection()->transform(function (ReleaseTask $task) use ($monitoringService, $now): ReleaseTask {
@@ -216,6 +160,10 @@ class Index extends Component
             'resolvedStatus' => $resolvedStatus,
             'resolvedRecipientId' => $resolvedRecipientId,
             'resolvedSort' => $resolvedSort,
+            'exportUrl' => route('disposition.export', array_filter(
+                $baseQuery,
+                fn (string $value): bool => $value !== '',
+            )),
             'lastUpdatedAt' => $now->copy()->timezone(config('app.timezone'))->format('H.i'),
         ]);
     }
@@ -229,65 +177,6 @@ class Index extends Component
             ['tab' => 'rfc'],
             array_filter($query, fn (string $value): bool => $value !== ''),
         ));
-    }
-
-    /**
-     * @param  Builder<ReleaseTask>  $query
-     */
-    private function applySearch(Builder $query, string $searchTerm): void
-    {
-        $pattern = $this->likePattern($searchTerm);
-
-        $query->where(function (Builder $sub) use ($pattern): void {
-            $sub->whereHas('changeRequest', function (Builder $rfc) use ($pattern): void {
-                $rfc->where(function (Builder $fields) use ($pattern): void {
-                    $fields->whereRaw("change_requests.rfc_number LIKE ? ESCAPE '!'", [$pattern])
-                        ->orWhereRaw("change_requests.title LIKE ? ESCAPE '!'", [$pattern])
-                        ->orWhereHas('submittedBy', function (Builder $user) use ($pattern): void {
-                            $user->whereRaw("users.name LIKE ? ESCAPE '!'", [$pattern]);
-                        });
-                });
-            })->orWhereHas('releaseTeamMember', function (Builder $member) use ($pattern): void {
-                $member->whereRaw("release_team_members.name LIKE ? ESCAPE '!'", [$pattern]);
-            });
-        });
-    }
-
-    private function likePattern(string $value): string
-    {
-        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
-
-        return '%'.$escaped.'%';
-    }
-
-    /**
-     * @param  array<int, int>  $memberIds
-     */
-    private function resolveRecipientId(array $memberIds): ?int
-    {
-        if (! ctype_digit($this->recipient)) {
-            return null;
-        }
-
-        $recipientId = (int) $this->recipient;
-
-        return in_array($recipientId, $memberIds, true) ? $recipientId : null;
-    }
-
-    /**
-     * @return array{0: Carbon, 1: Carbon}|null
-     */
-    private function periodRange(string $period): ?array
-    {
-        $now = now();
-
-        return match ($period) {
-            '7' => [$now->copy()->subDays(6)->startOfDay(), $now->copy()->endOfDay()],
-            '30' => [$now->copy()->subDays(29)->startOfDay(), $now->copy()->endOfDay()],
-            '90' => [$now->copy()->subDays(89)->startOfDay(), $now->copy()->endOfDay()],
-            'this_month' => [$now->copy()->startOfMonth(), $now->copy()->endOfDay()],
-            default => null,
-        };
     }
 
     private function periodLabel(string $period): string

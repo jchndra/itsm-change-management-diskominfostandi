@@ -131,6 +131,27 @@ function dispositionSidebarActive(string $html, string $url): bool
     );
 }
 
+/**
+ * @return array<int, array<int, string>>
+ */
+function dispositionCsvRows(string $content): array
+{
+    $content = (string) preg_replace('/^\xEF\xBB\xBF/', '', $content);
+    $handle = fopen('php://temp', 'r+');
+    fwrite($handle, $content);
+    rewind($handle);
+
+    $rows = [];
+
+    while (($row = fgetcsv($handle, 0, ';')) !== false) {
+        $rows[] = $row;
+    }
+
+    fclose($handle);
+
+    return $rows;
+}
+
 it('menolak Pemohon, Super Admin, dan Tim Rilis di halaman disposisi serta mengizinkan Change Manager', function () {
     $requester = dispositionUser(['Pemohon']);
     $admin = dispositionUser(['Super Admin']);
@@ -1496,4 +1517,378 @@ it('menjaga jumlah query halaman tinjauan tetap sama saat jumlah anggota bertamb
     DB::disableQueryLog();
 
     expect($queriesWithSixMembers)->toBe($queriesWithOneMember);
+});
+
+it('menolak tamu dan pengguna tanpa hak ekspor disposisi serta mengizinkan Change Manager', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $admin = dispositionUser(['Super Admin']);
+    $releaseTeam = dispositionUser(['Tim Rilis']);
+    $member = dispositionMember($releaseTeam);
+
+    ReleaseTask::factory()->create([
+        'change_request_id' => dispositionRfc($requester)->id,
+        'release_team_member_id' => $member->id,
+        'assigned_by_id' => $manager->id,
+        'execution_status' => 'pending',
+    ]);
+
+    $this->get(route('disposition.export'))->assertRedirect(route('login'));
+
+    foreach ([$requester, $admin, $releaseTeam] as $user) {
+        $this->actingAs($user)
+            ->get(route('disposition.export'))
+            ->assertForbidden();
+    }
+
+    $response = $this->actingAs($manager)
+        ->get(route('disposition.export'))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+
+    expect($response->headers->get('Content-Disposition'))
+        ->toContain('ringkasan-disposisi-20261222.csv')
+        ->and($response->streamedContent())->toStartWith("\xEF\xBB\xBF");
+});
+
+it('mengekspor kolom dan baris disposisi sesuai urutan serta mencatat filter ternormalisasi', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon'], ['name' => 'Pemohon CSV']);
+    $opd = Opd::factory()->create(['name' => 'Dinas CSV']);
+    $requester->update(['opd_id' => $opd->id]);
+    $requesterWithoutOpd = dispositionUser(['Pemohon'], ['name' => 'Pemohon Tanpa OPD', 'opd_id' => null]);
+    $member = dispositionMember(
+        dispositionUser(['Tim Rilis'], ['name' => 'Anggota CSV']),
+        ['name' => 'Anggota CSV', 'role_title' => 'Aplikasi'],
+    );
+
+    $rfcPending = dispositionRfc($requester, [
+        'rfc_number' => 'RFC-2026-0001',
+        'title' => 'Judul RFC CSV',
+    ]);
+    ReleaseTask::factory()->forRfc($rfcPending)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+        'execution_status' => 'pending',
+        'created_at' => Carbon::parse('2026-12-19 08:00:00'),
+        'scheduled_end' => null,
+        'estimated_days' => 4,
+    ]);
+
+    $rfcWithoutData = dispositionRfc($requesterWithoutOpd, [
+        'rfc_number' => 'RFC-2026-0002',
+        'title' => 'RFC Tanpa Data Pelengkap',
+    ]);
+    ReleaseTask::factory()->forRfc($rfcWithoutData)->assignedTo($member)->create([
+        'assigned_by_id' => $manager->id,
+        'execution_status' => 'successful',
+        'created_at' => Carbon::parse('2026-12-20 08:00:00'),
+        'scheduled_end' => null,
+        'estimated_days' => null,
+    ]);
+
+    $response = $this->actingAs($manager)
+        ->get(route('disposition.export', ['rfc_urut' => 'oldest']))
+        ->assertOk();
+
+    $rawCsv = $response->streamedContent();
+    $rows = dispositionCsvRows($rawCsv);
+
+    expect($rawCsv)->toStartWith("\xEF\xBB\xBF")
+        ->and($rows)->toHaveCount(3)
+        ->and($rows[0])->toBe([
+            'No. RFC',
+            'Judul',
+            'Pemohon',
+            'OPD',
+            'Penerima',
+            'Bagian',
+            'Tanggal Disposisi',
+            'Status Tugas',
+            'Penanda',
+            'Estimasi/Tenggat',
+            'Status RFC',
+        ])
+        ->and($rows[1])->toBe([
+            'RFC-2026-0001',
+            'Judul RFC CSV',
+            'Pemohon CSV',
+            'Dinas CSV',
+            'Anggota CSV',
+            'Aplikasi',
+            '2026-12-19 08:00:00',
+            'Menunggu',
+            'Belum dimulai · 3 hari',
+            '4 hari',
+            'Disetujui',
+        ])
+        ->and($rows[2])->toBe([
+            'RFC-2026-0002',
+            'RFC Tanpa Data Pelengkap',
+            'Pemohon Tanpa OPD',
+            '',
+            'Anggota CSV',
+            'Aplikasi',
+            '2026-12-20 08:00:00',
+            'Selesai',
+            '',
+            '',
+            'Disetujui',
+        ]);
+
+    $activity = Activity::query()
+        ->where('properties->event', 'disposition_report_exported')
+        ->latest('id')
+        ->first();
+
+    expect($activity)->not->toBeNull()
+        ->and($activity->causer_id)->toBe($manager->id)
+        ->and($activity->properties['filters'])->toBe([
+            'rfc_q' => '',
+            'rfc_status' => '',
+            'rfc_penerima' => '',
+            'rfc_periode' => 'all',
+            'rfc_urut' => 'oldest',
+        ])
+        ->and($activity->properties['row_count'])->toBe(2)
+        ->and(json_encode($activity->properties))->not->toContain('Pemohon CSV');
+});
+
+it('mengikuti filter aktif ekspor disposisi dan mengabaikan parameter tidak valid', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requesterAlpha = dispositionUser(['Pemohon'], ['name' => 'Pemohon Alpha']);
+    $requesterBeta = dispositionUser(['Pemohon'], ['name' => 'Pemohon Beta']);
+    $memberAlpha = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Penerima Alpha']));
+    $memberBeta = dispositionMember(dispositionUser(['Tim Rilis'], ['name' => 'Penerima Beta']));
+
+    $rfcAlphaPending = dispositionRfc($requesterAlpha, [
+        'rfc_number' => 'RFC-2026-2101',
+        'title' => 'RFC Alpha Pencarian',
+    ]);
+    $rfcAlphaSuccess = dispositionRfc($requesterAlpha, [
+        'rfc_number' => 'RFC-2026-2102',
+        'title' => 'RFC Alpha Selesai',
+    ]);
+    $rfcBetaOverdue = dispositionRfc($requesterBeta, [
+        'rfc_number' => 'RFC-2026-2103',
+        'title' => 'RFC Beta Terlambat',
+    ]);
+    $rfcBetaFuture = dispositionRfc($requesterBeta, [
+        'rfc_number' => 'RFC-2026-2104',
+        'title' => 'RFC Beta Terjadwal',
+    ]);
+    $rfcDeleted = dispositionRfc($requesterAlpha, [
+        'rfc_number' => 'RFC-2026-2105',
+        'title' => 'RFC Terhapus Alpha',
+    ]);
+
+    $tasks = [
+        [$rfcAlphaPending, $memberAlpha, 'pending', '2026-12-18 09:00:00', null],
+        [$rfcAlphaSuccess, $memberAlpha, 'successful', '2026-12-01 09:00:00', '2026-12-02 09:00:00'],
+        [$rfcBetaOverdue, $memberBeta, 'in_progress', '2026-12-20 09:00:00', '2026-12-21 09:00:00'],
+        [$rfcBetaFuture, $memberBeta, 'in_progress', '2026-12-20 10:00:00', '2026-12-25 09:00:00'],
+        [$rfcDeleted, $memberAlpha, 'pending', '2026-12-18 09:00:00', null],
+    ];
+
+    foreach ($tasks as [$rfc, $member, $status, $createdAt, $scheduledEnd]) {
+        ReleaseTask::factory()->forRfc($rfc)->assignedTo($member)->create([
+            'assigned_by_id' => $manager->id,
+            'execution_status' => $status,
+            'created_at' => Carbon::parse($createdAt),
+            'scheduled_end' => $scheduledEnd ? Carbon::parse($scheduledEnd) : null,
+        ]);
+    }
+
+    $rfcDeleted->delete();
+
+    $exportNumbers = function (array $query = []) use ($manager): array {
+        $response = $this->actingAs($manager)
+            ->get(route('disposition.export', $query))
+            ->assertOk();
+
+        $rows = dispositionCsvRows($response->streamedContent());
+
+        return array_map(fn (array $row): string => $row[0], array_slice($rows, 1));
+    };
+
+    expect($exportNumbers())->toBe([
+        'RFC-2026-2104',
+        'RFC-2026-2103',
+        'RFC-2026-2101',
+        'RFC-2026-2102',
+    ])
+        ->and($exportNumbers(['rfc_q' => 'Alpha']))->toBe(['RFC-2026-2101', 'RFC-2026-2102'])
+        ->and($exportNumbers(['rfc_status' => 'successful']))->toBe(['RFC-2026-2102'])
+        ->and($exportNumbers(['rfc_status' => 'bermasalah']))->toBe(['RFC-2026-2103', 'RFC-2026-2101'])
+        ->and($exportNumbers(['rfc_penerima' => (string) $memberAlpha->id]))->toBe(['RFC-2026-2101', 'RFC-2026-2102'])
+        ->and($exportNumbers(['rfc_periode' => '7']))->toBe(['RFC-2026-2104', 'RFC-2026-2103', 'RFC-2026-2101'])
+        ->and($exportNumbers(['rfc_urut' => 'oldest']))->toBe([
+            'RFC-2026-2102',
+            'RFC-2026-2101',
+            'RFC-2026-2103',
+            'RFC-2026-2104',
+        ])
+        ->and($exportNumbers([
+            'rfc_status' => 'tidak-valid',
+            'rfc_penerima' => '999999',
+            'rfc_periode' => 'tidak-valid',
+            'rfc_urut' => 'tidak-valid',
+        ]))->toBe([
+            'RFC-2026-2104',
+            'RFC-2026-2103',
+            'RFC-2026-2101',
+            'RFC-2026-2102',
+        ])
+        ->and(json_encode($exportNumbers()))->not->toContain('RFC-2026-2105');
+});
+
+it('mencatat filter ekspor yang sudah ternormalisasi tanpa data baris', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $this->actingAs($manager);
+
+    $response = $this->get(route('disposition.export', [
+        'rfc_q' => '  Anggota  ',
+        'rfc_status' => 'tidak-valid',
+        'rfc_penerima' => '999999',
+        'rfc_periode' => 'tidak-valid',
+        'rfc_urut' => 'tidak-valid',
+    ]))->assertOk();
+
+    expect(dispositionCsvRows($response->streamedContent()))->toHaveCount(1);
+
+    $activity = Activity::query()
+        ->where('properties->event', 'disposition_report_exported')
+        ->latest('id')
+        ->first();
+
+    expect($activity)->not->toBeNull()
+        ->and($activity->properties['filters'])->toBe([
+            'rfc_q' => 'Anggota',
+            'rfc_status' => '',
+            'rfc_penerima' => '',
+            'rfc_periode' => 'all',
+            'rfc_urut' => 'newest',
+        ])
+        ->and($activity->properties['row_count'])->toBe(0);
+});
+
+it('menetralkan formula pada seluruh kolom teks input pengguna saat ekspor disposisi', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon'], ['name' => '+Pemohon Formula']);
+    $opd = Opd::factory()->create(['name' => '-Dinas Formula']);
+    $requester->update(['opd_id' => $opd->id]);
+    $member = dispositionMember(
+        dispositionUser(['Tim Rilis'], ['name' => '@Anggota Formula']),
+        ['name' => '@Anggota Formula'],
+    );
+    DB::table('release_team_members')
+        ->where('id', $member->id)
+        ->update(['role_title' => "\tBagian Formula"]);
+
+    $rfcFormula = dispositionRfc($requester, [
+        'rfc_number' => 'RFC-2026-3001',
+        'title' => '=HYPERLINK("http://contoh.test","klik")',
+    ]);
+    $rfcCarriageReturn = dispositionRfc($requester, [
+        'rfc_number' => 'RFC-2026-3002',
+        'title' => "\rJudul dengan CR",
+    ]);
+
+    foreach ([$rfcFormula, $rfcCarriageReturn] as $index => $rfc) {
+        ReleaseTask::factory()->forRfc($rfc)->assignedTo($member)->create([
+            'assigned_by_id' => $manager->id,
+            'execution_status' => 'pending',
+            'created_at' => Carbon::parse('2026-12-20 08:00:00')->addMinutes($index),
+            'scheduled_end' => null,
+        ]);
+    }
+
+    $response = $this->actingAs($manager)
+        ->get(route('disposition.export', ['rfc_urut' => 'oldest']))
+        ->assertOk();
+
+    $rows = dispositionCsvRows($response->streamedContent());
+
+    expect($rows[1][1])->toBe('\'=HYPERLINK("http://contoh.test","klik")')
+        ->and($rows[1][2])->toBe("'+Pemohon Formula")
+        ->and($rows[1][3])->toBe("'-Dinas Formula")
+        ->and($rows[1][4])->toBe("'@Anggota Formula")
+        ->and($rows[1][5])->toBe("'\tBagian Formula")
+        ->and($rows[2][1])->toBe("'\rJudul dengan CR");
+});
+
+it('menjaga jumlah query ekspor disposisi tetap sama saat jumlah baris bertambah', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    ReleaseTask::factory()
+        ->forRfc(dispositionRfc($requester))
+        ->assignedTo($member)
+        ->create([
+            'assigned_by_id' => $manager->id,
+            'execution_status' => 'pending',
+        ]);
+
+    $this->actingAs($manager);
+    $this->get(route('disposition.export'))->assertOk()->streamedContent();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get(route('disposition.export'))->assertOk()->streamedContent();
+    $queriesWithOneRow = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    foreach (range(1, 7) as $index) {
+        ReleaseTask::factory()
+            ->forRfc(dispositionRfc($requester, ['rfc_number' => 'RFC-2026-400'.$index]))
+            ->assignedTo($member)
+            ->create([
+                'assigned_by_id' => $manager->id,
+                'execution_status' => 'pending',
+            ]);
+    }
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get(route('disposition.export'))->assertOk()->streamedContent();
+    $queriesWithEightRows = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    expect($queriesWithEightRows)->toBe($queriesWithOneRow);
+});
+
+it('menyediakan tombol Ekspor CSV yang membawa filter aktif termasuk status bermasalah', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    $component = Livewire::actingAs($manager)
+        ->test(Index::class)
+        ->set('search', 'Alpha')
+        ->set('status', 'bermasalah')
+        ->set('recipient', (string) $member->id)
+        ->set('period', '7')
+        ->set('sort', 'oldest');
+
+    $exportUrl = $component->viewData('exportUrl');
+    parse_str((string) parse_url($exportUrl, PHP_URL_QUERY), $query);
+
+    expect($query)->toMatchArray([
+        'rfc_q' => 'Alpha',
+        'rfc_status' => 'bermasalah',
+        'rfc_penerima' => (string) $member->id,
+        'rfc_periode' => '7',
+        'rfc_urut' => 'oldest',
+    ])
+        ->and($component->html())->toContain('Ekspor CSV')
+        ->and($component->html())->toContain('href="'.e($exportUrl).'"');
 });

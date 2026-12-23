@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ChangeRequestAttachmentController;
 use App\Http\Controllers\DashboardBannerAttachmentController;
+use App\Http\Controllers\DispositionExportController;
 use App\Http\Controllers\ImplementationEvidenceController;
 use App\Http\Controllers\ReleaseTeamExportController;
 use App\Http\Controllers\RfcDocumentController;
@@ -177,6 +178,9 @@ Route::middleware('auth')->group(function () {
         return redirect()->route('change-manager.monitoring', $query);
     })->middleware('can:viewDisposition')
         ->name('disposition.index');
+    Route::get('/disposition/export', DispositionExportController::class)
+        ->middleware('can:viewDisposition')
+        ->name('disposition.export');
     Route::get('/disposition/{rfc}', AssignDisposition::class)
         ->middleware('can:assignRelease,rfc')
         ->name('disposition.assign');

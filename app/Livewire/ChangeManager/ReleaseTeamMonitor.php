@@ -138,7 +138,14 @@ class ReleaseTeamMonitor extends Component
                 + (int) $member['rolled_back'])
             ->max() ?? 0;
 
+        $allowedTabs = [ReleaseTeamMonitoring::TAB_MEMBERS];
+
+        if (Gate::allows('viewDisposition')) {
+            $allowedTabs[] = ReleaseTeamMonitoring::TAB_RFC;
+        }
+
         return view('livewire.change-manager.release-team-monitor', [
+            'allowedTabs' => $allowedTabs,
             'summary' => $overview['summary'],
             'members' => $this->sortedMembers($filteredMembers),
             'hasMembers' => $overview['members'] !== [],

@@ -1,16 +1,16 @@
-<div class="space-y-6">
+<div class="space-y-4">
     @php
         $taskStatusOptions = \App\Support\ReleaseTaskStatus::options();
     @endphp
 
-    <section aria-labelledby="ringkasan-disposisi-heading" class="space-y-3">
+    <section aria-labelledby="ringkasan-disposisi-heading" class="space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="ringkasan-disposisi-heading" class="text-sm font-bold text-slate-800">Ringkasan Disposisi</h2>
             <p class="text-xs font-medium text-slate-500">Periode: {{ $periodLabel }}</p>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <x-dashboard.stat-card label="Total didisposisikan" :value="$summary['total']"
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <x-dashboard.stat-card compact label="Total didisposisikan" :value="$summary['total']"
                 :hint="'Periode '.$periodLabel" tone="blue">
                 <x-slot:icon>
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -20,7 +20,7 @@
                 </x-slot:icon>
             </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card label="Menunggu dikerjakan" :value="$summary['pending']"
+            <x-dashboard.stat-card compact label="Menunggu dikerjakan" :value="$summary['pending']"
                 hint="Klik untuk memfilter tabel" tone="amber"
                 :href="route('change-manager.monitoring', ['tab' => 'rfc', 'rfc_status' => 'pending'])"
                 wire:click.prevent="filterByStatus('pending')">
@@ -32,7 +32,7 @@
                 </x-slot:icon>
             </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card label="Sedang dikerjakan" :value="$summary['in_progress']"
+            <x-dashboard.stat-card compact label="Sedang dikerjakan" :value="$summary['in_progress']"
                 hint="Klik untuk memfilter tabel" tone="sky"
                 :href="route('change-manager.monitoring', ['tab' => 'rfc', 'rfc_status' => 'in_progress'])"
                 wire:click.prevent="filterByStatus('in_progress')">
@@ -44,7 +44,7 @@
                 </x-slot:icon>
             </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card label="Selesai berhasil" :value="$summary['successful']"
+            <x-dashboard.stat-card compact label="Selesai berhasil" :value="$summary['successful']"
                 hint="Tugas berhasil pada periode ini"
                 :note="$summary['rolled_back'] > 0
                     ? '+ '.$summary['rolled_back'].' belum berhasil (rollback)'
@@ -69,7 +69,7 @@
         </div>
     </section>
 
-    <x-dashboard.panel title="Daftar Disposisi" description="RFC yang sudah memiliki tugas Tim Rilis.">
+    <x-dashboard.panel compact title="Daftar Disposisi" description="RFC yang sudah didisposisikan.">
         <x-slot:icon>
             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
@@ -83,33 +83,37 @@
                 class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                 Muat ulang
             </button>
+            <a href="{{ $exportUrl }}"
+                class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                Ekspor CSV
+            </a>
         </x-slot:actions>
 
-        <div class="border-b border-slate-100 px-5 py-4">
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto] xl:items-end">
+        <x-slot:toolbar>
+            <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto] xl:items-end">
                 <div>
-                    <label for="disposition-search" class="mb-1 block text-xs font-semibold text-slate-600">
+                    <label for="disposition-search" class="mb-1 block text-[11px] font-semibold text-slate-600">
                         Pencarian
                     </label>
                     <div class="relative">
-                        <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
                             </svg>
                         </span>
                         <input id="disposition-search" type="search" wire:model.live.debounce.300ms="search"
                             placeholder="Cari nomor RFC, judul, pemohon, atau penerima..."
-                            class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-600 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                            class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs text-slate-700 placeholder:text-slate-600 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100">
                     </div>
                 </div>
 
                 <div>
-                    <label for="disposition-status" class="mb-1 block text-xs font-semibold text-slate-600">
+                    <label for="disposition-status" class="mb-1 block text-[11px] font-semibold text-slate-600">
                         Status tugas
                     </label>
                     <select id="disposition-status" wire:model.live="status"
-                        class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                        class="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-100">
                         <option value="">Semua status</option>
                         @foreach ($taskStatusOptions as $value => $label)
                             <option value="{{ $value }}">{{ $label }}</option>
@@ -119,11 +123,11 @@
                 </div>
 
                 <div>
-                    <label for="disposition-recipient" class="mb-1 block text-xs font-semibold text-slate-600">
+                    <label for="disposition-recipient" class="mb-1 block text-[11px] font-semibold text-slate-600">
                         Penerima
                     </label>
                     <select id="disposition-recipient" wire:model.live="recipient"
-                        class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                        class="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-100">
                         <option value="">Semua penerima</option>
                         @foreach ($members as $member)
                             <option value="{{ $member->id }}">
@@ -134,11 +138,11 @@
                 </div>
 
                 <div>
-                    <label for="disposition-period" class="mb-1 block text-xs font-semibold text-slate-600">
+                    <label for="disposition-period" class="mb-1 block text-[11px] font-semibold text-slate-600">
                         Periode disposisi
                     </label>
                     <select id="disposition-period" wire:model.live="period"
-                        class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                        class="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-100">
                         <option value="all">Semua waktu</option>
                         <option value="7">7 hari terakhir</option>
                         <option value="30">30 hari terakhir</option>
@@ -148,24 +152,24 @@
                 </div>
 
                 <div>
-                    <label for="disposition-sort" class="mb-1 block text-xs font-semibold text-slate-600">
+                    <label for="disposition-sort" class="mb-1 block text-[11px] font-semibold text-slate-600">
                         Urutan
                     </label>
                     <select id="disposition-sort" wire:model.live="sort"
-                        class="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-100">
+                        class="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-100">
                         <option value="newest">Terbaru</option>
                         <option value="oldest">Terlama</option>
                     </select>
                 </div>
 
                 <button type="button" wire:click="resetFilters" @disabled(! $filtersActive)
-                    class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                    class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
                     Atur ulang filter
                 </button>
             </div>
 
             @if ($filterChips !== [])
-                <div class="mt-3 flex flex-wrap items-center gap-2" aria-label="Filter aktif">
+                <div class="mt-2.5 flex flex-wrap items-center gap-2" aria-label="Filter aktif">
                     @foreach ($filterChips as $chip)
                         <a href="{{ $chip['url'] }}" wire:navigate
                             aria-label="{{ $chip['remove_label'] }}: {{ $chip['label'] }}"
@@ -176,7 +180,7 @@
                     @endforeach
                 </div>
             @endif
-        </div>
+        </x-slot:toolbar>
 
         <div class="overflow-x-auto">
             <table class="rfc-responsive-table min-w-full divide-y divide-slate-100 text-left text-sm">
