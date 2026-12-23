@@ -190,7 +190,7 @@
                             {{ $isStable ? 'stabil' : ($isIncrease ? 'naik' : 'turun') }}
                         </span>
                     </span>
-                    <span class="text-[10px] leading-relaxed text-slate-400">{{ $comparisonLabel ?? 'dibanding 30 hari sebelumnya' }}</span>
+                    <span class="text-[10px] leading-relaxed text-slate-600">{{ $comparisonLabel ?? 'dibanding 30 hari sebelumnya' }}</span>
                 </div>
             @endif
         </div>

@@ -108,7 +108,7 @@
                         <input type="date" wire:model.live="dateFrom" max="{{ now()->format('Y-m-d') }}"
                             aria-label="Tanggal mulai periode"
                             class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
-                        <span class="text-xs text-slate-400">s.d.</span>
+                        <span class="text-xs text-slate-600">s.d.</span>
                         <input type="date" wire:model.live="dateTo" max="{{ now()->format('Y-m-d') }}"
                             aria-label="Tanggal akhir periode"
                             class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
@@ -224,7 +224,7 @@
                     </label>
                     <input id="cari-anggota" type="search" wire:model.live.debounce.300ms="search"
                         placeholder="Cari nama anggota..."
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 placeholder:text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
                 </div>
 
                 <div>
@@ -293,7 +293,7 @@
                 <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('in_progress') }}" aria-hidden="true"></span>Aktif</span>
                 <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true"></span>Terlambat</span>
                 <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('rolled_back') }}" aria-hidden="true"></span>{{ \App\Support\ReleaseTaskStatus::label('rolled_back') }}</span>
-                <span class="text-slate-400">Skala bar sama untuk semua anggota.</span>
+                <span class="text-slate-600">Skala bar sama untuk semua anggota.</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -315,7 +315,7 @@
                                 class="border-l border-slate-200 bg-slate-100/80 px-5 py-2.5 text-left font-bold text-slate-700"
                                 title="Aktif, terlambat, dan aktivitas terakhir mengikuti posisi terkini, bukan periode.">
                                 Saat ini
-                                <span class="ml-1 font-normal normal-case tracking-normal text-slate-500">(posisi terkini)</span>
+                                <span class="ml-1 font-normal normal-case tracking-normal text-slate-600">(posisi terkini)</span>
                             </th>
                         </tr>
                         <tr class="border-b border-slate-100 bg-slate-50/80 text-[10px] uppercase tracking-wide text-slate-500">
@@ -353,9 +353,9 @@
                                 title="dikembalikan (rollback)">{{ \App\Support\ReleaseTaskStatus::label('rolled_back') }}</th>
                             <th scope="col" class="bg-blue-50/40 px-5 py-3 font-semibold">Ketepatan</th>
                             <th scope="col" class="bg-blue-50/40 px-5 py-3 font-semibold">Respons rata-rata</th>
-                            <th scope="col" class="border-l border-slate-200 bg-slate-100/60 px-5 py-3 font-semibold">Aktif</th>
-                            <th scope="col" class="bg-slate-100/60 px-5 py-3 font-semibold">Terlambat</th>
-                            <th scope="col" class="bg-slate-100/60 px-5 py-3 font-semibold">
+                            <th scope="col" class="border-l border-slate-200 bg-slate-100/60 px-5 py-3 font-semibold text-slate-600">Aktif</th>
+                            <th scope="col" class="bg-slate-100/60 px-5 py-3 font-semibold text-slate-600">Terlambat</th>
+                            <th scope="col" class="bg-slate-100/60 px-5 py-3 font-semibold text-slate-600">
                                 <button type="button" wire:click="sort('last_activity')"
                                     aria-label="Urutkan berdasarkan aktivitas terakhir"
                                     class="inline-flex items-center gap-1 font-semibold uppercase tracking-wide transition hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
@@ -396,7 +396,7 @@
                                         class="text-left text-xs font-bold text-blue-700 underline-offset-2 transition hover:text-blue-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                                         {{ $member['name'] }}
                                     </button>
-                                    <p class="mt-0.5 text-[11px] text-slate-400">{{ $member['division'] !== '' ? $member['division'] : '-' }}</p>
+                                    <p class="mt-0.5 text-[11px] text-slate-600">{{ $member['division'] !== '' ? $member['division'] : '-' }}</p>
                                     <div class="mt-2 w-32 max-w-full" role="img" aria-label="{{ $workloadLabel }}">
                                         <div class="flex h-1.5 overflow-hidden rounded-full bg-slate-100">
                                             @if ($workloadTotal > 0 && $workloadScale > 0)
@@ -446,15 +446,15 @@
                                 </td>
                                 <td data-label="Pada periode ini · Ketepatan" class="whitespace-nowrap bg-blue-50/20 px-5 py-4 tabular-nums text-slate-700">
                                     @if ($member['on_time_percentage'] !== null)
-                                        <div @class(['inline-flex flex-col', 'opacity-60' => $member['on_time_total'] < 3])>
+                                        <div class="inline-flex flex-col">
                                             <span class="font-semibold text-slate-800">
                                                 {{ number_format($member['on_time_percentage'], 1, ',', '.') }}%
                                             </span>
-                                            <span class="text-[10px] text-slate-400">
+                                            <span class="text-[10px] text-slate-600">
                                                 {{ $member['on_time_count'] }} dari {{ $member['on_time_total'] }} tugas
                                             </span>
                                             @if ($member['on_time_total'] < 3)
-                                                <span class="mt-0.5 inline-flex w-fit items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">
+                                                <span class="mt-0.5 inline-flex w-fit items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600">
                                                     data sedikit
                                                 </span>
                                             @endif
@@ -533,7 +533,7 @@
                                             {{ $task['rfc_number'] }}
                                         </a>
                                         @if ($task['title'] !== '')
-                                            <span class="text-slate-400"> · {{ \Illuminate\Support\Str::limit($task['title'], 60) }}</span>
+                                            <span class="text-slate-600"> · {{ \Illuminate\Support\Str::limit($task['title'], 60) }}</span>
                                         @endif
                                     </p>
                                 </div>
@@ -585,12 +585,12 @@
                                         class="truncate text-left text-xs font-semibold text-blue-700 underline-offset-2 transition hover:text-blue-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                                         {{ $member['name'] }}
                                     </button>
-                                    <p class="truncate text-[11px] text-slate-400">{{ $member['division'] !== '' ? $member['division'] : '-' }}</p>
+                                    <p class="truncate text-[11px] text-slate-600">{{ $member['division'] !== '' ? $member['division'] : '-' }}</p>
                                 </div>
                             </div>
                             <div class="shrink-0 text-right">
                                 <p class="text-xs font-bold tabular-nums text-slate-800">{{ $member['successful'] }} selesai</p>
-                                <p class="text-[10px] tabular-nums text-slate-400">{{ $member['received'] }} diterima</p>
+                                <p class="text-[10px] tabular-nums text-slate-600">{{ $member['received'] }} diterima</p>
                             </div>
                         </li>
                     @endforeach
@@ -686,7 +686,7 @@
                                                     Terlambat
                                                 </span>
                                             @else
-                                                <span class="text-slate-400">-</span>
+                                                <span class="text-slate-600">-</span>
                                             @endif
                                         </td>
                                     </tr>

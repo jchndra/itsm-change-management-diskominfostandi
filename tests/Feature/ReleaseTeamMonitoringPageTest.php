@@ -669,7 +669,7 @@ it('menyeragamkan label dan palet status tugas di kedua tab', function () {
         ->and(ReleaseTaskStatus::classes('in_progress'))->toBe('bg-blue-100 text-blue-700')
         ->and(ReleaseTaskStatus::classes('successful'))->toBe('bg-emerald-100 text-emerald-700')
         ->and(ReleaseTaskStatus::classes('pending'))->toBe('bg-amber-100 text-amber-700')
-        ->and(ReleaseTaskStatus::classes('cancelled'))->toBe('bg-slate-100 text-slate-500');
+        ->and(ReleaseTaskStatus::classes('cancelled'))->toBe('bg-slate-100 text-slate-600');
 
     $manager = monitoringPageUser(['Change Manager']);
     $member = monitoringPageMember('Anggota Label Status');

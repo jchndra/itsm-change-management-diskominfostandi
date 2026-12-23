@@ -92,7 +92,7 @@
                         </span>
                         <input id="disposition-search" type="search" wire:model.live.debounce.300ms="search"
                             placeholder="Cari nomor RFC, judul, pemohon, atau penerima..."
-                            class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                            class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-600 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
                     </div>
                 </div>
 
@@ -224,7 +224,7 @@
                             <td data-label="Tanggal Disposisi" class="whitespace-nowrap px-5 py-4 text-slate-600">
                                 @if ($task->created_at)
                                     <p>{{ $task->created_at->copy()->locale('id')->translatedFormat('d M Y') }}</p>
-                                    <p class="mt-0.5 text-[11px] text-slate-400">
+                                    <p class="mt-0.5 text-[11px] text-slate-600">
                                         {{ $task->days_since_disposition > 0
                                             ? $task->days_since_disposition.' hari lalu'
                                             : 'Hari ini' }}
