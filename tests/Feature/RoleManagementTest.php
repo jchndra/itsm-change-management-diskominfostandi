@@ -1,13 +1,11 @@
 <?php
 
-use App\Exceptions\UserAccountException;
 use App\Livewire\SuperAdmin\Roles;
 use App\Models\User;
-use App\Services\RoleManagementService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
-use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
@@ -41,158 +39,107 @@ test('hanya Super Admin yang dapat membuka halaman kelola role', function () {
         ->assertForbidden();
 });
 
-test('Super Admin dapat membuat role kustom beserta permission dan audit log', function () {
+test('halaman kelola role menampilkan role dan permission bawaan sistem secara baca-saja', function () {
     $admin = roleMgmtUser('Super Admin');
 
-    $role = app(RoleManagementService::class)->createRole($admin, 'Auditor', ['audit_log.view']);
+    $component = Livewire::actingAs($admin)
+        ->test(Roles::class)
+        ->assertOk()
+        ->assertSee('Daftar Role')
+        ->assertSee('Role bawaan sistem')
+        ->assertSee('PermissionSeeder')
+        ->assertDontSee('Tambah Role')
+        ->assertDontSee('Simpan Role')
+        ->assertDontSee('Hapus Role')
+        ->assertDontSee('Edit Role');
 
-    expect($role->name)->toBe('Auditor')
-        ->and($role->permissions()->pluck('name')->all())->toBe(['audit_log.view']);
+    $roles = $component->viewData('roles');
 
-    $log = Activity::query()
-        ->where('subject_type', Role::class)
-        ->where('subject_id', $role->id)
-        ->latest('id')
-        ->first();
-
-    expect($log)->not->toBeNull()
-        ->and($log->log_name)->toBe('account')
-        ->and($log->properties['event'])->toBe('role_created');
-});
-
-test('role bawaan sistem tidak dapat dibuat ulang lewat form', function () {
-    $admin = roleMgmtUser('Super Admin');
-
-    expect(fn () => app(RoleManagementService::class)->createRole($admin, 'Pemohon', ['rfc.view_own']))
-        ->toThrow(UserAccountException::class, 'hanya dapat dibuat oleh seeder');
-});
-
-test('role selain Super Admin tidak boleh diberi permission khusus', function () {
-    $admin = roleMgmtUser('Super Admin');
-
-    expect(fn () => app(RoleManagementService::class)->createRole($admin, 'Auditor', ['users.manage']))
-        ->toThrow(UserAccountException::class, 'hanya boleh dimiliki role Super Admin');
-});
-
-test('nama role bawaan sistem tidak dapat diubah', function () {
-    $admin = roleMgmtUser('Super Admin');
-    $pemohon = Role::findByName('Pemohon');
-
-    expect(fn () => app(RoleManagementService::class)->updateRole($admin, $pemohon, 'Pemohon Baru', ['rfc.view_own']))
-        ->toThrow(UserAccountException::class, 'Nama role bawaan sistem tidak dapat diubah');
-});
-
-test('permission role bawaan selain Super Admin masih dapat diperbarui', function () {
-    $admin = roleMgmtUser('Super Admin');
-    $pemohon = Role::findByName('Pemohon');
-
-    app(RoleManagementService::class)->updateRole($admin, $pemohon, 'Pemohon', ['rfc.view_own']);
-
-    expect($pemohon->fresh()->permissions()->pluck('name')->all())->toBe(['rfc.view_own']);
-});
-
-test('permission role Super Admin dikunci oleh sistem', function () {
-    $admin = roleMgmtUser('Super Admin');
-    $superAdminRole = Role::findByName('Super Admin');
-
-    expect(fn () => app(RoleManagementService::class)->updateRole(
-        $admin,
-        $superAdminRole,
+    expect($roles->pluck('name')->all())->toBe([
+        'Change Manager',
+        'Pemohon',
         'Super Admin',
-        ['users.manage']
-    ))->toThrow(UserAccountException::class, 'Permission role Super Admin dikunci oleh sistem');
+        'Tim Rilis',
+    ]);
+
+    $expectedPermissions = [
+        'Change Manager' => [
+            'banner.manage-any',
+            'rfc.assess_risk',
+            'rfc.assign_release',
+            'rfc.close',
+            'rfc.record_decision',
+            'rfc.review_completeness',
+            'rfc.schedule',
+            'rfc.view_all',
+        ],
+        'Pemohon' => [
+            'rfc.create',
+            'rfc.view_own',
+        ],
+        'Super Admin' => [
+            'audit_log.view',
+            'master_data.manage',
+            'release_team.manage',
+            'roles.manage',
+            'users.manage',
+        ],
+        'Tim Rilis' => [
+            'banner.manage-own',
+            'rfc.record_execution',
+            'rfc.view_assigned',
+        ],
+    ];
+
+    foreach ($expectedPermissions as $roleName => $permissions) {
+        $actualPermissions = $roles->firstWhere('name', $roleName)
+            ->permissions
+            ->pluck('name')
+            ->sort()
+            ->values()
+            ->all();
+
+        expect($actualPermissions)->toBe($permissions);
+    }
 });
 
-test('role bawaan sistem tidak dapat dihapus', function () {
+test('halaman kelola role tidak menampilkan role di luar role bawaan sistem', function () {
     $admin = roleMgmtUser('Super Admin');
-    $timRilis = Role::findByName('Tim Rilis');
 
-    expect(fn () => app(RoleManagementService::class)->deleteRole($admin, $timRilis))
-        ->toThrow(UserAccountException::class, 'Role bawaan sistem tidak dapat dihapus');
-});
-
-test('role kustom yang masih dipakai akun tidak dapat dihapus', function () {
-    $admin = roleMgmtUser('Super Admin');
-    $service = app(RoleManagementService::class);
-    $role = $service->createRole($admin, 'Auditor', ['audit_log.view']);
-
-    roleMgmtUser('Auditor');
-
-    expect(fn () => $service->deleteRole($admin, $role))
-        ->toThrow(UserAccountException::class, 'Role yang masih dipakai akun tidak dapat dihapus');
-});
-
-test('role kustom tanpa pemakai dapat dihapus dan tercatat di audit log', function () {
-    $admin = roleMgmtUser('Super Admin');
-    $service = app(RoleManagementService::class);
-    $role = $service->createRole($admin, 'Auditor', ['audit_log.view']);
-
-    $service->deleteRole($admin, $role);
-
-    $this->assertDatabaseMissing('roles', ['id' => $role->id]);
-
-    $log = Activity::query()
-        ->where('log_name', 'account')
-        ->where('description', 'like', '%menghapus role Auditor%')
-        ->latest('id')
-        ->first();
-
-    expect($log)->not->toBeNull()
-        ->and($log->properties['event'])->toBe('role_deleted');
-});
-
-test('form kelola role mewajibkan konfirmasi kata sandi dan menolak permission khusus', function () {
-    $admin = roleMgmtUser('Super Admin');
+    Role::create(['name' => 'Auditor', 'guard_name' => 'web']);
 
     $component = Livewire::actingAs($admin)
         ->test(Roles::class)
-        ->call('create')
-        ->set('roleName', 'Auditor')
-        ->set('selectedPermissions', ['audit_log.view'])
-        ->call('save')
-        ->assertHasErrors(['confirmPassword']);
+        ->assertDontSee('Auditor');
 
-    expect(Role::query()->where('name', 'Auditor')->exists())->toBeFalse();
-
-    $component->set('confirmPassword', 'kata-sandi-lama')
-        ->call('save')
-        ->assertHasNoErrors();
-
-    expect(Role::query()->where('name', 'Auditor')->exists())->toBeTrue();
+    expect($component->viewData('roles')->pluck('name')->all())->not->toContain('Auditor');
 });
 
-test('form kelola role menolak permission users.manage yang dimanipulasi', function () {
-    $admin = roleMgmtUser('Super Admin');
-
-    Livewire::actingAs($admin)
-        ->test(Roles::class)
-        ->call('create')
-        ->set('roleName', 'Auditor')
-        ->set('selectedPermissions', ['users.manage'])
-        ->set('confirmPassword', 'kata-sandi-lama')
-        ->call('save')
-        ->assertHasErrors(['roleForm']);
-
-    expect(Role::query()->where('name', 'Auditor')->exists())->toBeFalse();
+test('komponen kelola role tidak menyediakan aksi perubahan role', function () {
+    foreach (['create', 'edit', 'save', 'cancelForm', 'confirmDelete', 'destroy'] as $method) {
+        expect(method_exists(Roles::class, $method))->toBeFalse();
+    }
 });
 
-test('hapus role dari form membutuhkan konfirmasi kata sandi', function () {
+test('kebijakan role hanya mengizinkan tampilan daftar role bagi pengelola', function () {
     $admin = roleMgmtUser('Super Admin');
-    $service = app(RoleManagementService::class);
-    $role = $service->createRole($admin, 'Auditor', ['audit_log.view']);
+    $manager = roleMgmtUser('Change Manager');
+    $pemohon = Role::findByName('Pemohon');
 
-    $component = Livewire::actingAs($admin)
-        ->test(Roles::class)
-        ->call('confirmDelete', $role->id)
-        ->set('confirmPassword', 'salah')
-        ->call('destroy')
-        ->assertHasErrors(['confirmPassword']);
+    expect(Gate::forUser($admin)->allows('viewAny', Role::class))->toBeTrue()
+        ->and(Gate::forUser($admin)->allows('create', Role::class))->toBeFalse()
+        ->and(Gate::forUser($admin)->allows('update', $pemohon))->toBeFalse()
+        ->and(Gate::forUser($admin)->allows('delete', $pemohon))->toBeFalse()
+        ->and(Gate::forUser($admin)->allows('syncPermissions', $pemohon))->toBeFalse()
+        ->and(Gate::forUser($manager)->allows('viewAny', Role::class))->toBeFalse();
+});
 
-    expect(Role::query()->whereKey($role->id)->exists())->toBeTrue();
+test('PermissionSeeder menetapkan ulang role dan permission bawaan sistem', function () {
+    $pemohon = Role::findByName('Pemohon');
+    $pemohon->givePermissionTo('roles.manage');
 
-    $component->set('confirmPassword', 'kata-sandi-lama')
-        ->call('destroy')
-        ->assertHasNoErrors();
+    $this->seed(PermissionSeeder::class);
 
-    expect(Role::query()->whereKey($role->id)->exists())->toBeFalse();
+    expect($pemohon->fresh()->permissions()->pluck('name')->sort()->values()->all())
+        ->toBe(['rfc.create', 'rfc.view_own']);
 });

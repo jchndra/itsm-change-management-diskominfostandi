@@ -154,6 +154,77 @@ test('mengganti kata sandi menghapus tanda wajib ganti password', function () {
         ->and(Hash::check('kata-sandi-baru-aman', $user->fresh()->password))->toBeTrue();
 });
 
+test('request Livewire saat wajib ganti sandi mengizinkan updatePassword pada profil', function () {
+    $user = userManagementUser('Pemohon', ['must_change_password' => true]);
+    $this->actingAs($user);
+
+    $snapshot = json_encode(Livewire::test(Profile::class)->snapshot);
+
+    $this->withHeaders(['X-Livewire' => true])
+        ->postJson(app('livewire')->getUpdateUri(), [
+            'components' => [[
+                'snapshot' => $snapshot,
+                'updates' => [
+                    'current_password' => 'kata-sandi-lama',
+                    'password' => 'kata-sandi-baru-aman',
+                    'password_confirmation' => 'kata-sandi-baru-aman',
+                ],
+                'calls' => [[
+                    'path' => '',
+                    'method' => 'updatePassword',
+                    'params' => [],
+                ]],
+            ]],
+        ])
+        ->assertOk();
+
+    expect($user->fresh()->must_change_password)->toBeFalse()
+        ->and(Hash::check('kata-sandi-baru-aman', $user->fresh()->password))->toBeTrue();
+});
+
+test('request Livewire selain ubah sandi profil ditolak saat wajib ganti sandi', function () {
+    $user = userManagementUser('Pemohon', ['must_change_password' => true]);
+    $this->actingAs($user);
+
+    $profile = Livewire::test(Profile::class);
+    $profileSnapshot = json_encode($profile->snapshot);
+
+    $this->withHeaders(['X-Livewire' => true])
+        ->postJson(app('livewire')->getUpdateUri(), [
+            'components' => [[
+                'snapshot' => $profileSnapshot,
+                'updates' => ['phone_number' => '08123456789'],
+                'calls' => [[
+                    'path' => '',
+                    'method' => 'updateProfile',
+                    'params' => [],
+                ]],
+            ]],
+        ])
+        ->assertRedirect(route('profile.show'))
+        ->assertSessionHas('warning', 'Anda harus mengganti kata sandi sementara terlebih dahulu.');
+
+    $otherSnapshot = $profile->snapshot;
+    $otherSnapshot['memo']['name'] = 'App\\Livewire\\Notifications';
+
+    $this->withHeaders(['X-Livewire' => true])
+        ->postJson(app('livewire')->getUpdateUri(), [
+            'components' => [[
+                'snapshot' => json_encode($otherSnapshot),
+                'updates' => [],
+                'calls' => [[
+                    'path' => '',
+                    'method' => 'markAllAsRead',
+                    'params' => [],
+                ]],
+            ]],
+        ])
+        ->assertRedirect(route('profile.show'))
+        ->assertSessionHas('warning', 'Anda harus mengganti kata sandi sementara terlebih dahulu.');
+
+    expect($user->fresh()->phone_number)->toBeNull();
+});
+
 test('akun nonaktif tetap tidak dapat login setelah pengelolaan akun', function () {
     $user = userManagementUser('Pemohon', [
         'email' => 'nonaktif@example.test',

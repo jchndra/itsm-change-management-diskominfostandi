@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\SuperAdmin\AccountAuditLog;
+use App\Models\Opd;
 use App\Models\User;
 use App\Services\UserAccountService;
 use Database\Seeders\PermissionSeeder;
@@ -124,6 +125,33 @@ test('log pengelolaan Tim Rilis ditampilkan pada audit log', function () {
     $events = $component->viewData('activities')->pluck('log_name')->unique()->all();
 
     expect($events)->toContain('release_team');
+});
+
+test('log master data OPD ditampilkan, dapat difilter, dan label event dikenali', function () {
+    $superAdmin = aalUser('Super Admin');
+    $opd = Opd::factory()->create(['name' => 'Dinas Uji Audit']);
+
+    activity('master_data')
+        ->performedOn($opd)
+        ->causedBy($superAdmin)
+        ->withProperties(['event' => 'opd_created'])
+        ->log('Dinas Uji Audit ditambahkan.');
+
+    $component = Livewire::actingAs($superAdmin)
+        ->test(AccountAuditLog::class);
+
+    $events = $component->viewData('activities')->pluck('log_name')->unique()->all();
+
+    expect($events)->toContain('master_data')
+        ->and(AccountAuditLog::labelFor('opd_created'))->toBe('OPD dibuat')
+        ->and(AccountAuditLog::labelFor('opd_updated'))->toBe('OPD diperbarui')
+        ->and(AccountAuditLog::labelFor('opd_activated'))->toBe('OPD diaktifkan')
+        ->and(AccountAuditLog::labelFor('opd_deactivated'))->toBe('OPD dinonaktifkan')
+        ->and(AccountAuditLog::labelFor('opd_deleted'))->toBe('OPD dihapus');
+
+    $component->set('logType', 'master_data')
+        ->assertSee('Dinas Uji Audit')
+        ->assertSee('OPD dibuat');
 });
 
 test('komponen tidak memiliki aksi hapus atau edit log', function () {

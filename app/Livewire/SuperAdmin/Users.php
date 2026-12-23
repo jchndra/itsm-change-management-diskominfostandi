@@ -3,13 +3,17 @@
 namespace App\Livewire\SuperAdmin;
 
 use App\Enums\ReleaseTeamDivision;
+use App\Exceptions\ReleaseTeamAccountException;
 use App\Exceptions\UserAccountException;
 use App\Livewire\Concerns\ConfirmsActorPassword;
 use App\Models\Opd;
+use App\Models\ReleaseTeamMember;
 use App\Models\User;
+use App\Services\ReleaseTeamAccountLinker;
 use App\Services\UserAccountService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -39,6 +43,8 @@ class Users extends Component
     public string $opdFilter = '';
 
     public bool $showCreateModal = false;
+
+    public bool $showLinkModal = false;
 
     public bool $showEditModal = false;
 
@@ -83,6 +89,13 @@ class Users extends Component
 
     public string $createRoleTitle = '';
 
+    public string $createReleaseTeamMemberId = '';
+
+    // Form tautkan akun Tim Rilis yang sudah ada
+    public string $linkMemberId = '';
+
+    public string $linkUserId = '';
+
     // Form edit akun
     public string $editName = '';
 
@@ -95,6 +108,8 @@ class Users extends Component
     public string $editPosition = '';
 
     public string $editPhoneNumber = '';
+
+    public string $editRoleTitle = '';
 
     // Form ubah role
     public string $newRole = '';
@@ -147,12 +162,14 @@ class Users extends Component
         $this->createPhoneNumber = '';
         $this->createRole = 'Pemohon';
         $this->createRoleTitle = '';
+        $this->createReleaseTeamMemberId = '';
         $this->showCreateModal = true;
     }
 
     public function closeCreateModal(): void
     {
         $this->showCreateModal = false;
+        $this->createReleaseTeamMemberId = '';
         $this->temporaryPassword = '';
         $this->passwordGenerated = false;
         $this->resetValidation();
@@ -168,6 +185,10 @@ class Users extends Component
         $this->createEmail = Str::lower(trim($this->createEmail));
         $this->createPosition = trim($this->createPosition);
         $this->createPhoneNumber = trim($this->createPhoneNumber);
+        $this->createReleaseTeamMemberId = trim($this->createReleaseTeamMemberId);
+
+        $usesExistingReleaseTeamMember = $this->createRole === 'Tim Rilis'
+            && $this->createReleaseTeamMemberId !== '';
 
         $this->validate([
             'createName' => ['required', 'string', 'max:255'],
@@ -177,7 +198,15 @@ class Users extends Component
             'createPosition' => ['required', 'string', 'max:255'],
             'createPhoneNumber' => ['nullable', 'string', 'max:20'],
             'createRole' => ['required', 'in:Pemohon,Change Manager,Tim Rilis'],
-            'createRoleTitle' => ['required_if:createRole,Tim Rilis', 'nullable', 'string', Rule::in(ReleaseTeamDivision::values())],
+            'createReleaseTeamMemberId' => $this->createRole === 'Tim Rilis'
+                ? ['nullable', 'integer', Rule::exists('release_team_members', 'id')->where('is_active', true)]
+                : ['nullable'],
+            'createRoleTitle' => [
+                Rule::requiredIf(fn (): bool => $this->createRole === 'Tim Rilis' && ! $usesExistingReleaseTeamMember),
+                'nullable',
+                'string',
+                Rule::in(ReleaseTeamDivision::values()),
+            ],
         ], [
             'createName.required' => 'Nama wajib diisi.',
             'createNip.required' => 'NIP wajib diisi.',
@@ -190,7 +219,9 @@ class Users extends Component
             'createOpdId.exists' => 'OPD yang dipilih tidak aktif atau tidak ditemukan.',
             'createPosition.required' => 'Jabatan wajib diisi.',
             'createRole.required' => 'Role wajib dipilih.',
-            'createRoleTitle.required_if' => 'Bagian Tim Rilis wajib dipilih.',
+            'createReleaseTeamMemberId.integer' => 'Anggota Tim Rilis yang dipilih tidak valid.',
+            'createReleaseTeamMemberId.exists' => 'Anggota Tim Rilis yang dipilih tidak ditemukan atau tidak aktif.',
+            'createRoleTitle.required' => 'Bagian Tim Rilis wajib dipilih.',
             'createRoleTitle.in' => 'Bagian Tim Rilis harus Aplikasi, Infrastruktur Jaringan, atau Pusat Data.',
         ]);
 
@@ -206,7 +237,12 @@ class Users extends Component
                 'position' => $this->createPosition,
                 'phone_number' => $this->createPhoneNumber !== '' ? $this->createPhoneNumber : null,
                 'role' => $this->createRole,
-                'role_title' => $this->createRoleTitle !== '' ? trim($this->createRoleTitle) : null,
+                'release_team_member_id' => $usesExistingReleaseTeamMember
+                    ? (int) $this->createReleaseTeamMemberId
+                    : null,
+                'role_title' => $usesExistingReleaseTeamMember || $this->createRoleTitle === ''
+                    ? null
+                    : trim($this->createRoleTitle),
             ]);
         } catch (UserAccountException $exception) {
             $this->addError('create', $exception->getMessage());
@@ -219,9 +255,78 @@ class Users extends Component
         $this->statusMessage = "Akun {$result['user']->name} berhasil dibuat.";
     }
 
+    public function openLinkModal(): void
+    {
+        Gate::authorize('create', User::class);
+
+        $this->resetValidation();
+        $this->clearConfirmPassword();
+        $this->linkMemberId = '';
+        $this->linkUserId = '';
+        $this->showLinkModal = true;
+    }
+
+    public function closeLinkModal(): void
+    {
+        $this->showLinkModal = false;
+        $this->linkMemberId = '';
+        $this->linkUserId = '';
+        $this->resetValidation();
+        $this->clearConfirmPassword();
+    }
+
+    public function linkExistingAccount(ReleaseTeamAccountLinker $linker): void
+    {
+        Gate::authorize('create', User::class);
+
+        $this->linkMemberId = trim($this->linkMemberId);
+        $this->linkUserId = trim($this->linkUserId);
+
+        $this->validate([
+            'linkMemberId' => ['required', 'integer', Rule::exists('release_team_members', 'id')->where('is_active', true)],
+            'linkUserId' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
+        ], [
+            'linkMemberId.required' => 'Pilih anggota Tim Rilis yang akan ditautkan.',
+            'linkMemberId.integer' => 'Anggota Tim Rilis yang dipilih tidak valid.',
+            'linkMemberId.exists' => 'Anggota Tim Rilis yang dipilih tidak ditemukan atau tidak aktif.',
+            'linkUserId.required' => 'Pilih akun yang akan ditautkan.',
+            'linkUserId.integer' => 'Akun yang dipilih tidak valid.',
+            'linkUserId.exists' => 'Akun yang dipilih tidak ditemukan atau tidak aktif.',
+        ]);
+
+        $member = ReleaseTeamMember::query()->findOrFail((int) $this->linkMemberId);
+        $targetUser = User::query()->findOrFail((int) $this->linkUserId);
+
+        Gate::authorize('updateRole', $targetUser);
+
+        if (! $this->confirmActorPassword()) {
+            return;
+        }
+
+        /** @var User $actor */
+        $actor = Auth::user();
+
+        try {
+            $linkedMember = $linker->link($member, $targetUser, $actor);
+        } catch (ReleaseTeamAccountException $exception) {
+            $this->addError('link', $exception->getMessage());
+
+            return;
+        }
+
+        $this->closeLinkModal();
+        $this->statusMessage = "Akun {$linkedMember->user->name} berhasil ditautkan ke anggota Tim Rilis {$linkedMember->name}.";
+    }
+
     public function openEditModal(int $userId): void
     {
-        $user = User::query()->findOrFail($userId);
+        $user = User::query()->with(['roles', 'releaseTeamMember'])->findOrFail($userId);
 
         Gate::authorize('update', $user);
 
@@ -232,6 +337,9 @@ class Users extends Component
         $this->editOpdId = (string) $user->opd_id;
         $this->editPosition = $user->position ?? '';
         $this->editPhoneNumber = $user->phone_number ?? '';
+        $this->editRoleTitle = $user->hasRole('Tim Rilis')
+            ? (string) ($user->releaseTeamMember?->role_title ?? '')
+            : '';
         $this->resetValidation();
         $this->showEditModal = true;
     }
@@ -240,6 +348,7 @@ class Users extends Component
     {
         $this->showEditModal = false;
         $this->selectedEditId = null;
+        $this->editRoleTitle = '';
         $this->resetValidation();
     }
 
@@ -259,14 +368,22 @@ class Users extends Component
         $this->editPosition = trim($this->editPosition);
         $this->editPhoneNumber = trim($this->editPhoneNumber);
 
-        $this->validate([
+        $isReleaseTeam = $user->hasRole('Tim Rilis');
+        $isLinkedReleaseTeam = $isReleaseTeam && $user->releaseTeamMember()->exists();
+        $editRules = [
             'editName' => ['required', 'string', 'max:255'],
             'editNip' => ['nullable', 'digits:18', Rule::unique('users', 'nip')->ignore($user->id)],
             'editEmail' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'editOpdId' => ['required', 'integer', Rule::exists('opds', 'id')->where('is_active', true)],
             'editPosition' => ['required', 'string', 'max:255'],
             'editPhoneNumber' => ['nullable', 'string', 'max:20'],
-        ], [
+        ];
+
+        if ($isLinkedReleaseTeam) {
+            $editRules['editRoleTitle'] = ['required', 'string', Rule::in(ReleaseTeamDivision::values())];
+        }
+
+        $this->validate($editRules, [
             'editName.required' => 'Nama wajib diisi.',
             'editNip.digits' => 'NIP harus 18 digit.',
             'editNip.unique' => 'NIP sudah dipakai akun lain, termasuk akun terhapus.',
@@ -276,20 +393,28 @@ class Users extends Component
             'editOpdId.required' => 'OPD wajib dipilih.',
             'editOpdId.exists' => 'OPD yang dipilih tidak aktif atau tidak ditemukan.',
             'editPosition.required' => 'Jabatan wajib diisi.',
+            'editRoleTitle.required' => 'Bagian Tim Rilis wajib dipilih.',
+            'editRoleTitle.in' => 'Bagian Tim Rilis harus Aplikasi, Infrastruktur Jaringan, atau Pusat Data.',
         ]);
 
         /** @var User $actor */
         $actor = Auth::user();
 
+        $updateData = [
+            'name' => $this->editName,
+            'nip' => $this->editNip !== '' ? $this->editNip : null,
+            'email' => $this->editEmail,
+            'opd_id' => (int) $this->editOpdId,
+            'position' => $this->editPosition,
+            'phone_number' => $this->editPhoneNumber !== '' ? $this->editPhoneNumber : null,
+        ];
+
+        if ($isLinkedReleaseTeam) {
+            $updateData['role_title'] = trim($this->editRoleTitle);
+        }
+
         try {
-            $service->updateAccount($actor, $user, [
-                'name' => $this->editName,
-                'nip' => $this->editNip !== '' ? $this->editNip : null,
-                'email' => $this->editEmail,
-                'opd_id' => (int) $this->editOpdId,
-                'position' => $this->editPosition,
-                'phone_number' => $this->editPhoneNumber !== '' ? $this->editPhoneNumber : null,
-            ]);
+            $service->updateAccount($actor, $user, $updateData);
         } catch (UserAccountException $exception) {
             $this->addError('update', $exception->getMessage());
 
@@ -298,6 +423,27 @@ class Users extends Component
 
         $this->closeEditModal();
         $this->statusMessage = "Akun {$user->name} berhasil diperbarui.";
+    }
+
+    public function unlinkReleaseTeamMember(int $userId, UserAccountService $service): void
+    {
+        $user = User::query()->with('releaseTeamMember')->findOrFail($userId);
+
+        Gate::authorize('update', $user);
+
+        /** @var User $actor */
+        $actor = Auth::user();
+
+        try {
+            $service->unlinkReleaseTeamMember($actor, $user);
+        } catch (UserAccountException $exception) {
+            $this->addError('unlink', $exception->getMessage());
+
+            return;
+        }
+
+        $this->closeEditModal();
+        $this->statusMessage = "Tautan anggota Tim Rilis dari akun {$user->name} berhasil dilepas.";
     }
 
     public function openRoleModal(int $userId): void
@@ -622,12 +768,23 @@ class Users extends Component
             'opds' => Opd::query()->where('is_active', true)->orderBy('name')->get(),
             'roles' => Role::query()->orderBy('name')->pluck('name'),
             'releaseTeamDivisions' => ReleaseTeamDivision::cases(),
+            'availableReleaseTeamMembers' => ReleaseTeamMember::query()
+                ->where('is_active', true)
+                ->where(function (Builder $query): void {
+                    $query->whereDoesntHave('user')
+                        ->orWhereHas('user', function (Builder $userQuery): void {
+                            $userQuery->where('is_active', false);
+                        });
+                })
+                ->orderBy('name')
+                ->get(['id', 'name', 'role_title']),
+            'linkableUsers' => $this->linkableUsers(),
             'selectedUser' => $this->selectedUserId === null
                 ? null
                 : User::query()->with('roles')->find($this->selectedUserId),
             'editingUser' => $this->selectedEditId === null
                 ? null
-                : User::query()->find($this->selectedEditId),
+                : User::query()->with(['roles', 'releaseTeamMember'])->find($this->selectedEditId),
             'roleUser' => $this->selectedRoleId === null
                 ? null
                 : User::query()->with('roles')->find($this->selectedRoleId),
@@ -638,5 +795,28 @@ class Users extends Component
                 ? null
                 : User::query()->find($this->selectedDeleteId),
         ])->title('Kelola Pengguna');
+    }
+
+    /**
+     * Akun aktif yang dapat ditautkan ke anggota Tim Rilis. Pemeriksaan final
+     * tetap dilakukan ulang oleh ReleaseTeamAccountLinker.
+     *
+     * @return Collection<int, User>
+     */
+    private function linkableUsers(): Collection
+    {
+        /** @var User $actor */
+        $actor = Auth::user();
+
+        return User::query()
+            ->with('roles')
+            ->where('is_active', true)
+            ->whereKeyNot($actor->id)
+            ->whereDoesntHave('roles', function (Builder $query): void {
+                $query->whereIn('name', ['Admin', 'Change Manager', 'Super Admin']);
+            })
+            ->whereDoesntHave('releaseTeamMember')
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
     }
 }

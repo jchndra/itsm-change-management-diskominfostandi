@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 class ReleaseTeamAccountLinker
 {
     /**
-     * Tautkan akun yang sudah ada ke anggota Tim Rilis dan berikan role-nya
-     * dalam satu transaksi. Service ini tidak membuat atau menghapus akun.
+     * Tautkan akun ke anggota Tim Rilis dan pastikan akun hanya memiliki role
+     * Tim Rilis dalam satu transaksi. Service ini tidak membuat atau menghapus akun.
      */
     public function link(ReleaseTeamMember $member, User $targetUser, User $actor): ReleaseTeamMember
     {
@@ -40,7 +40,14 @@ class ReleaseTeamAccountLinker
                 }
 
                 if ($lockedMember->user_id !== null) {
-                    throw new ReleaseTeamAccountException('Anggota Tim Rilis ini sudah tertaut ke akun lain.');
+                    $currentLinkedUser = User::withTrashed()->find($lockedMember->user_id);
+                    $currentLinkedUserIsAvailable = $currentLinkedUser === null
+                        || $currentLinkedUser->trashed()
+                        || ! $currentLinkedUser->is_active;
+
+                    if (! $currentLinkedUserIsAvailable) {
+                        throw new ReleaseTeamAccountException('Anggota Tim Rilis ini sudah tertaut ke akun lain.');
+                    }
                 }
 
                 $lockedUser = User::query()
@@ -56,9 +63,9 @@ class ReleaseTeamAccountLinker
                     throw new ReleaseTeamAccountException('Akun yang dipilih tidak aktif.');
                 }
 
-                if ($lockedUser->hasAnyRole(['Change Manager', 'Super Admin'])) {
+                if ($lockedUser->hasAnyRole(['Admin', 'Change Manager', 'Super Admin'])) {
                     throw new ReleaseTeamAccountException(
-                        'Akun dengan role Change Manager atau Super Admin tidak dapat ditautkan sebagai Tim Rilis.'
+                        'Akun dengan role Admin, Change Manager, atau Super Admin tidak dapat ditautkan sebagai Tim Rilis.'
                     );
                 }
 
@@ -71,9 +78,14 @@ class ReleaseTeamAccountLinker
                     throw new ReleaseTeamAccountException('Akun ini sudah tertaut ke anggota Tim Rilis lain.');
                 }
 
-                $lockedMember->update(['user_id' => $lockedUser->id]);
+                $lockedMember->update([
+                    'user_id' => $lockedUser->id,
+                    'name' => $lockedUser->name,
+                    'nip_or_nik' => $lockedUser->nip,
+                    'phone_number' => $lockedUser->phone_number,
+                ]);
 
-                $lockedUser->assignRole('Tim Rilis');
+                $lockedUser->syncRoles(['Tim Rilis']);
 
                 activity('release_team')
                     ->performedOn($lockedMember)
@@ -96,6 +108,59 @@ class ReleaseTeamAccountLinker
 
             throw $exception;
         }
+    }
+
+    /**
+     * Lepas tautan anggota dari akun yang sudah tidak aktif atau terhapus.
+     * Akun aktif harus dinonaktifkan atau dihapus terlebih dahulu.
+     */
+    public function unlink(ReleaseTeamMember $member, User $actor): ReleaseTeamMember
+    {
+        if (! $actor->hasPermissionTo('release_team.manage')) {
+            throw new ReleaseTeamAccountException('Anda tidak berwenang melepas tautan akun Tim Rilis.');
+        }
+
+        return DB::transaction(function () use ($member, $actor): ReleaseTeamMember {
+            $lockedMember = ReleaseTeamMember::query()
+                ->whereKey($member->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if (! $lockedMember) {
+                throw new ReleaseTeamAccountException('Anggota Tim Rilis tidak ditemukan.');
+            }
+
+            if ($lockedMember->user_id === null) {
+                throw new ReleaseTeamAccountException('Anggota Tim Rilis ini belum tertaut ke akun.');
+            }
+
+            $linkedUser = User::withTrashed()->find($lockedMember->user_id);
+
+            if ($linkedUser !== null && ! $linkedUser->trashed() && $linkedUser->is_active) {
+                throw new ReleaseTeamAccountException(
+                    'Akun Tim Rilis masih aktif. Nonaktifkan atau hapus akun terlebih dahulu sebelum melepas tautan.'
+                );
+            }
+
+            $previousUserId = $lockedMember->user_id;
+            $previousUserName = $linkedUser?->name ?? 'Akun';
+            $previousUserEmail = $linkedUser?->email;
+
+            $lockedMember->update(['user_id' => null]);
+
+            activity('release_team')
+                ->performedOn($lockedMember)
+                ->causedBy($actor)
+                ->withProperties([
+                    'event' => 'release_team_account_unlinked',
+                    'release_team_member_id' => $lockedMember->id,
+                    'user_id' => $previousUserId,
+                    'user_email' => $previousUserEmail,
+                ])
+                ->log("Tautan akun {$previousUserName} dilepas dari anggota Tim Rilis {$lockedMember->name}.");
+
+            return $lockedMember->fresh();
+        });
     }
 
     private function isUniqueViolation(QueryException $exception): bool

@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
 
 class UserAccountService
 {
+    public function __construct(private readonly ReleaseTeamMemberService $releaseTeamMemberService) {}
+
     /**
      * Reset kata sandi pengguna dan kembalikan kata sandi sementara hanya
      * kepada pemanggil. Kata sandi tidak boleh masuk ke log atau session.
@@ -56,11 +58,16 @@ class UserAccountService
         DB::transaction(function () use ($target, $actor, $active, $reason): void {
             $this->ensureAllowed($target, $actor, 'toggleActive');
             $this->ensureNotSelf($target, $actor);
+            $this->ensureNotTrashed($target, 'Akun yang sudah dihapus tidak dapat diubah status aktifnya. Pulihkan akun terlebih dahulu.');
 
             if (! $active) {
                 $this->ensureLastSuperAdmin($target, $actor);
                 $this->ensureLastChangeManager($target, $actor);
                 $this->ensureNoActiveTasks($target);
+            }
+
+            if ($active) {
+                $this->ensureReleaseTeamMemberLinked($target);
             }
 
             $target->update([
@@ -97,6 +104,7 @@ class UserAccountService
         DB::transaction(function () use ($actor, $target, $reason): void {
             $this->ensureAllowed($target, $actor, 'delete');
             $this->ensureNotSelf($target, $actor);
+            $this->ensureNotTrashed($target, 'Akun ini sudah dalam keadaan terhapus.');
             $this->ensureLastSuperAdmin($target, $actor);
             $this->ensureLastChangeManager($target, $actor);
             $this->ensureNoActiveTasks($target);
@@ -136,6 +144,12 @@ class UserAccountService
                 throw new UserAccountException('Akun ini tidak dalam keadaan terhapus.');
             }
 
+            if ($target->hasRole('Tim Rilis') && ! ReleaseTeamMember::query()->where('user_id', $target->id)->exists()) {
+                throw new UserAccountException(
+                    'Akun Tim Rilis ini tidak dapat dipulihkan karena data keanggotaannya sudah ditautkan ke akun lain.'
+                );
+            }
+
             $target->restore();
 
             $target->update([
@@ -152,6 +166,48 @@ class UserAccountService
                     'ip' => request()->ip(),
                 ])
                 ->log("{$actor->name} memulihkan akun pengguna {$target->name}.");
+        });
+    }
+
+    public function unlinkReleaseTeamMember(User $actor, User $target): void
+    {
+        DB::transaction(function () use ($actor, $target): void {
+            $this->ensureAllowed($target, $actor, 'update');
+            $this->ensureNotSelf($target, $actor);
+            $this->ensureNotTrashed($target, 'Akun yang sudah dihapus tidak dapat dilepas tautannya.');
+
+            if (! $target->hasRole('Tim Rilis')) {
+                throw new UserAccountException('Hanya akun Tim Rilis yang dapat dilepas tautan anggotanya.');
+            }
+
+            if ($target->is_active) {
+                throw new UserAccountException('Nonaktifkan akun terlebih dahulu sebelum melepas tautan anggota Tim Rilis.');
+            }
+
+            $member = ReleaseTeamMember::query()
+                ->where('user_id', $target->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $member) {
+                throw new UserAccountException('Akun Tim Rilis ini belum tertaut ke data anggota Tim Rilis.');
+            }
+
+            try {
+                app(ReleaseTeamAccountLinker::class)->unlink($member, $actor);
+            } catch (ReleaseTeamAccountException $exception) {
+                throw new UserAccountException($exception->getMessage(), previous: $exception);
+            }
+
+            activity('account')
+                ->performedOn($target)
+                ->causedBy($actor)
+                ->withProperties([
+                    'event' => 'release_team_account_unlinked',
+                    'release_team_member_id' => $member->id,
+                    'ip' => request()->ip(),
+                ])
+                ->log("{$actor->name} melepas tautan akun {$target->name} dari anggota Tim Rilis {$member->name}.");
         });
     }
 
@@ -220,6 +276,8 @@ class UserAccountService
             }
 
             $target->update(array_intersect_key($data, array_flip(['name', 'nip', 'email', 'opd_id', 'position', 'phone_number'])));
+
+            $this->syncReleaseTeamMember($target, $actor, $data);
 
             if (! empty($new)) {
                 activity('account')
@@ -428,6 +486,49 @@ class UserAccountService
         }
     }
 
+    /**
+     * Sinkronkan identitas dan bagian Tim Rilis ke data anggota yang tertaut.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function syncReleaseTeamMember(User $target, User $actor, array $data): void
+    {
+        if (! $target->hasRole('Tim Rilis')) {
+            return;
+        }
+
+        $member = ReleaseTeamMember::query()
+            ->where('user_id', $target->id)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $member) {
+            if (array_key_exists('role_title', $data) && filled($data['role_title'])) {
+                throw new UserAccountException('Akun Tim Rilis ini belum tertaut ke data anggota Tim Rilis.');
+            }
+
+            return;
+        }
+
+        $member->update([
+            'name' => $target->name,
+            'nip_or_nik' => $target->nip,
+            'phone_number' => $target->phone_number,
+        ]);
+
+        $roleTitle = is_string($data['role_title'] ?? null) ? trim($data['role_title']) : '';
+
+        if ($roleTitle === '') {
+            return;
+        }
+
+        try {
+            $this->releaseTeamMemberService->updateDivision($member, $roleTitle, $actor);
+        } catch (ReleaseTeamAccountException $exception) {
+            throw new UserAccountException($exception->getMessage(), previous: $exception);
+        }
+    }
+
     private function resolveReleaseTeamMember(array $data, User $actor): ReleaseTeamMember
     {
         if (! empty($data['release_team_member_id'])) {
@@ -438,7 +539,14 @@ class UserAccountService
             }
 
             if ($member->user_id !== null) {
-                throw new UserAccountException('Anggota Tim Rilis ini sudah tertaut ke akun lain.');
+                $linkedUser = User::withTrashed()->find($member->user_id);
+                $linkedUserIsAvailable = $linkedUser === null
+                    || $linkedUser->trashed()
+                    || ! $linkedUser->is_active;
+
+                if (! $linkedUserIsAvailable) {
+                    throw new UserAccountException('Anggota Tim Rilis ini sudah tertaut ke akun lain.');
+                }
             }
 
             return $member;
@@ -473,6 +581,13 @@ class UserAccountService
     {
         if ($target->is($actor)) {
             throw new UserAccountException('Anda tidak dapat mengelola akun sendiri.');
+        }
+    }
+
+    private function ensureNotTrashed(User $target, string $message): void
+    {
+        if ($target->trashed()) {
+            throw new UserAccountException($message);
         }
     }
 
@@ -539,6 +654,21 @@ class UserAccountService
 
         if ($active) {
             throw new UserAccountException('Anggota Tim Rilis yang masih memiliki tugas aktif tidak dapat dinonaktifkan atau dihapus.');
+        }
+    }
+
+    private function ensureReleaseTeamMemberLinked(User $target): void
+    {
+        if (! $target->hasRole('Tim Rilis')) {
+            return;
+        }
+
+        $isLinked = ReleaseTeamMember::query()
+            ->where('user_id', $target->id)
+            ->exists();
+
+        if (! $isLinked) {
+            throw new UserAccountException('Akun Tim Rilis ini belum tertaut ke data anggota Tim Rilis dan tidak dapat diaktifkan.');
         }
     }
 

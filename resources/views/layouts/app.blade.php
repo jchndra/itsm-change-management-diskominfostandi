@@ -24,8 +24,8 @@
             && ! $canViewAllRfc
             && ! $canViewOwnRfc;
         $isStaff = $canViewAllRfc;
-        $canManageReleaseTeam = $currentUser?->can('release_team.manage') ?? false;
         $canManageUsers = $currentUser?->can('users.manage') ?? false;
+        $canManageMasterData = $currentUser?->can('master_data.manage') ?? false;
         $canViewAuditLog = $currentUser?->can('audit_log.view') ?? false;
         $unreadCount = $currentUser ? $currentUser->unreadNotifications()->count() : 0;
         $headerDiscussionNotifications = $currentUser
@@ -204,27 +204,15 @@
                         </x-sidebar-link>
                     @endif
 
-                    @if ($canManageReleaseTeam || $canManageUsers || $canViewAuditLog)
+                    @if ($canManageUsers || $canViewAuditLog || $canManageMasterData)
                         <x-sidebar-group id="administration" label="Administrasi"
-                            :active="request()->routeIs(['super-admin.release-team-accounts.*', 'super-admin.users.*', 'super-admin.roles.*', 'super-admin.audit-log.*'])">
+                            :active="request()->routeIs(['super-admin.users.*', 'super-admin.roles.*', 'super-admin.audit-log.*', 'super-admin.opds.*'])">
                             <x-slot:icon>
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                         d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
                                 </svg>
                             </x-slot:icon>
-
-                            @if ($canManageReleaseTeam)
-                                <x-sidebar-link nested :href="route('super-admin.release-team-accounts.index')" :active="request()->routeIs('super-admin.release-team-accounts.*')">
-                                    <x-slot:icon>
-                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
-                                        </svg>
-                                    </x-slot:icon>
-                                    Akun Tim Rilis
-                                </x-sidebar-link>
-                            @endif
 
                             @if ($canViewAuditLog)
                                 <x-sidebar-link nested :href="route('super-admin.audit-log.index')" :active="request()->routeIs('super-admin.audit-log.*')">
@@ -259,6 +247,18 @@
                                     Kelola Role
                                 </x-sidebar-link>
                             @endif
+
+                            @if ($canManageMasterData)
+                                <x-sidebar-link nested :href="route('super-admin.opds.index')" :active="request()->routeIs('super-admin.opds.*')">
+                                    <x-slot:icon>
+                                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" />
+                                        </svg>
+                                    </x-slot:icon>
+                                    Kelola OPD
+                                </x-sidebar-link>
+                            @endif
                         </x-sidebar-group>
                     @endif
 
@@ -272,6 +272,16 @@
                                 </svg>
                             </x-slot:icon>
                             Dashboard
+                        </x-sidebar-link>
+
+                        <x-sidebar-link :href="route('change-manager.release-team')" :active="request()->routeIs('change-manager.release-team')">
+                            <x-slot:icon>
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                        d="M15 19.5v-1.5a3 3 0 0 0-3-3H6.75a3 3 0 0 0-3 3v1.5M9.375 9.75a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.875 9.75v-1.5a3 3 0 0 0-2.25-2.9M14.625 4.02a3 3 0 0 1 0 5.46" />
+                                </svg>
+                            </x-slot:icon>
+                            Pantau Tim Rilis
                         </x-sidebar-link>
 
                                                 @can('viewAny', \App\Models\DashboardBanner::class)
@@ -314,7 +324,7 @@
                                         d="M6 12 3.27 3.125a59.769 59.769 0 0 1 21.485 9.375 59.769 59.769 0 0 1-21.485 9.375L6 12Zm0 0h8.25" />
                                 </svg>
                             </x-slot:icon>
-                            Disposisi RFC
+                            Ringkasan Disposisi
                         </x-sidebar-link>
                     @endif
                 @elseif (! $canViewSuperAdminDashboard)
@@ -518,31 +528,57 @@
                     </div>
 
                     {{-- Pencarian desktop --}}
-                    <form action="{{ route('change-requests.index') }}" method="GET" class="hidden flex-1 md:block">
-                        <div class="relative max-w-xl">
-                            <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+                    @unless (request()->routeIs([
+                        'change-requests.index',
+                        'change-requests.deletions.index',
+                        'disposition.index',
+                        'super-admin.users.index',
+                        'super-admin.audit-log.index',
+                        'super-admin.roles.index',
+                        'super-admin.opds.index',
+                        'release-team.dashboard',
+                        'dashboard-banners.index',
+                    ]))
+                        <form action="{{ route('change-requests.index') }}" method="GET" class="hidden flex-1 md:block">
+                            <div class="relative max-w-xl">
+                                <button type="submit" aria-label="Cari"
+                                    class="absolute left-4 top-1/2 z-10 -translate-y-1/2 text-slate-400 transition hover:text-blue-600 focus:outline-none focus-visible:text-blue-600">
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                        aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
+                                    </svg>
+                                </button>
+                                <input type="search" name="q" value="{{ request('q') }}"
+                                    placeholder="Cari judul, nomor RFC, atau nomor tiket..."
+                                    aria-label="Cari judul, nomor RFC, atau nomor tiket"
+                                    class="h-11 w-full rounded-full border border-slate-200 bg-slate-100/70 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                            </div>
+                        </form>
+                    @endunless
+
+                    <div class="ml-auto flex items-center gap-1.5 sm:gap-3">
+                        {{-- Pencarian mobile --}}
+                        @unless (request()->routeIs([
+                            'change-requests.index',
+                            'change-requests.deletions.index',
+                            'disposition.index',
+                            'super-admin.users.index',
+                            'super-admin.audit-log.index',
+                            'super-admin.roles.index',
+                            'super-admin.opds.index',
+                            'release-team.dashboard',
+                            'dashboard-banners.index',
+                        ]))
+                            <button type="button" x-on:click="mobileSearch = !mobileSearch"
+                                class="grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100 md:hidden"
+                                aria-label="Cari">
                                 <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
                                 </svg>
-                            </span>
-                            <input type="search" name="q" value="{{ request('q') }}"
-                                placeholder="Cari RFC, nomor tiket, atau kata kunci..."
-                                aria-label="Cari RFC, nomor tiket, atau kata kunci"
-                                class="h-11 w-full rounded-full border border-slate-200 bg-slate-100/70 pl-11 pr-12 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
-                        </div>
-                    </form>
-
-                    <div class="ml-auto flex items-center gap-1.5 sm:gap-3">
-                        {{-- Pencarian mobile --}}
-                        <button type="button" x-on:click="mobileSearch = !mobileSearch"
-                            class="grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100 md:hidden"
-                            aria-label="Cari">
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
-                            </svg>
-                        </button>
+                            </button>
+                        @endunless
 
                         {{-- Notifikasi --}}
                         <div class="relative"
@@ -734,19 +770,31 @@
                 </div>
 
                 {{-- Pencarian mobile --}}
-                <div x-show="mobileSearch" x-cloak class="border-t border-slate-100 px-4 py-3 md:hidden">
-                    <form action="{{ route('change-requests.index') }}" method="GET" class="relative">
-                        <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
-                            </svg>
-                        </span>
-                        <input type="search" name="q" value="{{ request('q') }}"
-                            placeholder="Cari RFC, nomor tiket, atau kata kunci..."
-                            class="h-10 w-full rounded-full border border-slate-200 bg-slate-100/70 pl-10 pr-4 text-sm placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
-                    </form>
-                </div>
+                @unless (request()->routeIs([
+                    'change-requests.index',
+                    'change-requests.deletions.index',
+                    'disposition.index',
+                    'super-admin.users.index',
+                    'super-admin.audit-log.index',
+                    'super-admin.roles.index',
+                    'super-admin.opds.index',
+                    'release-team.dashboard',
+                    'dashboard-banners.index',
+                ]))
+                    <div x-show="mobileSearch" x-cloak class="border-t border-slate-100 px-4 py-3 md:hidden">
+                        <form action="{{ route('change-requests.index') }}" method="GET" class="relative">
+                            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" />
+                                </svg>
+                            </span>
+                            <input type="search" name="q" value="{{ request('q') }}"
+                                placeholder="Cari judul, nomor RFC, atau nomor tiket..."
+                                class="h-10 w-full rounded-full border border-slate-200 bg-slate-100/70 pl-10 pr-4 text-sm placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                        </form>
+                    </div>
+                @endunless
             </header>
 
             {{-- Konten halaman --}}

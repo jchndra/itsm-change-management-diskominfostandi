@@ -225,7 +225,7 @@ class ListChangeRequests extends Component
         // Opsi filter dipakai oleh seluruh tampilan peran.
         $filterOptions = [
             'applications' => Application::orderBy('name')->get(['id', 'name']),
-            'opds' => Opd::orderBy('name')->get(['id', 'name']),
+            'opds' => Opd::orderBy('name')->get(['id', 'name', 'category']),
             'statuses' => collect(RfcStatus::cases())->mapWithKeys(
                 fn (RfcStatus $status) => [$status->value => $status->filterLabel()]
             ),
@@ -361,7 +361,11 @@ class ListChangeRequests extends Component
 
                 $query->where(function (Builder $sub) use ($draftId, $includeTicketNumber): void {
                     $sub->where('title', 'like', "%{$this->search}%")
-                        ->orWhere('rfc_number', 'like', "%{$this->search}%");
+                        ->orWhere('rfc_number', 'like', "%{$this->search}%")
+                        ->orWhereHas(
+                            'submittedBy',
+                            fn (Builder $user) => $user->where('name', 'like', "%{$this->search}%")
+                        );
 
                     if ($includeTicketNumber) {
                         $sub->orWhere('ticket_number', 'like', "%{$this->search}%");

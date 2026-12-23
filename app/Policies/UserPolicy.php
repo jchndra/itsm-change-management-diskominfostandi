@@ -11,11 +11,6 @@ class UserPolicy
         return $user->can('users.manage');
     }
 
-    public function manage(User $user): bool
-    {
-        return $user->can('users.manage');
-    }
-
     public function resetPassword(User $user, User $targetUser): bool
     {
         return $this->canManageTarget($user, $targetUser);
@@ -52,11 +47,6 @@ class UserPolicy
     public function restore(User $user, User $targetUser): bool
     {
         return $user->can('users.manage') && $targetUser->trashed();
-    }
-
-    public function assignRoles(User $user, User $targetUser): bool
-    {
-        return $this->updateRole($user, $targetUser);
     }
 
     private function canManageTarget(User $user, User $targetUser): bool

@@ -1,16 +1,14 @@
 <?php
 
 use App\Enums\RfcStatus;
-use App\Livewire\SuperAdmin\ReleaseTeamAccounts;
 use App\Models\ChangeRequest;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Services\DashboardRedirector;
-use App\Services\RoleManagementService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
-use Livewire\Livewire;
+use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -101,12 +99,14 @@ it('menampilkan menu pengelolaan akun hanya bagi pengguna dengan permission', fu
     $this->actingAs($superAdmin)
         ->get(route('notifications.index'))
         ->assertOk()
-        ->assertSee('Akun Tim Rilis')
-        ->assertSee(route('super-admin.release-team-accounts.index'));
+        ->assertSee('Kelola Pengguna')
+        ->assertSee(route('super-admin.users.index'))
+        ->assertDontSee('Akun Tim Rilis');
 
     $this->actingAs($changeManager)
         ->get(route('notifications.index'))
         ->assertOk()
+        ->assertDontSee('Kelola Pengguna')
         ->assertDontSee('Akun Tim Rilis');
 
     $this->actingAs($releaseTeam)
@@ -114,15 +114,15 @@ it('menampilkan menu pengelolaan akun hanya bagi pengguna dengan permission', fu
         ->assertOk()
         ->assertSee('Tugas Saya')
         ->assertDontSee('Daftar RFC')
+        ->assertDontSee('Kelola Pengguna')
         ->assertDontSee('Akun Tim Rilis')
         ->assertDontSee('Dashboard Change Manager');
 });
 
 it('menampilkan menu audit log bagi pengguna dengan permission audit_log.view', function () {
     $admin = releaseTeamPermissionUser(['Super Admin']);
-    $service = app(RoleManagementService::class);
-    $role = $service->createRole($admin, 'Auditor', ['audit_log.view']);
-    $auditor = releaseTeamPermissionUser(['Auditor']);
+    $auditor = releaseTeamPermissionUser(['Pemohon']);
+    $auditor->givePermissionTo('audit_log.view');
 
     $this->actingAs($auditor)
         ->get(route('super-admin.audit-log.index'))
@@ -138,24 +138,8 @@ it('menampilkan menu audit log bagi pengguna dengan permission audit_log.view', 
     $this->actingAs($admin)
         ->get(route('super-admin.audit-log.index'))
         ->assertOk();
-
-    $this->actingAs($admin)
-        ->get(route('super-admin.audit-log.index'))
-        ->assertOk();
 });
 
-it('menolak halaman akun Tim Rilis bagi pengguna tanpa permission pengelolaan', function (string $role) {
-    $user = releaseTeamPermissionUser([$role]);
-
-    $this->actingAs($user)
-        ->get(route('super-admin.release-team-accounts.index'))
-        ->assertForbidden();
-
-    Livewire::actingAs($user)
-        ->test(ReleaseTeamAccounts::class)
-        ->assertForbidden();
-})->with([
-    'change manager' => ['Change Manager'],
-    'pemohon' => ['Pemohon'],
-    'tim rilis' => ['Tim Rilis'],
-]);
+it('tidak lagi mendaftarkan rute halaman akun Tim Rilis terpisah', function () {
+    expect(Route::has('super-admin.release-team-accounts.index'))->toBeFalse();
+});

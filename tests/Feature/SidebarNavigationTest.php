@@ -92,7 +92,8 @@ it('menampilkan submenu Administrasi hanya untuk pengguna yang berwenang', funct
     expect($superAdminSidebar)->toContain('aria-controls="sidebar-submenu-administration"')
         ->and($superAdminSidebar)->toContain('Kelola Pengguna')
         ->and($superAdminSidebar)->toContain('Kelola Role')
-        ->and($superAdminSidebar)->toContain('Akun Tim Rilis')
+        ->and($superAdminSidebar)->toContain('Kelola OPD')
+        ->and($superAdminSidebar)->not->toContain('Akun Tim Rilis')
         ->and($superAdminSidebar)->not->toContain('Daftar RFC');
 
     $managerSidebar = sidebarNavigationHtml(
@@ -101,6 +102,7 @@ it('menampilkan submenu Administrasi hanya untuk pengguna yang berwenang', funct
 
     expect($managerSidebar)->not->toContain('aria-controls="sidebar-submenu-administration"')
         ->and($managerSidebar)->not->toContain('Kelola Pengguna')
+        ->and($managerSidebar)->not->toContain('Kelola OPD')
         ->and($managerSidebar)->not->toContain('Akun Tim Rilis');
 });
 

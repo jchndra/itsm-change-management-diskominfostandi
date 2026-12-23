@@ -19,12 +19,14 @@ class ReleaseTeamMemberFactory extends Factory
      */
     public function definition(): array
     {
+        $division = fake()->randomElement(ReleaseTeamDivision::cases());
+
         return [
             'user_id' => null,
             'name' => fake()->name(),
             'nip_or_nik' => fake()->numerify('################'),
-            'role_title' => fake()->randomElement(ReleaseTeamDivision::values()),
-            'team_group' => fake()->randomElement(['aplikasi', 'jaringan', 'database']),
+            'role_title' => $division->value,
+            'team_group' => $division->teamGroup(),
             'phone_number' => fake()->numerify('08##########'),
             'is_active' => true,
         ];

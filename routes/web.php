@@ -3,12 +3,14 @@
 use App\Http\Controllers\ChangeRequestAttachmentController;
 use App\Http\Controllers\DashboardBannerAttachmentController;
 use App\Http\Controllers\ImplementationEvidenceController;
+use App\Http\Controllers\ReleaseTeamExportController;
 use App\Http\Controllers\RfcDocumentController;
 use App\Http\Controllers\RfcExportController;
 use App\Http\Controllers\RfcResultPdfController;
 use App\Livewire\Auth\Login;
 // use App\Livewire\Auth\Register; // Registrasi mandiri ditutup; komponen tetap disimpan untuk dipakai ulang.
 use App\Livewire\Calendar\ReleaseCalendar;
+use App\Livewire\ChangeManager\ReleaseTeamMonitor;
 use App\Livewire\ChangeRequests\AssessRisk;
 use App\Livewire\ChangeRequests\CreateChangeRequest;
 use App\Livewire\ChangeRequests\DeletionHistory;
@@ -31,7 +33,7 @@ use App\Livewire\Notifications;
 use App\Livewire\Profile;
 use App\Livewire\Requester\Dashboard;
 use App\Livewire\SuperAdmin\AccountAuditLog;
-use App\Livewire\SuperAdmin\ReleaseTeamAccounts;
+use App\Livewire\SuperAdmin\Opds;
 use App\Livewire\SuperAdmin\Roles;
 use App\Livewire\SuperAdmin\UserDetail;
 use App\Livewire\SuperAdmin\Users;
@@ -92,6 +94,14 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:viewChangeManagerDashboard')
         ->name('change-manager.dashboard');
 
+    Route::get('/change-manager/tim-rilis', ReleaseTeamMonitor::class)
+        ->middleware('can:viewChangeManagerDashboard')
+        ->name('change-manager.release-team');
+
+    Route::get('/change-manager/tim-rilis/export', ReleaseTeamExportController::class)
+        ->middleware('can:viewChangeManagerDashboard')
+        ->name('change-manager.release-team.export');
+
     Route::get('/release-team/dashboard', ReleaseTeamDashboard::class)
         ->middleware('can:rfc.view_assigned')
         ->name('release-team.dashboard');
@@ -99,10 +109,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/kalender', ReleaseCalendar::class)
         ->middleware(RoleMiddleware::class.':Tim Rilis|Change Manager')
         ->name('release-calendar.index');
-
-    Route::get('/super-admin/release-team-accounts', ReleaseTeamAccounts::class)
-        ->middleware('can:release_team.manage')
-        ->name('super-admin.release-team-accounts.index');
 
     Route::get('/super-admin/users', Users::class)
         ->middleware('can:users.manage')
@@ -119,6 +125,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/super-admin/roles', Roles::class)
         ->middleware('can:roles.manage')
         ->name('super-admin.roles.index');
+
+    Route::get('/super-admin/opds', Opds::class)
+        ->middleware('can:master_data.manage')
+        ->name('super-admin.opds.index');
 
     // Rute Dasbor Pemohon (Dikeluarkan dari prefix agar URL lebih bersih)
     Route::get('/requester/dashboard', Dashboard::class)->name('requester.dashboard');

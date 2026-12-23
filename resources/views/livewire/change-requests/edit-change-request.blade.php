@@ -186,17 +186,22 @@
 
                         {{-- Aplikasi / Sistem Tujuan --}}
                         <div>
-                            <label for="application_id" class="mb-1.5 block text-sm font-semibold text-slate-700">Sistem / Layanan yang Terdampak <span class="text-rose-600" aria-hidden="true">*</span></label>
-                            <select id="application_id" wire:model="application_id"
-                                @error('application_id') aria-invalid="true" aria-describedby="application-id-error" @enderror
-                                class="{{ $inputBase }} {{ $errors->has('application_id') ? 'border-rose-400' : 'border-slate-300' }}">
-                                <option value="">-- Pilih Aplikasi --</option>
-                                @foreach ($applications as $app)
-                                    <option value="{{ $app->id }}">
-                                        {{ $app->name }} ({{ $app->opd->code ?? 'OPD' }})
-                                    </option>
-                                @endforeach
-                            </select>
+                            <label for="application_id-select2" class="mb-1.5 block text-sm font-semibold text-slate-700">Sistem / Layanan yang Terdampak <span class="text-rose-600" aria-hidden="true">*</span></label>
+                            <div class="{{ $errors->has('application_id') ? 'select2-has-error' : '' }}">
+                                <div wire:ignore>
+                                    <select id="application_id" data-select2-enabled data-wire-model="application_id"
+                                        data-placeholder="-- Pilih Aplikasi --"
+                                        @error('application_id') aria-invalid="true" aria-describedby="application-id-error" @enderror
+                                        class="{{ $inputBase }} {{ $errors->has('application_id') ? 'border-rose-400' : 'border-slate-300' }}">
+                                        <option value="">-- Pilih Aplikasi --</option>
+                                        @foreach ($applications as $app)
+                                            <option value="{{ $app->id }}" @selected((string) $application_id === (string) $app->id)>
+                                                {{ $app->name }} ({{ $app->opd->code ?? 'OPD' }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
                             @error('application_id')
                                 <p id="application-id-error" class="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-600" role="alert">
                                     <svg class="mt-0.5 h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

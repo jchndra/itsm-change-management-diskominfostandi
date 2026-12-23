@@ -1,0 +1,171 @@
+/* Tema Select2 agar selaras dengan input Tailwind aplikasi. */
+.select2-container {
+    font-family: inherit;
+}
+
+.select2-container--default .select2-selection--single {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 2.625rem;
+    border: 1px solid rgb(203 213 225);
+    border-radius: 0.75rem;
+    background-color: #fff;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__rendered {
+    width: 100%;
+    padding: 0.625rem 2.25rem 0.625rem 0.875rem;
+    color: rgb(30 41 59);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__placeholder {
+    color: rgb(148 163 184);
+}
+
+.select2-container--default .select2-selection--single.select2-selection--clearable .select2-selection__rendered {
+    padding-right: 3.5rem;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__clear {
+    position: absolute;
+    top: 50%;
+    right: 2.125rem;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: rgb(148 163 184);
+    font-size: 1.125rem;
+    line-height: 1;
+    transform: translateY(-50%);
+}
+
+.select2-container--default .select2-selection--single .select2-selection__clear:hover {
+    color: rgb(225 29 72);
+}
+
+.select2-container--default .select2-selection--single .select2-selection__arrow {
+    top: 0;
+    right: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 100%;
+}
+
+.select2-container--default .select2-selection--single .select2-selection__arrow b {
+    border-color: rgb(100 116 139) transparent transparent transparent;
+}
+
+.select2-container--default.select2-container--open .select2-selection--single .select2-selection__arrow b {
+    border-color: transparent transparent rgb(100 116 139) transparent;
+}
+
+.select2-container--default.select2-container--focus .select2-selection--single,
+.select2-container--default.select2-container--open .select2-selection--single {
+    border-color: rgb(59 130 246);
+    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.3);
+}
+
+.select2-has-error .select2-container--default .select2-selection--single {
+    border-color: rgb(251 113 133);
+}
+
+.select2-has-error .select2-container--default.select2-container--focus .select2-selection--single,
+.select2-has-error .select2-container--default.select2-container--open .select2-selection--single {
+    border-color: rgb(251 113 133);
+    box-shadow: 0 0 0 3px rgb(251 113 133 / 0.25);
+}
+
+.select2-dropdown {
+    z-index: 9999;
+    overflow: hidden;
+    border: 1px solid rgb(226 232 240);
+    border-radius: 0.75rem;
+    background-color: #fff;
+    box-shadow: 0 18px 40px -12px rgb(15 23 42 / 0.25);
+}
+
+.select2-container--open .select2-dropdown--below {
+    margin-top: 0.375rem;
+}
+
+.select2-container--open .select2-dropdown--above {
+    margin-top: -0.375rem;
+}
+
+.select2-search--dropdown {
+    padding: 0.5rem 0.5rem 0.375rem;
+}
+
+.select2-search--dropdown .select2-search__field {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid rgb(203 213 225);
+    border-radius: 0.625rem;
+    color: rgb(30 41 59);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    outline: none;
+}
+
+.select2-search--dropdown .select2-search__field:focus {
+    border-color: rgb(59 130 246);
+    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.25);
+}
+
+.select2-results__options {
+    max-height: 16rem;
+    padding: 0.25rem;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(148 163 184 / 0.5) transparent;
+}
+
+.select2-container--default .select2-results__option {
+    padding: 0.5rem 0.625rem;
+    border-radius: 0.5rem;
+    color: rgb(30 41 59);
+    font-size: 0.875rem;
+    line-height: 1.35;
+}
+
+.select2-container--default .select2-results__option--selectable {
+    cursor: pointer;
+}
+
+.select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+    background-color: rgb(239 246 255);
+    color: rgb(30 64 175);
+}
+
+.select2-container--default .select2-results__option--selected {
+    background-color: rgb(241 245 249);
+    font-weight: 600;
+}
+
+.select2-container--default .select2-results__option--selected.select2-results__option--highlighted {
+    background-color: rgb(219 234 254);
+    color: rgb(30 64 175);
+}
+
+.select2-container--default .select2-results__option--disabled {
+    color: rgb(148 163 184);
+}
+
+.select2-container--default .select2-results__message {
+    padding: 0.75rem 0.5rem;
+    color: rgb(100 116 139);
+    font-size: 0.875rem;
+    text-align: center;
+}

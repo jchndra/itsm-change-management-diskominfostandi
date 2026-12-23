@@ -1,6 +1,6 @@
 <div class="theme-sky space-y-6">
     <x-ui.page-header eyebrow="Audit" title="Audit Log Akun"
-        description="Riwayat perubahan akun, autentikasi, dan Tim Rilis. Hanya untuk dibaca."
+        description="Riwayat perubahan akun, autentikasi, Tim Rilis, dan master data OPD. Hanya untuk dibaca."
         icon-tone="navy">
         <x-slot:icon>
             <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -10,7 +10,7 @@
         </x-slot:icon>
     </x-ui.page-header>
 
-    <x-dashboard.panel title="Audit Log" description="Riwayat perubahan akun dan autentikasi.">
+    <x-dashboard.panel title="Audit Log" description="Riwayat perubahan akun, autentikasi, Tim Rilis, dan master data OPD.">
         <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex flex-wrap gap-2">
                 <select wire:model.live="logType"
@@ -19,6 +19,7 @@
                     <option value="account">Akun</option>
                     <option value="auth">Autentikasi</option>
                     <option value="release_team">Tim Rilis</option>
+                    <option value="master_data">Master Data OPD</option>
                 </select>
 
                 <select wire:model.live="eventFilter"

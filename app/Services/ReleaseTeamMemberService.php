@@ -34,13 +34,19 @@ class ReleaseTeamMemberService
 
             $oldDivision = $lockedMember->role_title;
 
+            $teamGroup = ReleaseTeamDivision::from($division)->teamGroup();
+
             if ($oldDivision === $division) {
+                if ($lockedMember->team_group !== $teamGroup) {
+                    $lockedMember->update(['team_group' => $teamGroup]);
+                }
+
                 return $lockedMember->fresh(['user']);
             }
 
             $lockedMember->update([
                 'role_title' => $division,
-                'team_group' => ReleaseTeamDivision::from($division)->teamGroup(),
+                'team_group' => $teamGroup,
             ]);
 
             activity('release_team')

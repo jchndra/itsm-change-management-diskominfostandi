@@ -3,7 +3,6 @@
 use App\Enums\ReleaseTeamDivision;
 use App\Exceptions\ReleaseTeamAccountException;
 use App\Exceptions\UserAccountException;
-use App\Livewire\SuperAdmin\ReleaseTeamAccounts;
 use App\Livewire\SuperAdmin\Users;
 use App\Models\Opd;
 use App\Models\ReleaseTeamMember;
@@ -74,6 +73,20 @@ test('model menolak bagian Tim Rilis di luar tiga bagian resmi', function () {
         ->toThrow(DomainException::class, 'Bagian Tim Rilis tidak valid.');
 });
 
+test('model mengisi team_group saat dibuat dan menyinkronkannya saat role_title diubah langsung', function () {
+    $member = ReleaseTeamMember::factory()->create([
+        'role_title' => 'Aplikasi',
+        'team_group' => null,
+    ]);
+
+    expect($member->fresh()->team_group)->toBe('aplikasi');
+
+    $member->update(['role_title' => 'Pusat Data']);
+
+    expect($member->fresh()->role_title)->toBe('Pusat Data')
+        ->and($member->fresh()->team_group)->toBe('database');
+});
+
 test('service akun menolak bagian Tim Rilis yang tidak valid', function () {
     $admin = releaseTeamDivisionUser('Super Admin');
     $opd = Opd::factory()->create(['is_active' => true]);
@@ -134,25 +147,56 @@ test('form buat akun Tim Rilis menolak bagian di luar tiga bagian resmi', functi
     expect(User::query()->where('email', 'bagian.invalid.ui@example.test')->exists())->toBeFalse();
 });
 
-test('Super Admin dapat mengubah bagian anggota Tim Rilis dan mencatat activity log', function () {
+test('migrasi backfill mengisi team_group anggota Tim Rilis yang kosong', function () {
+    $member = ReleaseTeamMember::factory()->create(['role_title' => 'Pusat Data']);
+
+    DB::table('release_team_members')
+        ->where('id', $member->id)
+        ->update(['team_group' => null]);
+
+    $migration = require database_path('migrations/2026_12_21_093449_backfill_team_group_on_release_team_members_table.php');
+
+    $migration->up();
+
+    expect($member->fresh()->team_group)->toBe('database');
+});
+
+test('service menyinkronkan team_group saat bagian yang sama disimpan ulang', function () {
     $admin = releaseTeamDivisionUser('Super Admin');
-    $member = ReleaseTeamMember::factory()->create([
-        'name' => 'Anggota Uji',
+    $member = ReleaseTeamMember::factory()->create(['role_title' => 'Aplikasi']);
+
+    DB::table('release_team_members')
+        ->where('id', $member->id)
+        ->update(['team_group' => null]);
+
+    $updated = app(ReleaseTeamMemberService::class)->updateDivision($member, 'Aplikasi', $admin);
+
+    expect($updated->team_group)->toBe('aplikasi');
+});
+
+test('Super Admin dapat mengubah bagian Tim Rilis lewat Kelola Pengguna dan mencatat activity log', function () {
+    $admin = releaseTeamDivisionUser('Super Admin');
+    $opd = Opd::factory()->create(['is_active' => true]);
+    $target = releaseTeamDivisionUser('Tim Rilis', [
+        'opd_id' => $opd->id,
+        'position' => 'Staf',
+    ]);
+    $member = ReleaseTeamMember::factory()->linkedTo($target)->create([
+        'name' => $target->name,
         'role_title' => 'Aplikasi',
         'is_active' => true,
     ]);
 
     Livewire::actingAs($admin)
-        ->test(ReleaseTeamAccounts::class)
-        ->call('openEditDivisionModal', $member->id)
-        ->assertSet('showEditDivisionModal', true)
-        ->assertSet('editDivision', 'Aplikasi')
-        ->set('editDivision', 'Pusat Data')
-        ->set('confirmPassword', 'kata-sandi-lama')
-        ->call('updateDivision')
+        ->test(Users::class)
+        ->call('openEditModal', $target->id)
+        ->assertSet('showEditModal', true)
+        ->assertSet('editRoleTitle', 'Aplikasi')
+        ->set('editRoleTitle', 'Pusat Data')
+        ->call('saveEdit')
         ->assertHasNoErrors()
-        ->assertSet('showEditDivisionModal', false)
-        ->assertSee('berhasil diubah');
+        ->assertSet('showEditModal', false)
+        ->assertSee('berhasil diperbarui');
 
     $activity = Activity::query()
         ->where('subject_type', ReleaseTeamMember::class)
@@ -169,50 +213,82 @@ test('Super Admin dapat mengubah bagian anggota Tim Rilis dan mencatat activity 
         ->and($activity->causer_id)->toBe($admin->id);
 });
 
-test('ubah bagian Tim Rilis menolak konfirmasi kata sandi salah', function () {
+test('edit bagian Tim Rilis lewat Kelola Pengguna menolak nilai di luar tiga bagian resmi', function () {
     $admin = releaseTeamDivisionUser('Super Admin');
-    $member = ReleaseTeamMember::factory()->create([
-        'name' => 'Anggota Uji',
+    $opd = Opd::factory()->create(['is_active' => true]);
+    $target = releaseTeamDivisionUser('Tim Rilis', [
+        'opd_id' => $opd->id,
+        'position' => 'Staf',
+    ]);
+    $member = ReleaseTeamMember::factory()->linkedTo($target)->create([
+        'name' => $target->name,
         'role_title' => 'Aplikasi',
         'is_active' => true,
     ]);
 
     Livewire::actingAs($admin)
-        ->test(ReleaseTeamAccounts::class)
-        ->call('openEditDivisionModal', $member->id)
-        ->set('editDivision', 'Pusat Data')
-        ->set('confirmPassword', 'kata-sandi-yang-salah')
-        ->call('updateDivision')
-        ->assertHasErrors('confirmPassword');
+        ->test(Users::class)
+        ->call('openEditModal', $target->id)
+        ->set('editRoleTitle', 'DevOps Engineer')
+        ->call('saveEdit')
+        ->assertHasErrors(['editRoleTitle' => 'in']);
 
     expect($member->fresh()->role_title)->toBe('Aplikasi');
 });
 
-test('ubah bagian menolak nilai di luar tiga bagian resmi', function () {
+test('edit bagian Tim Rilis lewat Kelola Pengguna wajib memilih bagian', function () {
     $admin = releaseTeamDivisionUser('Super Admin');
-    $member = ReleaseTeamMember::factory()->create([
-        'name' => 'Anggota Uji',
+    $opd = Opd::factory()->create(['is_active' => true]);
+    $target = releaseTeamDivisionUser('Tim Rilis', [
+        'opd_id' => $opd->id,
+        'position' => 'Staf',
+    ]);
+    $member = ReleaseTeamMember::factory()->linkedTo($target)->create([
+        'name' => $target->name,
         'role_title' => 'Aplikasi',
         'is_active' => true,
     ]);
 
     Livewire::actingAs($admin)
-        ->test(ReleaseTeamAccounts::class)
-        ->call('openEditDivisionModal', $member->id)
-        ->set('editDivision', 'DevOps Engineer')
-        ->call('updateDivision')
-        ->assertHasErrors(['editDivision' => 'in']);
+        ->test(Users::class)
+        ->call('openEditModal', $target->id)
+        ->set('editRoleTitle', '')
+        ->call('saveEdit')
+        ->assertHasErrors(['editRoleTitle' => 'required']);
 
     expect($member->fresh()->role_title)->toBe('Aplikasi');
 });
 
-test('kebijakan hanya mengizinkan pengelola Tim Rilis mengubah bagian', function () {
+test('edit akun Tim Rilis lewat Kelola Pengguna menyinkronkan identitas ke anggota', function () {
     $admin = releaseTeamDivisionUser('Super Admin');
-    $requester = releaseTeamDivisionUser('Pemohon');
-    $member = ReleaseTeamMember::factory()->create(['role_title' => 'Aplikasi']);
+    $opd = Opd::factory()->create(['is_active' => true]);
+    $target = releaseTeamDivisionUser('Tim Rilis', [
+        'opd_id' => $opd->id,
+        'position' => 'Staf',
+        'name' => 'Nama Lama',
+        'nip' => '111111111111111111',
+        'phone_number' => '081100000000',
+    ]);
+    $member = ReleaseTeamMember::factory()->linkedTo($target)->create([
+        'name' => 'Nama Lama',
+        'nip_or_nik' => '111111111111111111',
+        'phone_number' => '081100000000',
+        'role_title' => 'Aplikasi',
+        'is_active' => true,
+    ]);
 
-    expect($admin->can('update', $member))->toBeTrue()
-        ->and($requester->can('update', $member))->toBeFalse();
+    Livewire::actingAs($admin)
+        ->test(Users::class)
+        ->call('openEditModal', $target->id)
+        ->set('editName', 'Nama Baru')
+        ->set('editNip', '222222222222222222')
+        ->set('editPhoneNumber', '082200000000')
+        ->call('saveEdit')
+        ->assertHasNoErrors();
+
+    expect($member->fresh()->name)->toBe('Nama Baru')
+        ->and($member->fresh()->nip_or_nik)->toBe('222222222222222222')
+        ->and($member->fresh()->phone_number)->toBe('082200000000');
 });
 
 test('service menolak pengguna tanpa permission mengubah bagian', function () {

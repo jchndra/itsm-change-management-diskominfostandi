@@ -15,6 +15,13 @@ class AccountAuditLog extends Component
     use WithPagination;
 
     /**
+     * Jenis log yang ditampilkan pada halaman audit.
+     *
+     * @var array<int, string>
+     */
+    private const LOG_NAMES = ['account', 'auth', 'release_team', 'master_data'];
+
+    /**
      * Label bahasa Indonesia untuk event audit yang dikenal.
      *
      * @var array<string, string>
@@ -37,10 +44,16 @@ class AccountAuditLog extends Component
         'superadmin_created_via_cli' => 'Super Admin dibuat via CLI',
         'release_team_account_created' => 'Akun Tim Rilis dibuat',
         'release_team_account_linked' => 'Akun Tim Rilis ditautkan',
+        'release_team_account_unlinked' => 'Tautan akun Tim Rilis dilepas',
         'release_team_division_updated' => 'Bagian Tim Rilis diubah',
         'role_created' => 'Role dibuat',
         'role_updated' => 'Role diperbarui',
         'role_deleted' => 'Role dihapus',
+        'opd_created' => 'OPD dibuat',
+        'opd_updated' => 'OPD diperbarui',
+        'opd_activated' => 'OPD diaktifkan',
+        'opd_deactivated' => 'OPD dinonaktifkan',
+        'opd_deleted' => 'OPD dihapus',
     ];
 
     public static function labelFor(?string $event): string
@@ -95,7 +108,7 @@ class AccountAuditLog extends Component
     {
         $query = Activity::query()
             ->with(['causer', 'subject'])
-            ->whereIn('log_name', ['account', 'auth', 'release_team'])
+            ->whereIn('log_name', self::LOG_NAMES)
             ->when($this->logType !== 'all', function (Builder $q): void {
                 $q->where('log_name', $this->logType);
             })
@@ -123,7 +136,7 @@ class AccountAuditLog extends Component
         $activities = $query->paginate(20);
 
         $events = Activity::query()
-            ->whereIn('log_name', ['account', 'auth', 'release_team'])
+            ->whereIn('log_name', self::LOG_NAMES)
             ->get()
             ->pluck('properties.event')
             ->filter()

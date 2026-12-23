@@ -163,9 +163,7 @@
                             @if ($errors->has('opd_id')) aria-describedby="opd-id-error" @endif
                             class="h-[52px] w-full appearance-none rounded-xl border bg-slate-50/80 pl-11 pr-10 text-[14px] text-slate-900 outline-none transition focus:border-[#1746d1] focus:bg-white focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:text-slate-400 {{ $errors->has('opd_id') ? 'border-rose-400' : 'border-slate-200' }}">
                             <option value="">Pilih OPD/unit kerja</option>
-                            @foreach ($opds as $opd)
-                                <option value="{{ $opd->id }}">{{ $opd->name }}</option>
-                            @endforeach
+                            <x-opd-option-groups :opds="$opds" />
                         </select>
                         <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                             fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"

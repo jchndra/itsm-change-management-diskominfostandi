@@ -6,6 +6,7 @@ use App\Exceptions\RfcDispositionException;
 use App\Models\ChangeRequest;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
+use App\Services\ReleaseTeamMonitoringService;
 use App\Services\RfcDispositionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -82,16 +83,22 @@ class Assign extends Component
             "RFC {$this->rfc->displayIdentifier()} berhasil didisposisikan ke Tim Rilis."
         );
 
-        $this->redirect(route('disposition.index', ['tab' => 'assigned']), navigate: true);
+        $this->redirect(route('disposition.index'), navigate: true);
     }
 
-    public function render(): View
+    public function render(ReleaseTeamMonitoringService $monitoringService): View
     {
         // Otorisasi diulang agar request Livewire lanjutan tidak melewati policy.
         $this->authorize('assignRelease', $this->rfc);
 
+        $eligibleMembers = $this->eligibleMembers();
+        $memberLoads = $monitoringService->currentLoadByMember($eligibleMembers->modelKeys());
+        $ranking = $monitoringService->rankMembersByLoad($eligibleMembers, $memberLoads);
+
         return view('livewire.disposition.assign', [
-            'eligibleMembers' => $this->eligibleMembers(),
+            'eligibleMembers' => $ranking['members'],
+            'memberLoads' => $memberLoads,
+            'suggestedMemberId' => $ranking['suggested_member_id'],
         ])->title('Disposisi RFC - '.$this->rfc->displayIdentifier());
     }
 

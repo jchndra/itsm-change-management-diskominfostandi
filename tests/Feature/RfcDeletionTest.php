@@ -89,7 +89,7 @@ it('menampilkan notifikasi keberhasilan penghapusan pada dashboard pemohon', fun
         ->assertSee('RFC-2026-8999 berhasil dihapus dan dipindahkan ke Riwayat Penghapusan.');
 });
 
-it('menampilkan aksi hapus pada draft milik pemohon di daftar RFC, bukan di dashboard', function () {
+it('menampilkan draft milik pemohon di dashboard dengan detail saja dan aksi hapus di daftar RFC', function () {
     $pemohon = pemohonBaru();
     $rfc = draftMilik($pemohon, ['rfc_number' => 'RFC-2026-8007', 'title' => 'Draft dengan aksi hapus']);
 
