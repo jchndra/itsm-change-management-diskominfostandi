@@ -705,6 +705,257 @@ it('menyeragamkan label dan palet status tugas di kedua tab', function () {
         ->assertDontSee('>Rollback<', false);
 });
 
+it('menyamakan jumlah lencana tugas bermasalah dengan baris tabel saat filter bermasalah dipilih', function () {
+    $manager = monitoringPageUser(['Change Manager']);
+    $memberA = monitoringPageMember('Anggota Lencana A');
+    $memberB = monitoringPageMember('Anggota Lencana B');
+    $now = now();
+
+    monitoringPageTask($memberA, [
+        'execution_status' => 'in_progress',
+        'created_at' => $now->copy()->subDays(2),
+        'scheduled_end' => $now->copy()->subHour(),
+    ], ['title' => 'RFC Lencana Terlambat']);
+
+    monitoringPageTask($memberB, [
+        'execution_status' => 'pending',
+        'created_at' => $now->copy()->subDays(3),
+        'scheduled_end' => null,
+    ], ['title' => 'RFC Lencana Menunggu']);
+
+    monitoringPageTask($memberA, [
+        'execution_status' => 'pending',
+        'created_at' => $now->copy()->subDays(200),
+        'scheduled_end' => null,
+    ], ['title' => 'RFC Lencana Lama']);
+
+    monitoringPageTask($memberB, [
+        'execution_status' => 'pending',
+        'created_at' => $now->copy()->subDay(),
+        'scheduled_end' => null,
+    ], ['title' => 'RFC Bukan Bermasalah']);
+
+    $responded = monitoringPageTask($memberA, [
+        'execution_status' => 'pending',
+        'created_at' => $now->copy()->subDays(5),
+        'scheduled_end' => null,
+    ], ['title' => 'RFC Sudah Direspons Lencana']);
+
+    monitoringPageUpdate($responded, $memberA->user, 'estimate_set', $now->copy()->subDays(4));
+
+    $completedLate = monitoringPageTask($memberB, [
+        'execution_status' => 'successful',
+        'created_at' => $now->copy()->subDays(6),
+        'executed_at' => $now->copy()->subDays(2),
+        'scheduled_end' => $now->copy()->subDays(3),
+    ], ['title' => 'RFC Selesai Terlambat Lencana']);
+
+    expect($completedLate->execution_status)->toBe('successful');
+
+    $deletedRfc = monitoringPageRfc(['title' => 'RFC Lencana Terhapus']);
+    ReleaseTask::factory()->forRfc($deletedRfc)->assignedTo($memberA)->create([
+        'assigned_by_id' => $manager->id,
+        'execution_status' => 'in_progress',
+        'created_at' => $now->copy()->subDays(2),
+        'scheduled_end' => $now->copy()->subHour(),
+    ]);
+    $deletedRfc->delete();
+
+    $this->actingAs($manager);
+
+    $wrapper = Livewire::test(ReleaseTeamMonitoring::class)
+        ->assertViewHas('problematicTaskCount', 3)
+        ->assertViewHas('problematicTasksHaveOverdue', true)
+        ->assertSee('3 tugas bermasalah')
+        ->assertSee(route('change-manager.monitoring', [
+            'tab' => 'rfc',
+            'rfc_status' => 'bermasalah',
+        ]))
+        ->assertSeeHtml('border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100');
+
+    $badgeCount = $wrapper->viewData('problematicTaskCount');
+    $filteredTasks = Livewire::test(DispositionIndex::class)
+        ->set('status', 'bermasalah')
+        ->viewData('tasks');
+
+    expect($badgeCount)->toBe(3)
+        ->and($filteredTasks->total())->toBe($badgeCount)
+        ->and($filteredTasks->count())->toBe($badgeCount)
+        ->and(
+            collect($filteredTasks->items())
+                ->pluck('changeRequest.title')
+                ->sort()
+                ->values()
+                ->all()
+        )->toBe([
+            'RFC Lencana Lama',
+            'RFC Lencana Menunggu',
+            'RFC Lencana Terlambat',
+        ]);
+});
+
+it('menampilkan lencana tugas bermasalah kuning saat hanya menunggu respons', function () {
+    $manager = monitoringPageUser(['Change Manager']);
+    $member = monitoringPageMember('Anggota Lencana Kuning');
+
+    monitoringPageTask($member, [
+        'execution_status' => 'pending',
+        'created_at' => now()->subDays(3),
+        'scheduled_end' => null,
+    ], ['title' => 'RFC Lencana Menunggu Saja']);
+
+    $this->actingAs($manager);
+
+    Livewire::test(ReleaseTeamMonitoring::class)
+        ->assertViewHas('problematicTaskCount', 1)
+        ->assertViewHas('problematicTasksHaveOverdue', false)
+        ->assertSee('1 tugas bermasalah')
+        ->assertSeeHtml('border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100')
+        ->assertDontSeeHtml('border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100');
+});
+
+it('menyembunyikan lencana tugas bermasalah saat jumlahnya nol', function () {
+    $manager = monitoringPageUser(['Change Manager']);
+    $member = monitoringPageMember('Anggota Tanpa Masalah');
+
+    monitoringPageTask($member, [
+        'execution_status' => 'pending',
+        'created_at' => now()->subDay(),
+        'scheduled_end' => null,
+    ], ['title' => 'RFC Tanpa Masalah Lencana']);
+
+    $this->actingAs($manager);
+
+    Livewire::test(ReleaseTeamMonitoring::class)
+        ->assertViewHas('problematicTaskCount', 0)
+        ->assertViewHas('problematicTasksHaveOverdue', false)
+        ->assertDontSee('tugas bermasalah');
+});
+
+it('tidak menampilkan atau menghitung lencana tugas bermasalah tanpa viewDisposition', function () {
+    $dashboardOnly = monitoringPageUser([], ['rfc.assess_risk']);
+    $member = monitoringPageMember('Anggota Lencana Tanpa Hak');
+
+    monitoringPageTask($member, [
+        'execution_status' => 'in_progress',
+        'created_at' => now()->subDays(2),
+        'scheduled_end' => now()->subDay(),
+    ], ['title' => 'RFC Lencana Tanpa Hak']);
+
+    $this->actingAs($dashboardOnly);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    Livewire::test(ReleaseTeamMonitoring::class)
+        ->assertViewHas('problematicTaskCount', 0)
+        ->assertViewHas('problematicTasksHaveOverdue', false)
+        ->assertDontSee('1 tugas bermasalah')
+        ->assertDontSeeHtml('border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100');
+
+    $queries = collect(DB::getQueryLog())->pluck('query');
+    DB::disableQueryLog();
+
+    expect($queries->contains(fn (string $sql): bool => str_contains($sql, 'as overdue_count')))->toBeFalse();
+});
+
+it('menghitung lencana tugas bermasalah dengan satu query tetap saat data bertambah', function () {
+    $manager = monitoringPageUser(['Change Manager']);
+    $member = monitoringPageMember('Anggota Lencana Query');
+    $now = now();
+
+    monitoringPageTask($member, [
+        'execution_status' => 'pending',
+        'created_at' => $now->copy()->subDays(3),
+        'scheduled_end' => null,
+    ], ['title' => 'RFC Lencana Query 0']);
+
+    $service = app(ReleaseTeamMonitoringService::class);
+
+    $countWithSingleQuery = function () use ($service, $now): array {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $summary = $service->problematicTaskSummary($now);
+        $queries = collect(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return [$summary, $queries];
+    };
+
+    [$initialSummary, $initialQueries] = $countWithSingleQuery();
+
+    expect($initialQueries)->toHaveCount(1)
+        ->and($initialSummary)->toBe(['count' => 1, 'has_overdue' => false])
+        ->and($initialQueries->first()['query'])->toContain('as overdue_count');
+
+    foreach (range(1, 8) as $index) {
+        $isOverdue = $index % 2 === 0;
+
+        monitoringPageTask($member, [
+            'execution_status' => $isOverdue ? 'in_progress' : 'pending',
+            'created_at' => $now->copy()->subDays(4),
+            'scheduled_end' => $isOverdue ? $now->copy()->subDay() : null,
+        ], ['title' => 'RFC Lencana Query '.$index]);
+    }
+
+    [$grownSummary, $grownQueries] = $countWithSingleQuery();
+
+    expect($grownQueries)->toHaveCount(1)
+        ->and($grownSummary)->toBe(['count' => 9, 'has_overdue' => true])
+        ->and($grownQueries->first()['query'])->toContain('as overdue_count');
+});
+
+it('menampilkan waktu pembaruan aplikasi tanpa polling di kedua tab', function () {
+    Carbon::setTestNow(Carbon::create(2026, 10, 26, 7, 5, 0, 'UTC'));
+    $manager = monitoringPageUser(['Change Manager']);
+
+    $this->actingAs($manager);
+
+    foreach (['anggota', 'rfc'] as $tab) {
+        $this->get(route('change-manager.monitoring', ['tab' => $tab]))
+            ->assertOk()
+            ->assertSee('Diperbarui 14.05')
+            ->assertSee('Muat ulang')
+            ->assertDontSee('wire:poll');
+    }
+});
+
+it('memuat ulang data kedua tab lewat aksi Livewire biasa', function () {
+    $manager = monitoringPageUser(['Change Manager']);
+    $member = monitoringPageMember('Anggota Muat Ulang');
+
+    $this->actingAs($manager);
+
+    $index = Livewire::test(DispositionIndex::class)
+        ->assertDontSee('RFC Muat Ulang Per RFC');
+
+    monitoringPageTask($member, [
+        'execution_status' => 'in_progress',
+        'created_at' => now()->subDays(2),
+        'scheduled_end' => now()->addDay(),
+    ], ['title' => 'RFC Muat Ulang Per RFC']);
+
+    $index->call('refreshData')
+        ->assertSee('RFC Muat Ulang Per RFC');
+
+    $monitor = Livewire::test(ReleaseTeamMonitor::class)
+        ->assertViewHas('followUpTotal', 0)
+        ->assertDontSee('RFC Muat Ulang Anggota');
+
+    monitoringPageTask($member, [
+        'execution_status' => 'in_progress',
+        'created_at' => now()->subDays(2),
+        'scheduled_end' => now()->subDay(),
+    ], ['title' => 'RFC Muat Ulang Anggota']);
+
+    Carbon::setTestNow(Carbon::create(2026, 10, 26, 15, 7, 0, 'Asia/Jakarta'));
+
+    $monitor->call('refreshData')
+        ->assertViewHas('followUpTotal', 1)
+        ->assertSee('RFC Muat Ulang Anggota')
+        ->assertSee('Diperbarui 15.07');
+});
+
 it('menampilkan satu menu Pemantauan Tim Rilis dan aktif di halaman penugasan', function () {
     $manager = monitoringPageUser(['Change Manager']);
     $requester = monitoringPageUser(['Pemohon']);

@@ -198,6 +198,11 @@
         </x-slot:icon>
 
         <x-slot:actions>
+            <span class="text-[11px] font-medium text-slate-600">Diperbarui {{ $lastUpdatedAt }}</span>
+            <button type="button" wire:click="refreshData"
+                class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                Muat ulang
+            </button>
             <span
                 class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 shadow-sm">
                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>

@@ -8,6 +8,17 @@
                     d="M15 19.5v-1.5a3 3 0 0 0-3-3H6.75a3 3 0 0 0-3 3v1.5M9.375 9.75a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.875 9.75v-1.5a3 3 0 0 0-2.25-2.9M14.625 4.02a3 3 0 0 1 0 5.46" />
             </svg>
         </x-slot:icon>
+
+        @if ($problematicTaskCount > 0)
+            <x-slot:actions>
+                <a href="{{ $problematicTasksUrl }}" wire:navigate
+                    class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 {{ $problematicTasksHaveOverdue ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100' : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100' }}">
+                    <span class="h-1.5 w-1.5 rounded-full {{ $problematicTasksHaveOverdue ? 'bg-rose-500' : 'bg-amber-500' }}"
+                        aria-hidden="true"></span>
+                    {{ $problematicTaskCount }} tugas bermasalah
+                </a>
+            </x-slot:actions>
+        @endif
     </x-ui.page-header>
 
     @if ($unassignedCount > 0)

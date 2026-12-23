@@ -77,6 +77,14 @@
             </svg>
         </x-slot:icon>
 
+        <x-slot:actions>
+            <span class="text-[11px] font-medium text-slate-600">Diperbarui {{ $lastUpdatedAt }}</span>
+            <button type="button" wire:click="refreshData"
+                class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                Muat ulang
+            </button>
+        </x-slot:actions>
+
         <div class="border-b border-slate-100 px-5 py-4">
             <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto] xl:items-end">
                 <div>

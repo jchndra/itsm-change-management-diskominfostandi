@@ -467,6 +467,35 @@ class ReleaseTeamMonitoringService
     }
 
     /**
+     * Ringkasan tugas bermasalah untuk lencana header halaman dalam satu query agregat.
+     *
+     * @return array{count: int, has_overdue: bool}
+     */
+    public function problematicTaskSummary(?Carbon $now = null): array
+    {
+        $timezone = config('app.timezone');
+        $now = ($now ?? now())->copy()->timezone($timezone);
+
+        $row = $this->applyProblematicFilter(
+            ReleaseTask::query()
+                ->join('change_requests', 'change_requests.id', '=', 'release_tasks.change_request_id')
+                ->whereNull('change_requests.deleted_at'),
+            $now,
+        )
+            ->selectRaw('COUNT(*) as total_count')
+            ->selectRaw(
+                'SUM(CASE WHEN release_tasks.execution_status = ? AND release_tasks.scheduled_end IS NOT NULL AND release_tasks.scheduled_end < ? THEN 1 ELSE 0 END) as overdue_count',
+                [self::OVERDUE_STATUS, $now],
+            )
+            ->first();
+
+        return [
+            'count' => (int) ($row->total_count ?? 0),
+            'has_overdue' => (int) ($row->overdue_count ?? 0) > 0,
+        ];
+    }
+
+    /**
      * Batasi query ke tugas pending yang mencapai ambang tanpa update respons.
      *
      * @param  Builder<ReleaseTask>  $query

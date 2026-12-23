@@ -4,6 +4,7 @@ namespace App\Livewire\ChangeManager;
 
 use App\Enums\RfcStatus;
 use App\Models\ChangeRequest;
+use App\Services\ReleaseTeamMonitoringService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
@@ -30,7 +31,7 @@ class ReleaseTeamMonitoring extends Component
         $this->tab = $this->normalizedTab($this->tab);
     }
 
-    public function render(): View
+    public function render(ReleaseTeamMonitoringService $monitoringService): View
     {
         $this->tab = $this->normalizedTab($this->tab);
 
@@ -38,6 +39,8 @@ class ReleaseTeamMonitoring extends Component
         $canViewDisposition = Gate::allows('viewDisposition');
         $unassignedCount = 0;
         $unassignedRfcs = collect();
+        $problematicTaskCount = 0;
+        $problematicTasksHaveOverdue = false;
 
         if ($canViewDisposition) {
             $unassignedQuery = ChangeRequest::query()
@@ -52,12 +55,22 @@ class ReleaseTeamMonitoring extends Component
                     ->limit(5)
                     ->get(['id', 'rfc_number', 'title', 'status'])
                 : collect();
+
+            $problematicSummary = $monitoringService->problematicTaskSummary();
+            $problematicTaskCount = $problematicSummary['count'];
+            $problematicTasksHaveOverdue = $problematicSummary['has_overdue'];
         }
 
         return view('livewire.change-manager.release-team-monitoring', [
             'allowedTabs' => $allowedTabs,
             'unassignedCount' => $unassignedCount,
             'unassignedRfcs' => $unassignedRfcs,
+            'problematicTaskCount' => $problematicTaskCount,
+            'problematicTasksHaveOverdue' => $problematicTasksHaveOverdue,
+            'problematicTasksUrl' => route('change-manager.monitoring', [
+                'tab' => self::TAB_RFC,
+                'rfc_status' => 'bermasalah',
+            ]),
         ])->title('Pemantauan Tim Rilis');
     }
 

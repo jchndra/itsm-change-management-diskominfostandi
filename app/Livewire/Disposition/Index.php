@@ -91,6 +91,11 @@ class Index extends Component
         $this->resetPage();
     }
 
+    public function refreshData(): void
+    {
+        $this->authorize('viewDisposition');
+    }
+
     public function render(ReleaseTeamMonitoringService $monitoringService): View
     {
         // Otorisasi diulang agar request Livewire lanjutan tetap diperiksa.
@@ -211,6 +216,7 @@ class Index extends Component
             'resolvedStatus' => $resolvedStatus,
             'resolvedRecipientId' => $resolvedRecipientId,
             'resolvedSort' => $resolvedSort,
+            'lastUpdatedAt' => $now->copy()->timezone(config('app.timezone'))->format('H.i'),
         ]);
     }
 

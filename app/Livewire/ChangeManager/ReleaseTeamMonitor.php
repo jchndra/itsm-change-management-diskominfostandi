@@ -95,6 +95,11 @@ class ReleaseTeamMonitor extends Component
         $this->selectedMember = '';
     }
 
+    /**
+     * Muat ulang data dengan merender ulang komponen.
+     */
+    public function refreshData(): void {}
+
     public function filterAttention(): void
     {
         $this->severity = 'attention';
@@ -157,6 +162,7 @@ class ReleaseTeamMonitor extends Component
             ]),
             'detailMemberUrl' => $selectedMember === null ? null : $this->memberDetailUrl($selectedMember),
             'exportUrl' => $this->exportUrl(),
+            'lastUpdatedAt' => now()->timezone(config('app.timezone'))->format('H.i'),
         ]);
     }
 
