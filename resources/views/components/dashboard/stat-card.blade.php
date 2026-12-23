@@ -11,6 +11,8 @@
     'href' => null,
     'comparisonLabel' => null,
     'emptyComparisonText' => 'Belum ada data pembanding',
+    'emptyComparisonAsText' => false,
+    'note' => null,
 ])
 
 @php
@@ -133,6 +135,10 @@
         <p class="relative mt-2.5 text-xs leading-relaxed text-slate-500">{{ $hint }}</p>
     @endif
 
+    @if (filled($note))
+        <p class="relative mt-1 text-[11px] font-medium leading-relaxed text-slate-600">{{ $note }}</p>
+    @endif
+
     @if ($percentValue !== null)
         <p class="relative mt-1 text-[11px] tabular-nums text-slate-400">
             {{ $percentLabel }}% dari total RFC
@@ -142,13 +148,19 @@
     @if ($showComparison)
         <div class="relative mt-auto pt-4">
             @if ($changeValue === null)
-                <span
-                    class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200/80">
-                    <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 12h14" />
-                    </svg>
-                    {{ $emptyComparisonText }}
-                </span>
+                @if ($emptyComparisonAsText)
+                    @if (filled($emptyComparisonText))
+                        <p class="text-[11px] leading-relaxed text-slate-600">{{ $emptyComparisonText }}</p>
+                    @endif
+                @else
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200/80">
+                        <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 12h14" />
+                        </svg>
+                        {{ $emptyComparisonText }}
+                    </span>
+                @endif
             @else
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                     <span

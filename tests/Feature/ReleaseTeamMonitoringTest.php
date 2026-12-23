@@ -11,6 +11,7 @@ use App\Services\ReleaseTeamMonitoringService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
@@ -749,6 +750,66 @@ it('menampilkan pembanding kosong saat periode sebelumnya tidak memiliki data', 
         'received_change_percentage' => null,
         'successful_change_percentage' => null,
     ]);
+});
+
+it('menampilkan teks pembanding kosong tanpa pil minus pada kartu pemantauan', function () {
+    $manager = rtmUser(['Change Manager']);
+    $member = rtmMember('Anggota Tanpa Pembanding');
+
+    rtmTask($member, [
+        'execution_status' => 'successful',
+        'created_at' => rtmAt('2026-10-10 09:00'),
+        'executed_at' => rtmAt('2026-10-11 09:00'),
+        'scheduled_end' => rtmAt('2026-10-12 09:00'),
+    ]);
+
+    $this->actingAs($manager);
+
+    Livewire::test(ReleaseTeamMonitor::class)
+        ->assertSee('Belum ada pembanding')
+        ->assertDontSee('Belum ada data pembanding')
+        ->assertDontSeeHtml('inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200/80')
+        ->assertSeeHtml('text-[11px] leading-relaxed text-slate-600');
+});
+
+it('menampilkan persentase pembanding saat periode sebelumnya memiliki data', function () {
+    $manager = rtmUser(['Change Manager']);
+    $member = rtmMember('Anggota Dengan Pembanding');
+
+    rtmTask($member, [
+        'execution_status' => 'successful',
+        'created_at' => rtmAt('2026-09-04 09:00'),
+        'executed_at' => rtmAt('2026-09-05 09:00'),
+        'scheduled_end' => rtmAt('2026-09-06 09:00'),
+    ]);
+
+    foreach (['2026-10-10', '2026-10-15'] as $date) {
+        rtmTask($member, [
+            'execution_status' => 'successful',
+            'created_at' => rtmAt($date.' 09:00'),
+            'executed_at' => rtmAt($date.' 10:00'),
+            'scheduled_end' => rtmAt($date.' 11:00'),
+        ]);
+    }
+
+    $this->actingAs($manager);
+
+    Livewire::test(ReleaseTeamMonitor::class)
+        ->assertSee('+100,0%')
+        ->assertSee('dibanding periode sebelumnya')
+        ->assertDontSee('Belum ada pembanding');
+});
+
+it('mempertahankan pil pembanding kosong default kartu dashboard Admin', function () {
+    $html = Blade::render(
+        '<x-dashboard.stat-card label="Tiket Dibuat" :value="0" hint="Tiket change dibuat dalam 30 hari" tone="emerald" :change="null" :show-comparison="true" />'
+    );
+
+    expect($html)
+        ->toContain('Belum ada data pembanding')
+        ->toContain('inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200/80')
+        ->toContain('d="M5 12h14"')
+        ->not->toContain('text-[11px] leading-relaxed text-slate-600');
 });
 
 it('mengurutkan tugas perlu ditindaklanjuti dari masalah paling parah', function () {

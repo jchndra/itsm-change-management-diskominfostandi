@@ -160,10 +160,12 @@ class Index extends Component
             $tasksQuery->orderByDesc('release_tasks.created_at')->orderByDesc('release_tasks.id');
         }
 
+        $monitoringService->withResponseUpdateFlag($tasksQuery);
         $tasks = $tasksQuery->paginate(10);
 
         $tasks->getCollection()->transform(function (ReleaseTask $task) use ($monitoringService, $now): ReleaseTask {
             $task->setAttribute('is_overdue', $monitoringService->isTaskOverdue($task, $now));
+            $task->setAttribute('waiting_tone', $monitoringService->waitingResponseTone($task, $now));
             $task->setAttribute('days_since_disposition', $task->created_at === null
                 ? 0
                 : max(0, (int) floor(($now->getTimestamp() - $task->created_at->getTimestamp()) / 86400)));
@@ -295,7 +297,7 @@ class Index extends Component
 
     /**
      * @param  array{0: Carbon, 1: Carbon}|null  $periodRange
-     * @return array{total: int, pending: int, in_progress: int, successful: int, rolled_back: int}
+     * @return array{total: int, pending: int, in_progress: int, successful: int, rolled_back: int, cancelled: int}
      */
     private function summary(?array $periodRange): array
     {
@@ -325,6 +327,10 @@ class Index extends Component
                 'SUM(CASE WHEN release_tasks.execution_status = ? THEN 1 ELSE 0 END) as rolled_back_count',
                 ['rolled_back'],
             )
+            ->selectRaw(
+                'SUM(CASE WHEN release_tasks.execution_status = ? THEN 1 ELSE 0 END) as cancelled_count',
+                ['cancelled'],
+            )
             ->first();
 
         return [
@@ -333,6 +339,7 @@ class Index extends Component
             'in_progress' => (int) ($row->in_progress_count ?? 0),
             'successful' => (int) ($row->successful_count ?? 0),
             'rolled_back' => (int) ($row->rolled_back_count ?? 0),
+            'cancelled' => (int) ($row->cancelled_count ?? 0),
         ];
     }
 }

@@ -151,7 +151,8 @@
             <x-dashboard.stat-card label="RFC diterima" :value="$summary['received']"
                 :hint="'Diterima pada periode '.$periodLabel" tone="sky" show-comparison
                 :change="$summary['previous']['received_change_percentage']"
-                comparison-label="dibanding periode sebelumnya" empty-comparison-text="-">
+                comparison-label="dibanding periode sebelumnya" empty-comparison-text="Belum ada pembanding"
+                empty-comparison-as-text>
                 <x-slot:icon>
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -163,7 +164,8 @@
             <x-dashboard.stat-card label="RFC selesai" :value="$summary['successful']"
                 hint="Tugas berhasil pada periode ini" tone="emerald" show-comparison
                 :change="$summary['previous']['successful_change_percentage']"
-                comparison-label="dibanding periode sebelumnya" empty-comparison-text="-">
+                comparison-label="dibanding periode sebelumnya" empty-comparison-text="Belum ada pembanding"
+                empty-comparison-as-text>
                 <x-slot:icon>
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"

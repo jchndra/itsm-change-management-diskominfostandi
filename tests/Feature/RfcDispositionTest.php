@@ -12,6 +12,7 @@ use App\Models\ChangeRequest;
 use App\Models\Decision;
 use App\Models\Opd;
 use App\Models\ReleaseTask;
+use App\Models\ReleaseTaskUpdate;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Notifications\RfcDispositionNotification;
@@ -925,12 +926,15 @@ it('menghitung kartu ringkasan sesuai periode dan mengabaikan periode tidak vali
 
     Livewire::test(Index::class)
         ->assertSee('Periode: Semua waktu')
+        ->assertSee('Total = menunggu + dikerjakan + selesai + belum berhasil + dibatalkan.')
+        ->assertDontSee('tugas dibatalkan pada periode ini')
         ->assertViewHas('summary', fn (array $summary): bool => $summary === [
             'total' => 7,
             'pending' => 2,
             'in_progress' => 1,
             'successful' => 2,
             'rolled_back' => 2,
+            'cancelled' => 0,
         ])
         ->set('period', '7')
         ->assertSee('Periode: 7 hari terakhir')
@@ -941,16 +945,19 @@ it('menghitung kartu ringkasan sesuai periode dan mengabaikan periode tidak vali
             'in_progress' => 1,
             'successful' => 0,
             'rolled_back' => 0,
+            'cancelled' => 0,
         ])
         ->set('period', '30')
         ->assertSee('Periode: 30 hari terakhir')
-        ->assertSee('Termasuk 1 tugas Belum Berhasil pada periode ini')
+        ->assertSee('+ 1 belum berhasil (rollback)')
+        ->assertDontSee('Termasuk 1 tugas Belum Berhasil pada periode ini')
         ->assertViewHas('summary', fn (array $summary): bool => $summary === [
             'total' => 5,
             'pending' => 2,
             'in_progress' => 1,
             'successful' => 1,
             'rolled_back' => 1,
+            'cancelled' => 0,
         ])
         ->set('period', '90')
         ->assertViewHas('summary', fn (array $summary): bool => $summary === [
@@ -959,6 +966,7 @@ it('menghitung kartu ringkasan sesuai periode dan mengabaikan periode tidak vali
             'in_progress' => 1,
             'successful' => 2,
             'rolled_back' => 1,
+            'cancelled' => 0,
         ])
         ->set('period', 'this_month')
         ->assertSee('Periode: Bulan ini')
@@ -968,10 +976,43 @@ it('menghitung kartu ringkasan sesuai periode dan mengabaikan periode tidak vali
             'in_progress' => 1,
             'successful' => 1,
             'rolled_back' => 1,
+            'cancelled' => 0,
         ])
         ->set('period', 'tidak-valid')
         ->assertSee('Periode: Semua waktu')
         ->assertViewHas('summary', fn (array $summary): bool => $summary['total'] === 7);
+});
+
+it('menampilkan jumlah tugas dibatalkan agar total ringkasan tetap konsisten', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    foreach (['pending', 'in_progress', 'successful', 'rolled_back', 'cancelled'] as $status) {
+        dispositionTask($manager, $requester, $member, [
+            'execution_status' => $status,
+            'created_at' => Carbon::parse('2026-12-20 08:00:00'),
+            'updated_at' => Carbon::parse('2026-12-20 08:00:00'),
+        ]);
+    }
+
+    $this->actingAs($manager);
+
+    Livewire::test(Index::class)
+        ->assertSee('Total = menunggu + dikerjakan + selesai + belum berhasil + dibatalkan.')
+        ->assertSee('1 tugas dibatalkan pada periode ini.')
+        ->assertSee('+ 1 belum berhasil (rollback)')
+        ->assertDontSee('Termasuk')
+        ->assertViewHas('summary', fn (array $summary): bool => $summary === [
+            'total' => 5,
+            'pending' => 1,
+            'in_progress' => 1,
+            'successful' => 1,
+            'rolled_back' => 1,
+            'cancelled' => 1,
+        ]);
 });
 
 it('memfilter tabel berdasarkan status, penerima, periode, urutan, dan pencarian', function () {
@@ -1147,16 +1188,166 @@ it('menampilkan penanda menunggu, terlambat, dan estimasi pada tabel disposisi',
     $this->actingAs($manager);
 
     Livewire::test(Index::class)
-        ->assertSee('Menunggu 3 hari')
+        ->assertSee('Belum dimulai · 3 hari')
         ->assertSee('Terlambat')
         ->assertSee('4 hari')
         ->assertViewHas('tasks', function ($paginator) use ($pendingTask, $overdueTask, $futureTask): bool {
             $tasks = collect($paginator->items())->keyBy('id');
 
             return $tasks[$pendingTask->id]->is_overdue === false
+                && $tasks[$pendingTask->id]->waiting_tone === 'warning'
                 && $tasks[$overdueTask->id]->is_overdue === true
                 && $tasks[$futureTask->id]->is_overdue === false;
         });
+});
+
+it('mewarnai penanda menunggu menurut ambang bersama dan update respons', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    $createTask = function (string $title, array $attributes) use ($manager, $requester, $member): ReleaseTask {
+        $rfc = dispositionRfc($requester, ['title' => $title]);
+
+        return ReleaseTask::factory()->forRfc($rfc)->assignedTo($member)->create(array_merge([
+            'assigned_by_id' => $manager->id,
+            'execution_status' => 'pending',
+            'scheduled_end' => null,
+        ], $attributes));
+    };
+
+    $freshPending = $createTask('RFC Penanda Baru', [
+        'created_at' => Carbon::parse('2026-12-21 08:00:00'),
+        'updated_at' => Carbon::parse('2026-12-21 08:00:00'),
+    ]);
+    $thresholdPending = $createTask('RFC Penanda Ambang', [
+        'created_at' => Carbon::parse('2026-12-19 08:00:00'),
+        'updated_at' => Carbon::parse('2026-12-19 08:00:00'),
+    ]);
+    $respondedPending = $createTask('RFC Penanda Direspons', [
+        'created_at' => Carbon::parse('2026-12-19 08:00:00'),
+        'updated_at' => Carbon::parse('2026-12-19 08:00:00'),
+    ]);
+    $overdueTask = $createTask('RFC Penanda Terlambat Baru', [
+        'execution_status' => 'in_progress',
+        'scheduled_end' => Carbon::parse('2026-12-21 08:00:00'),
+        'created_at' => Carbon::parse('2026-12-18 08:00:00'),
+        'updated_at' => Carbon::parse('2026-12-18 08:00:00'),
+    ]);
+
+    ReleaseTaskUpdate::factory()->create([
+        'release_task_id' => $respondedPending->id,
+        'change_request_id' => $respondedPending->change_request_id,
+        'user_id' => $manager->id,
+        'type' => 'estimate_set',
+    ]);
+
+    $this->actingAs($manager);
+
+    $component = Livewire::test(Index::class)
+        ->assertSee('Belum dimulai · 1 hari')
+        ->assertSee('Belum dimulai · 3 hari')
+        ->assertSee('Terlambat')
+        ->assertSeeHtml('font-semibold text-amber-800')
+        ->assertSeeHtml('font-medium text-slate-600')
+        ->assertViewHas('tasks', function ($paginator) use ($freshPending, $thresholdPending, $respondedPending, $overdueTask): bool {
+            $tasks = collect($paginator->items())->keyBy('id');
+
+            return $tasks[$freshPending->id]->waiting_tone === 'neutral'
+                && $tasks[$thresholdPending->id]->waiting_tone === 'warning'
+                && $tasks[$respondedPending->id]->waiting_tone === 'neutral'
+                && $tasks[$overdueTask->id]->waiting_tone === 'neutral'
+                && $tasks[$overdueTask->id]->is_overdue === true;
+        });
+
+    $dom = new DOMDocument;
+    libxml_use_internal_errors(true);
+    $dom->loadHTML('<?xml encoding="utf-8" ?>'.$component->html());
+    libxml_clear_errors();
+    libxml_use_internal_errors(false);
+
+    $markedTaskIds = [];
+    $rows = (new DOMXPath($dom))->query(
+        '//tr[@data-task-id][.//*[@data-status-marker="warning" or @data-status-marker="critical"]]'
+    );
+
+    foreach ($rows ?: [] as $row) {
+        $markedTaskIds[] = (int) $row->getAttribute('data-task-id');
+    }
+
+    sort($markedTaskIds);
+
+    $filteredTaskIds = collect(
+        Livewire::test(Index::class)
+            ->set('status', 'bermasalah')
+            ->viewData('tasks')
+            ->items()
+    )
+        ->pluck('id')
+        ->map(fn ($id): int => (int) $id)
+        ->sort()
+        ->values()
+        ->all();
+
+    $expectedMarkedIds = collect([$thresholdPending->id, $overdueTask->id])
+        ->sort()
+        ->values()
+        ->all();
+
+    expect($markedTaskIds)->toBe($expectedMarkedIds)
+        ->and($filteredTaskIds)->toBe($expectedMarkedIds);
+});
+
+it('tidak menambah query per baris saat tabel RFC memuat penanda respons', function () {
+    $this->travelTo(Carbon::parse('2026-10-26 14:05:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    dispositionTask($manager, $requester, $member, [
+        'execution_status' => 'pending',
+        'created_at' => now()->subDays(4),
+        'updated_at' => now()->subDays(4),
+        'scheduled_end' => null,
+    ]);
+
+    $this->actingAs($manager);
+    $this->get(route('change-manager.monitoring', ['tab' => 'rfc']))->assertOk();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get(route('change-manager.monitoring', ['tab' => 'rfc']))->assertOk();
+    $queriesWithOneTask = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    foreach (range(1, 7) as $index) {
+        $task = dispositionTask($manager, $requester, $member, [
+            'execution_status' => $index % 2 === 0 ? 'in_progress' : 'pending',
+            'created_at' => now()->subDays(4),
+            'updated_at' => now()->subDays(4),
+            'scheduled_end' => $index % 2 === 0 ? now()->subDay() : null,
+        ]);
+
+        if ($index % 3 === 0) {
+            ReleaseTaskUpdate::factory()->create([
+                'release_task_id' => $task->id,
+                'change_request_id' => $task->change_request_id,
+                'user_id' => $manager->id,
+                'type' => 'progress',
+            ]);
+        }
+    }
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get(route('change-manager.monitoring', ['tab' => 'rfc']))->assertOk();
+    $queriesWithEightTasks = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    expect($queriesWithEightTasks)->toBe($queriesWithOneTask);
 });
 
 it('mengabaikan parameter tab lama atau tidak valid tanpa error', function () {

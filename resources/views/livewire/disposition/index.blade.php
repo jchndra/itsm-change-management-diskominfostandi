@@ -45,9 +45,10 @@
             </x-dashboard.stat-card>
 
             <x-dashboard.stat-card label="Selesai berhasil" :value="$summary['successful']"
-                :hint="$summary['rolled_back'] > 0
-                    ? 'Termasuk '.$summary['rolled_back'].' tugas Belum Berhasil pada periode ini'
-                    : 'Tugas berhasil pada periode ini'"
+                hint="Tugas berhasil pada periode ini"
+                :note="$summary['rolled_back'] > 0
+                    ? '+ '.$summary['rolled_back'].' belum berhasil (rollback)'
+                    : null"
                 tone="emerald">
                 <x-slot:icon>
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -56,6 +57,15 @@
                     </svg>
                 </x-slot:icon>
             </x-dashboard.stat-card>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-slate-600">
+            <p>Total = menunggu + dikerjakan + selesai + belum berhasil + dibatalkan.</p>
+            @if ($summary['cancelled'] > 0)
+                <p class="font-semibold text-slate-700">
+                    {{ $summary['cancelled'] }} tugas dibatalkan pada periode ini.
+                </p>
+            @endif
         </div>
     </section>
 
@@ -180,7 +190,7 @@
                             $member = $task->releaseTeamMember;
                             $taskStatus = $task->execution_status;
                         @endphp
-                        <tr wire:key="disposition-task-{{ $task->id }}"
+                        <tr wire:key="disposition-task-{{ $task->id }}" data-task-id="{{ $task->id }}"
                             class="align-top transition hover:bg-blue-50/40">
                             <td data-label="No. RFC" class="whitespace-nowrap px-5 py-4 font-semibold text-slate-800">
                                 <a href="{{ route('change-requests.show', $rfc) }}" wire:navigate
@@ -224,17 +234,21 @@
                                 @endif
                             </td>
                             <td data-label="Status Tugas" class="px-5 py-4">
-                                <div class="flex flex-wrap items-center gap-1.5">
+                                <div class="flex flex-col items-start gap-1">
                                     <span
                                         class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold {{ \App\Support\ReleaseTaskStatus::classes($taskStatus) }}">
                                         {{ \App\Support\ReleaseTaskStatus::label($taskStatus) }}
                                     </span>
                                     @if ($taskStatus === 'pending')
-                                        <span class="text-[11px] font-medium text-amber-700">
-                                            Menunggu {{ $task->days_since_disposition }} hari
+                                        <span @class([
+                                            'text-[11px] leading-snug',
+                                            'font-semibold text-amber-800' => $task->waiting_tone === 'warning',
+                                            'font-medium text-slate-600' => $task->waiting_tone !== 'warning',
+                                        ]) data-status-marker="{{ $task->waiting_tone === 'warning' ? 'warning' : 'neutral' }}">
+                                            Belum dimulai · {{ $task->days_since_disposition }} hari
                                         </span>
                                     @elseif ($task->is_overdue)
-                                        <span
+                                        <span data-status-marker="critical"
                                             class="inline-flex rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
                                             Terlambat
                                         </span>

@@ -452,24 +452,72 @@ class ReleaseTeamMonitoringService
     {
         $timezone = config('app.timezone');
         $now = ($now ?? now())->copy()->timezone($timezone);
-        $waitingCutoff = $now->copy()->subDays(self::WAITING_THRESHOLD_DAYS);
 
-        return $query->where(function (Builder $problematic) use ($now, $waitingCutoff): void {
+        return $query->where(function (Builder $problematic) use ($now): void {
             $problematic
                 ->where(function (Builder $late) use ($now): void {
                     $late->where('release_tasks.execution_status', self::OVERDUE_STATUS)
                         ->whereNotNull('release_tasks.scheduled_end')
                         ->where('release_tasks.scheduled_end', '<', $now);
                 })
-                ->orWhere(function (Builder $waiting) use ($waitingCutoff): void {
-                    $waiting->where('release_tasks.execution_status', 'pending')
-                        ->whereNotNull('release_tasks.created_at')
-                        ->where('release_tasks.created_at', '<=', $waitingCutoff)
-                        ->whereDoesntHave('updates', function (Builder $updates): void {
-                            $updates->whereIn('type', self::RESPONSE_UPDATE_TYPES);
-                        });
+                ->orWhere(function (Builder $waiting) use ($now): void {
+                    $this->applyWaitingResponseFilter($waiting, $now);
                 });
         });
+    }
+
+    /**
+     * Batasi query ke tugas pending yang mencapai ambang tanpa update respons.
+     *
+     * @param  Builder<ReleaseTask>  $query
+     */
+    public function applyWaitingResponseFilter(Builder $query, ?Carbon $now = null): Builder
+    {
+        $timezone = config('app.timezone');
+        $now = ($now ?? now())->copy()->timezone($timezone);
+        $waitingCutoff = $now->copy()->subDays(self::WAITING_THRESHOLD_DAYS);
+
+        return $query->where('release_tasks.execution_status', 'pending')
+            ->whereNotNull('release_tasks.created_at')
+            ->where('release_tasks.created_at', '<=', $waitingCutoff)
+            ->whereDoesntHave('updates', function (Builder $updates): void {
+                $updates->whereIn('type', self::RESPONSE_UPDATE_TYPES);
+            });
+    }
+
+    /**
+     * Tambahkan penanda keberadaan update respons pada query tugas.
+     *
+     * @param  Builder<ReleaseTask>  $query
+     */
+    public function withResponseUpdateFlag(Builder $query): Builder
+    {
+        return $query->withExists([
+            'updates as has_response_update' => function (Builder $updates): void {
+                $updates->whereIn('type', self::RESPONSE_UPDATE_TYPES);
+            },
+        ]);
+    }
+
+    /**
+     * Tentukan warna penanda tugas pending: warning bila mencapai ambang tanpa
+     * respons, selain itu netral.
+     */
+    public function waitingResponseTone(ReleaseTask $task, ?Carbon $now = null): string
+    {
+        if ($task->execution_status !== 'pending' || $task->created_at === null) {
+            return 'neutral';
+        }
+
+        $timezone = config('app.timezone');
+        $now = ($now ?? now())->copy()->timezone($timezone);
+        $createdAt = $task->created_at->copy()->timezone($timezone);
+        $waitingCutoff = $now->copy()->subDays(self::WAITING_THRESHOLD_DAYS);
+        $hasResponseUpdate = (bool) ($task->getAttribute('has_response_update') ?? false);
+
+        return $createdAt->lte($waitingCutoff) && ! $hasResponseUpdate
+            ? 'warning'
+            : 'neutral';
     }
 
     /**
