@@ -10,6 +10,7 @@ use App\Services\DashboardMetricsService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -204,6 +205,35 @@ it('memfilter daftar tugas berdasarkan status', function () {
 
     expect(collect($component->viewData('visibleTasks'))->pluck('title')->all())
         ->toBe(['Perbaikan Jaringan Kantor']);
+});
+
+it('tidak menampilkan kontrol pin pada dashboard Tim Rilis tanpa menghapus data pin lama', function () {
+    [$user, $member] = releaseTeamDashboardUser();
+    $task = releaseTeamDashboardTask(releaseTeamDashboardRfc(['title' => 'Tugas tanpa pin']), $member);
+
+    DB::table('release_task_pins')->insert([
+        'user_id' => $user->id,
+        'release_task_id' => $task->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    Livewire::actingAs($user)
+        ->test(ReleaseTeamDashboard::class)
+        ->assertOk()
+        ->assertSee('Tugas tanpa pin')
+        ->assertSee('Daftar Tugas')
+        ->assertDontSee('togglePin', false)
+        ->assertDontSee('Pin tugas')
+        ->assertDontSee('Lepas pin')
+        ->assertDontSee('Dipin')
+        ->assertDontSee('task-pin-updated');
+
+    expect(method_exists(ReleaseTeamDashboard::class, 'togglePin'))->toBeFalse()
+        ->and(DB::table('release_task_pins')
+            ->where('user_id', $user->id)
+            ->where('release_task_id', $task->id)
+            ->exists())->toBeTrue();
 });
 
 it('memulai pengerjaan tugas dan mengubah status RFC', function () {

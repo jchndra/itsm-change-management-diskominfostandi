@@ -24,7 +24,7 @@
             {{ $icon }}
         </span>
 
-        <span class="flex-1 truncate text-left" x-show="!sidebarCompact">{{ $label }}</span>
+        <span class="flex-1 truncate text-left" x-show="!sidebarCompact" x-cloak x-transition:enter="transition ease-out duration-200 delay-100 motion-reduce:transition-none" x-transition:enter-start="translate-x-1 opacity-0" x-transition:enter-end="translate-x-0 opacity-100" x-transition:leave="transition ease-in duration-100 motion-reduce:transition-none" x-transition:leave-start="translate-x-0 opacity-100" x-transition:leave-end="translate-x-1 opacity-0">{{ $label }}</span>
 
         <svg x-show="!sidebarCompact" aria-hidden="true"
             class="h-4 w-4 shrink-0 text-blue-200/70 transition-transform duration-200 motion-reduce:transition-none"

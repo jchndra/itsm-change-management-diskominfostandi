@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Traits\HasRoles;
+use Throwable;
 
 class User extends Authenticatable
 {
@@ -23,6 +25,7 @@ class User extends Authenticatable
         'password',
         'position',
         'phone_number',
+        'profile_photo_path',
         'is_active',
         'must_change_password',
         'last_login_at',
@@ -47,6 +50,30 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'deactivated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * URL publik foto profil pengguna bila file tersedia di disk public.
+     */
+    public function profilePhotoUrl(): ?string
+    {
+        $path = $this->getAttribute('profile_photo_path');
+
+        if (! is_string($path) || trim($path) === '') {
+            return null;
+        }
+
+        try {
+            $disk = Storage::disk('public');
+
+            if (! $disk->exists($path)) {
+                return null;
+            }
+
+            return $disk->url($path);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
@@ -86,11 +113,6 @@ class User extends Authenticatable
     public function releaseTeamMember(): HasOne
     {
         return $this->hasOne(ReleaseTeamMember::class);
-    }
-
-    public function releaseTaskPins(): HasMany
-    {
-        return $this->hasMany(ReleaseTaskPin::class);
     }
 
     public function submittedChangeRequests(): HasMany

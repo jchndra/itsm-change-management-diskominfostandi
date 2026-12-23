@@ -13,7 +13,34 @@ class EnsurePasswordChanged
     /**
      * @var list<string>
      */
-    private const ALLOWED_PROFILE_ACTIONS = ['updatePassword'];
+    private const ALLOWED_PROFILE_ACTIONS = [
+        'updatePassword',
+        'uploadProfilePhoto',
+        'removeProfilePhoto',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    private const ALLOWED_PROFILE_UPLOAD_ACTIONS = [
+        '_startUpload',
+        '_finishUpload',
+        '_removeUpload',
+        '_uploadErrored',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    private const ALLOWED_PROFILE_PROPERTIES = [
+        'phone_number',
+        'current_password',
+        'password',
+        'password_confirmation',
+        'profile_photo',
+    ];
+
+    private const PROFILE_PHOTO_PROPERTY = 'profile_photo';
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -34,14 +61,18 @@ class EnsurePasswordChanged
             return true;
         }
 
+        if ($request->routeIs('livewire.upload-file')) {
+            return $request->hasValidRelativeSignature();
+        }
+
         if (! str_ends_with((string) $request->route()?->getName(), 'livewire.update')) {
             return false;
         }
 
-        return $this->onlyAllowsProfilePasswordUpdate($request);
+        return $this->onlyAllowsProfileActions($request);
     }
 
-    private function onlyAllowsProfilePasswordUpdate(Request $request): bool
+    private function onlyAllowsProfileActions(Request $request): bool
     {
         $components = $request->json('components');
 
@@ -50,7 +81,7 @@ class EnsurePasswordChanged
         }
 
         foreach ($components as $component) {
-            if (! is_array($component) || ! is_string($component['snapshot'] ?? null) || ! is_array($component['calls'] ?? null)) {
+            if (! is_array($component) || ! is_string($component['snapshot'] ?? null)) {
                 return false;
             }
 
@@ -60,12 +91,48 @@ class EnsurePasswordChanged
                 return false;
             }
 
-            foreach ($component['calls'] as $call) {
-                $method = is_array($call) ? ($call['method'] ?? null) : null;
+            $updates = $component['updates'] ?? [];
 
-                if (! in_array($method, self::ALLOWED_PROFILE_ACTIONS, true)) {
+            if (! is_array($updates)) {
+                return false;
+            }
+
+            foreach (array_keys($updates) as $property) {
+                $root = explode('.', (string) $property)[0];
+
+                if (! in_array($root, self::ALLOWED_PROFILE_PROPERTIES, true)) {
                     return false;
                 }
+            }
+
+            $calls = $component['calls'] ?? null;
+
+            if (! is_array($calls) || $calls === []) {
+                return false;
+            }
+
+            foreach ($calls as $call) {
+                if (! is_array($call)) {
+                    return false;
+                }
+
+                $method = $call['method'] ?? null;
+
+                if (in_array($method, self::ALLOWED_PROFILE_ACTIONS, true)) {
+                    continue;
+                }
+
+                $params = $call['params'] ?? [];
+
+                if (
+                    in_array($method, self::ALLOWED_PROFILE_UPLOAD_ACTIONS, true)
+                    && is_array($params)
+                    && ($params[0] ?? null) === self::PROFILE_PHOTO_PROPERTY
+                ) {
+                    continue;
+                }
+
+                return false;
             }
         }
 

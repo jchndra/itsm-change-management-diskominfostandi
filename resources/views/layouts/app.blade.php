@@ -99,7 +99,7 @@
 
         {{-- Sidebar --}}
         <aside id="app-sidebar"
-            class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col bg-[#08294a] text-white shadow-2xl transition-all duration-300 motion-reduce:transition-none lg:translate-x-0"
+            class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col bg-[#08294a] text-white shadow-2xl transition-[width,transform] duration-300 ease-in-out motion-reduce:transition-none lg:translate-x-0"
             :class="[
                 sidebarOpen ? 'translate-x-0' : '',
                 sidebarCompact ? 'lg:w-16' : 'lg:w-64',
@@ -118,7 +118,7 @@
                         alt="Logo Diskominfostandi Kota Bekasi" class="h-full w-full object-contain">
                 </span>
 
-                <div class="min-w-0 leading-tight" x-show="!sidebarCompact">
+                <div class="min-w-0 leading-tight" x-show="!sidebarCompact" x-cloak x-transition:enter="transition ease-out duration-200 delay-100 motion-reduce:transition-none" x-transition:enter-start="translate-x-1 opacity-0" x-transition:enter-end="translate-x-0 opacity-100" x-transition:leave="transition ease-in duration-100 motion-reduce:transition-none" x-transition:leave-start="translate-x-0 opacity-100" x-transition:leave-end="translate-x-1 opacity-0">
                     <p class="text-[13px] font-semibold text-blue-100/90">Sistem Manajemen</p>
                     <p class="text-[15px] font-bold leading-snug text-white">Perubahan Layanan TI</p>
                     <p class="mt-1 text-[10px] font-medium uppercase leading-relaxed tracking-[0.14em] text-blue-200/60">
@@ -478,7 +478,7 @@
         </aside>
 
         {{-- Area konten --}}
-        <div class="flex min-h-screen flex-col transition-[padding] duration-300 motion-reduce:transition-none"
+        <div class="flex min-h-screen flex-col transition-[padding] duration-300 ease-in-out motion-reduce:transition-none"
             :class="sidebarCompact ? 'lg:pl-16' : 'lg:pl-64'">
 
             {{-- Topbar --}}
@@ -719,7 +719,7 @@
                             <button type="button" x-on:click="open = !open"
                                 :aria-expanded="open" aria-haspopup="menu"
                                 class="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1.5 transition hover:bg-slate-100 sm:pr-2">
-                                <x-user-avatar :name="$currentUser?->name ?? 'Pengguna'" />
+                                <x-user-avatar :user="$currentUser" :name="$currentUser?->name ?? 'Pengguna'" />
                                 <span class="hidden text-left sm:block">
                                     <span
                                         class="block max-w-[150px] truncate text-sm font-semibold leading-tight text-slate-800">{{ $currentUser?->name ?? 'Pengguna' }}</span>

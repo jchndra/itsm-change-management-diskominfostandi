@@ -53,11 +53,6 @@ class ReleaseTask extends Model
         return $this->belongsTo(User::class, 'assigned_by_id');
     }
 
-    public function pins(): HasMany
-    {
-        return $this->hasMany(ReleaseTaskPin::class);
-    }
-
     public function updates(): HasMany
     {
         return $this->hasMany(ReleaseTaskUpdate::class)->orderByDesc('created_at');

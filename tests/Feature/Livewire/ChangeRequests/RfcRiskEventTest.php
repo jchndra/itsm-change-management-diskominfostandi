@@ -89,6 +89,57 @@ function expectedRiskEventOptionValues(): array
     );
 }
 
+it('merender pratinjau Lampiran B di bawah Register Risiko secara lazy lewat tombol Lihat saja', function () {
+    $html = Livewire::test(CreateChangeRequest::class)->html();
+    $registerPosition = strpos($html, 'id="risk_event"');
+    $cardPosition = strpos($html, 'Lampiran B — Register Risiko Indikatif Tingkat Kota (Tabel B.1)');
+
+    expect($html)
+        ->toContain('x-data="{ registerDocOpen: false }"')
+        ->toContain('x-on:keydown.escape.window="registerDocOpen = false"')
+        ->toContain('@click="registerDocOpen = false"')
+        ->toContain('@click.self="registerDocOpen = false"')
+        ->toContain('<template x-if="registerDocOpen">')
+        ->not->toContain('x-show="registerDocOpen"')
+        ->not->toContain('x-init="registerDocOpen = true"')
+        ->not->toContain('x-on:click="registerDocOpen = true"');
+
+    expect($html)->toMatch('/<div\b[^>]*class="group mt-2\.5 flex w-full items-center[^>]*>/s');
+
+    preg_match('/<div\b[^>]*class="group mt-2\.5 flex w-full items-center[^>]*>/s', $html, $cardTag);
+    expect($cardTag[0])
+        ->not->toContain('@click')
+        ->not->toContain('x-on:click')
+        ->not->toContain('wire:click');
+
+    preg_match_all('/<([a-z0-9]+)\b[^>]*@click="registerDocOpen = true"[^>]*>/i', $html, $openTags);
+    preg_match_all('/<([a-z0-9]+)\b[^>]*@click="registerDocOpen = true"[^>]*>(.*?)<\/\1>/is', $html, $openButtons);
+
+    expect($openTags[1])->toHaveCount(2)
+        ->and(array_map('strtolower', $openTags[1]))->each->toBe('button')
+        ->and($openButtons[0])->toHaveCount(2);
+
+    foreach ($openButtons[2] as $buttonContent) {
+        expect($buttonContent)
+            ->not->toContain('Lampiran B — Register Risiko Indikatif Tingkat Kota')
+            ->not->toContain('Klik untuk melihat gambar register risiko')
+            ->not->toContain('register-risiko-indikatif.png')
+            ->not->toContain('<img');
+    }
+
+    preg_match_all('/<[a-z0-9]+\b[^>]*(?:@click(?:\.[a-z]+)?|x-on:[a-z.-]+)="registerDocOpen[^"]*"[^>]*>/i', $html, $stateTags);
+
+    expect($stateTags[0])->not->toBeEmpty();
+
+    foreach ($stateTags[0] as $stateTag) {
+        expect($stateTag)->not->toContain('wire:');
+    }
+
+    expect($registerPosition)->not->toBeFalse()
+        ->and($cardPosition)->not->toBeFalse()
+        ->and($cardPosition)->toBeGreaterThan($registerPosition);
+});
+
 it('mengurutkan opsi register risiko R01 sampai R12 lalu ...Lainnya paling akhir pada form create', function () {
     $html = Livewire::test(CreateChangeRequest::class)->html();
     $values = riskEventSelectValues($html);

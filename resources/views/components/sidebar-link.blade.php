@@ -28,10 +28,10 @@
         {{ $icon }}
     </span>
 
-    <span class="flex-1 truncate" x-show="!sidebarCompact">{{ $slot }}</span>
+    <span class="flex-1 truncate" x-show="!sidebarCompact" x-cloak x-transition:enter="transition ease-out duration-200 delay-100 motion-reduce:transition-none" x-transition:enter-start="translate-x-1 opacity-0" x-transition:enter-end="translate-x-0 opacity-100" x-transition:leave="transition ease-in duration-100 motion-reduce:transition-none" x-transition:leave-start="translate-x-0 opacity-100" x-transition:leave-end="translate-x-1 opacity-0">{{ $slot }}</span>
 
     @if (! is_null($badge))
-        <span data-notification-badge x-show="!sidebarCompact"
+        <span data-notification-badge x-show="!sidebarCompact" x-cloak x-transition:enter="transition ease-out duration-150 delay-100 motion-reduce:transition-none" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-75 motion-reduce:transition-none" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
             class="grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold leading-none text-white">{{ $badge }}</span>
     @endif
 </a>

@@ -106,10 +106,10 @@
                         <th scope="col" class="px-5 py-3 font-semibold">Nama</th>
                         <th scope="col" class="px-5 py-3 font-semibold">Email</th>
                         <th scope="col" class="px-5 py-3 font-semibold">OPD</th>
-                        <th scope="col" class="px-5 py-3 font-semibold">Role</th>
+                        <th scope="col" class="min-w-[125px] px-5 py-3 font-semibold">Role</th>
                         <th scope="col" class="px-5 py-3 font-semibold">Status</th>
                         <th scope="col" class="px-5 py-3 font-semibold">Terakhir Login</th>
-                        <th scope="col" class="px-5 py-3 text-right font-semibold">Aksi</th>
+                        <th scope="col" class="min-w-[170px] px-5 py-3 text-left font-semibold">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -121,7 +121,7 @@
                         <tr wire:key="managed-user-{{ $user->id }}" class="align-top transition hover:bg-sky-50/50">
                             <td class="px-5 py-4">
                                 <div class="flex items-start gap-3">
-                                    <x-user-avatar :name="$user->name" />
+                                    <x-user-avatar :user="$user" :name="$user->name" />
                                     <div class="min-w-0">
                                         @if ($isTrashed || $isSelf)
                                             <p class="font-semibold text-slate-800">{{ $user->name }}</p>
@@ -144,10 +144,10 @@
                             <td class="px-5 py-4 text-slate-600">{{ $user->email }}</td>
                             <td class="px-5 py-4 text-slate-600">{{ $user->opd?->name ?? '-' }}</td>
                             <td class="px-5 py-4">
-                                <div class="flex flex-wrap gap-1">
+                                <div class="flex flex-wrap items-start gap-1.5">
                                     @forelse ($user->roles as $role)
                                         <span
-                                            class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+                                            class="inline-flex whitespace-nowrap rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
                                             {{ $role->name }}
                                         </span>
                                     @empty
@@ -185,13 +185,17 @@
                                     Belum pernah
                                 @endif
                             </td>
-                            <td class="px-5 py-4 text-right">
-                                <div class="flex flex-wrap justify-end gap-1.5">
+                                                        <td class="min-w-[170px] px-5 py-4 text-left">
+                                <div class="flex flex-wrap items-center justify-start gap-1.5">
                                     @if (! $isTrashed && ! $isSelf)
                                         <a href="{{ route('super-admin.users.show', $user->id) }}"
                                             class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50">
                                             Detail
                                         </a>
+                                        <button type="button" wire:click="openEditModal({{ $user->id }})"
+                                            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50">
+                                            Edit
+                                        </button>
                                     @endif
 
                                     @if ($isTrashed)
@@ -212,11 +216,6 @@
                                                 Ubah Role
                                             </button>
                                         @endif
-
-                                        <button type="button" wire:click="openEditModal({{ $user->id }})"
-                                            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50">
-                                            Edit
-                                        </button>
 
                                         @if ($user->is_active)
                                             <button type="button" wire:click="openDeactivateModal({{ $user->id }})"

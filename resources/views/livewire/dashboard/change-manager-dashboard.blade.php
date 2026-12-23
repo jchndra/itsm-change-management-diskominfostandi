@@ -93,10 +93,17 @@
                 let isMoving = false;
                 let hasStarted = false;
                 let pauseStarted = 0;
+                let needsMeasure = false;
 
                 const applied = new Array(cards.length).fill(-1);
 
                 const measure = () => {
+                    const previousLoop = loop;
+                    const previousPitch = pitch;
+                    const previousCardWidth = cardWidth;
+                    const previousViewWidth = viewWidth;
+                    const previousMaxScale = maxScale;
+
                     const styles = window.getComputedStyle(viewport);
                     const paddingX = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
                     viewWidth = Math.max(0, viewport.clientWidth - paddingX);
@@ -122,16 +129,44 @@
                     loop = group.offsetWidth;
                     pitch = loop / (cards.length / 2);
 
+                    if (
+                        ready
+                        && loop === previousLoop
+                        && pitch === previousPitch
+                        && cardWidth === previousCardWidth
+                        && viewWidth === previousViewWidth
+                        && maxScale === previousMaxScale
+                    ) {
+                        return;
+                    }
+
                     if (!ready && loop > 0) {
                         offset = pitch + cardWidth / 2 - viewWidth / 2;
                         ready = true;
+                    } else if (ready && previousPitch > 0 && pitch > 0) {
+                        const ratio = pitch / previousPitch;
+                        const anchorShift = (cardWidth - viewWidth) / 2
+                            - ratio * (previousCardWidth - previousViewWidth) / 2;
+
+                        offset = offset * ratio + anchorShift;
+                        motionFrom = motionFrom * ratio + anchorShift;
+                        motionDistance *= ratio;
+                        pending *= ratio;
+
+                        if (Math.abs(pending) < 1e-6) {
+                            pending = 0;
+                        }
+
+                        offset = ((offset % loop) + loop) % loop;
+                        motionFrom = ((motionFrom % loop) + loop) % loop;
                     }
 
                     applied.fill(-1);
                 };
 
                 const tick = (time) => {
-                    if (group.offsetWidth !== loop) {
+                    if (needsMeasure || group.offsetWidth !== loop) {
+                        needsMeasure = false;
                         measure();
                     }
 
@@ -161,6 +196,10 @@
                                     const direction = Math.sign(pending);
                                     distance = direction * pitch;
                                     pending -= distance;
+
+                                    if (Math.abs(pending) < 1e-6) {
+                                        pending = 0;
+                                    }
                                 }
 
                                 motionFrom = offset;
@@ -236,7 +275,9 @@
 
                 measure();
 
-                const observer = new ResizeObserver(measure);
+                const observer = new ResizeObserver(() => {
+                    needsMeasure = true;
+                });
                 observer.observe(viewport);
 
                 this.pushBy = (direction) => {

@@ -11,10 +11,10 @@
     </x-ui.page-header>
 
     <x-dashboard.panel title="Audit Log" description="Riwayat perubahan akun, autentikasi, Tim Rilis, dan master data OPD.">
-        <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex flex-wrap gap-2">
+        <div class="grid min-w-0 grid-cols-1 gap-3 border-b border-slate-100 px-5 py-4 sm:grid-cols-2 xl:grid-cols-7">
+            <div class="grid min-w-0 grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-2 xl:col-span-5 xl:grid-cols-4">
                 <select wire:model.live="logType"
-                    class="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-700 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                    class="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-700 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
                     <option value="all">Semua jenis</option>
                     <option value="account">Akun</option>
                     <option value="auth">Autentikasi</option>
@@ -23,7 +23,7 @@
                 </select>
 
                 <select wire:model.live="eventFilter"
-                    class="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-700 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                    class="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-700 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
                     <option value="">Semua event</option>
                     @foreach ($events as $event)
                         <option value="{{ $event }}">{{ \App\Livewire\SuperAdmin\AccountAuditLog::labelFor($event) }}</option>
@@ -31,12 +31,12 @@
                 </select>
 
                 <input type="date" wire:model.live="dateFrom"
-                    class="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-700 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                    class="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-700 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
                 <input type="date" wire:model.live="dateTo"
-                    class="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-700 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                    class="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-700 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
             </div>
 
-            <div class="relative w-full sm:max-w-sm">
+            <div class="relative w-full min-w-0 sm:col-span-2 xl:col-span-2">
                 <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -45,7 +45,7 @@
                 </span>
                 <input type="search" wire:model.live.debounce.300ms="search"
                     placeholder="Cari pelaksana atau target..."
-                    class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
+                    class="h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100">
             </div>
         </div>
 
@@ -63,21 +63,22 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($activities as $activity)
                         <tr wire:key="audit-{{ $activity->id }}">
-                            <td class="px-5 py-4 text-slate-600">
-                                {{ $activity->created_at?->timezone(config('app.timezone'))->format('d M Y H:i') }}
+                            <td class="whitespace-nowrap px-3 py-4 text-slate-600">
+                                <div>{{ $activity->created_at?->timezone(config('app.timezone'))->format('d M Y') }}</div>
+                                <div class="mt-0.5 text-[11px] text-slate-400">{{ $activity->created_at?->timezone(config('app.timezone'))->format('H:i') }}</div>
                             </td>
-                            <td class="px-5 py-4 text-slate-600">{{ $activity->causer?->name ?? 'Sistem' }}</td>
-                            <td class="px-5 py-4">
-                                <span class="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                            <td class="px-3 py-4 text-slate-600">{{ $activity->causer?->name ?? 'Sistem' }}</td>
+                            <td class="px-3 py-4">
+                                <span class="inline-flex whitespace-nowrap rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
                                     {{ \App\Livewire\SuperAdmin\AccountAuditLog::labelFor($activity->properties['event'] ?? null) }}
                                 </span>
                             </td>
                             <td class="px-5 py-4 text-slate-600">
                                 {{ $activity->subject?->name ?? '-' }}
                             </td>
-                            <td class="px-5 py-4 text-slate-600">
+                            <td class="px-3 py-4 text-slate-600">
                                 <button type="button" wire:click="toggleExpand({{ $activity->id }})"
-                                    class="text-left text-xs text-blue-700 hover:underline">
+                                    class="block max-w-[28rem] break-words text-left text-xs text-blue-700 hover:underline">
                                     {{ \Illuminate\Support\Str::limit($activity->description, 60) }}
                                 </button>
                                 @if ($expandedId === $activity->id)

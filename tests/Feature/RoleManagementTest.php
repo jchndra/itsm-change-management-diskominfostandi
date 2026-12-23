@@ -85,7 +85,6 @@ test('halaman kelola role menampilkan role dan permission bawaan sistem secara b
             'users.manage',
         ],
         'Tim Rilis' => [
-            'banner.manage-own',
             'rfc.record_execution',
             'rfc.view_assigned',
         ],

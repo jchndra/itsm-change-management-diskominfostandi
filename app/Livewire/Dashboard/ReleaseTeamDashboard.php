@@ -70,11 +70,6 @@ class ReleaseTeamDashboard extends Component
         /** @var User $user */
         $user = Auth::user();
 
-        $pinnedTaskIds = $user->releaseTaskPins()
-            ->pluck('release_task_id')
-            ->map(fn ($id): int => (int) $id)
-            ->all();
-
         $overview = app(DashboardMetricsService::class)->releaseTeamOverview($user);
         $tasks = $overview['tasks'];
 
@@ -153,7 +148,6 @@ class ReleaseTeamDashboard extends Component
             'teamName' => $user->releaseTeamMember?->name ?? $user->name,
             'dateTime' => now()->timezone(config('app.timezone'))->locale('id')->translatedFormat('l, j F Y'),
             'overview' => $overview,
-            'pinnedTaskIds' => $pinnedTaskIds,
             'visibleTasks' => $visibleTasks,
             'statusPopupTasks' => $statusPopupTasks,
             'searchKeyword' => $keyword,
@@ -167,40 +161,6 @@ class ReleaseTeamDashboard extends Component
                 'pending' => $overview['counts']['pending'],
             ],
         ])->title('Tugas Saya');
-    }
-
-    public function togglePin(int $taskId): void
-    {
-        $this->actionError = '';
-
-        $user = $this->currentReleaseTeamUser();
-        $task = $this->ownedTask($taskId);
-
-        abort_if($task === null, 403);
-
-        if (! in_array($task->execution_status, ['pending', 'in_progress'], true)) {
-            $this->actionError = 'Hanya tugas aktif yang dapat dipin.';
-
-            return;
-        }
-
-        $pin = $task->pins()
-            ->where('user_id', $user->id)
-            ->first();
-
-        if ($pin !== null) {
-            $pin->delete();
-
-            $this->dispatch('task-pin-updated', message: 'Pin tugas berhasil dilepas.', type: 'unpinned');
-
-            return;
-        }
-
-        $task->pins()->create([
-            'user_id' => $user->id,
-        ]);
-
-        $this->dispatch('task-pin-updated', message: 'Tugas berhasil dipin.', type: 'pinned');
     }
 
     public function startTask(int $taskId): void

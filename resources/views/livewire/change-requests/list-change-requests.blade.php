@@ -941,7 +941,7 @@
                         <th scope="col" class="px-5 py-3.5 font-semibold">Pemohon</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Tanggal</th>
                         <th scope="col" class="px-5 py-3.5 font-semibold">Status</th>
-                        <th scope="col" class="px-5 py-3.5 text-center font-semibold">Aksi</th>
+                        <th scope="col" class="px-5 py-3.5 text-left font-semibold">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100/80">
@@ -1021,8 +1021,8 @@
                                     </span>
                                 @endif
                             </td>
-                            <td data-label="Aksi" class="whitespace-nowrap px-5 py-4 align-top">
-                                <div class="flex flex-wrap items-center justify-center gap-2">
+                            <td data-label="Aksi" class="whitespace-nowrap px-5 py-4 align-top text-left">
+                                <div class="flex flex-wrap items-center justify-start gap-2">
                                     <a href="{{ route('change-requests.show', $rfc) }}"
                                         class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-blue-300 hover:text-blue-700">
                                         Detail

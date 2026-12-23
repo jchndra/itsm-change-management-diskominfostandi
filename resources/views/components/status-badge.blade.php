@@ -16,6 +16,6 @@
 @endphp
 
 <span
-    {{ $attributes->merge(['class' => "inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold {$classes}"]) }}>
+    {{ $attributes->merge(['class' => "inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap {$classes}"]) }}>
     {{ $label ?? $defaultLabel }}
 </span>
