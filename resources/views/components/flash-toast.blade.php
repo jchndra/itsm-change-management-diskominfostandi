@@ -2,6 +2,14 @@
     $flashError = session('error');
     $flashMessage = session('message') ?? session('success') ?? session('status');
     $flashWarning = session('warning');
+
+    if (
+        request()->routeIs('profile.show')
+        && auth()->user()?->must_change_password
+        && $flashWarning === 'Anda harus mengganti kata sandi sementara terlebih dahulu.'
+    ) {
+        $flashWarning = null;
+    }
 @endphp
 
 @if ($flashError || $flashMessage || $flashWarning)
