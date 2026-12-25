@@ -540,9 +540,13 @@
         x-init="start()"
 
     >
-        <div class="mb-3">
-            <p class="text-sm font-bold text-slate-800">Ringkasan RFC Saya</p>
-            <p class="text-[11px] text-slate-500">Pilih status untuk melihat daftar RFC</p>
+        <div class="mb-3 flex items-start gap-3">
+            <span class="mt-0.5 h-10 w-1 rounded-full bg-gradient-to-b from-blue-500 via-sky-400 to-amber-300"
+                aria-hidden="true"></span>
+            <div>
+                <p class="text-sm font-bold text-slate-800">Ringkasan RFC Saya</p>
+                <p class="mt-1 text-[11px] text-slate-500">Pilih status untuk melihat daftar RFC</p>
+            </div>
         </div>
 
         <div x-ref="viewport"
