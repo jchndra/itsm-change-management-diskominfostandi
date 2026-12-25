@@ -116,12 +116,19 @@
 
         @if ($roleView === 'pemohon')
             <x-slot:actions>
-                <a href="{{ route('change-requests.create') }}"
-                    class="inline-flex items-center gap-2 rounded-xl bg-[#08294a] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#0b355d] focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                    </svg>
-                    Ajukan RFC Baru
+                <a href="{{ route('change-requests.create') }}" wire:navigate
+                    class="group relative inline-flex items-center gap-2.5 overflow-hidden rounded-lg bg-gradient-to-br from-emerald-700 via-green-600 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/40 ring-1 ring-inset ring-white/25 transition duration-200 hover:-translate-y-0.5 hover:from-emerald-800 hover:via-green-700 hover:to-teal-700 hover:shadow-lg hover:shadow-emerald-600/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 active:translate-y-0">
+                    <span class="pointer-events-none absolute inset-0 overflow-hidden rounded-lg" aria-hidden="true">
+                        <span
+                            class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full motion-reduce:transition-none"></span>
+                    </span>
+                    <span
+                        class="relative grid h-7 w-7 shrink-0 place-items-center rounded-md bg-white/20 shadow-inner shadow-black/10">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                    </span>
+                    <span class="relative">Ajukan RFC Baru</span>
                 </a>
             </x-slot:actions>
         @endif
