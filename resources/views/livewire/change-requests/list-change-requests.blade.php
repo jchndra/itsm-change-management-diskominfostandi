@@ -1,4 +1,90 @@
-<div class="space-y-5 sm:space-y-6">
+<div
+    x-data="{
+        openRfcActionMenu: null,
+        rfcActionMenuStyle: { top: '-9999px', left: '-9999px' },
+        rfcActionMenuTrigger: null,
+        removeRfcMenuCommitHook: null,
+        init() {
+            this.removeRfcMenuCommitHook = window.Livewire?.hook('commit', () => this.closeRfcActionMenu(false));
+        },
+        destroy() {
+            this.removeRfcMenuCommitHook?.();
+            this.removeRfcMenuCommitHook = null;
+        },
+        toggleRfcActionMenu(rfcId, trigger, focusLast = false) {
+            if (this.openRfcActionMenu === rfcId) {
+                this.closeRfcActionMenu(false);
+                return;
+            }
+            this.openRfcActionMenuWithFocus(rfcId, trigger, focusLast);
+        },
+        openRfcActionMenuWithFocus(rfcId, trigger, focusLast = false) {
+            this.rfcActionMenuTrigger = trigger;
+            this.rfcActionMenuStyle = { top: '-9999px', left: '-9999px' };
+            this.openRfcActionMenu = rfcId;
+            this.$nextTick(() => {
+                this.positionRfcActionMenu(rfcId);
+                this.$nextTick(() => {
+                    if (this.openRfcActionMenu !== rfcId) return;
+                    this.focusRfcMenuEdge(focusLast);
+                });
+            });
+        },
+        positionRfcActionMenu(rfcId) {
+            const panel = document.getElementById(`rfc-action-menu-${rfcId}`);
+            const trigger = this.rfcActionMenuTrigger;
+            if (!panel || !trigger) return;
+            const margin = 8;
+            const gap = 6;
+            const triggerRect = trigger.getBoundingClientRect();
+            const panelRect = panel.getBoundingClientRect();
+            let left = triggerRect.right - panelRect.width;
+            left = Math.max(margin, Math.min(left, window.innerWidth - panelRect.width - margin));
+            let top = triggerRect.bottom + gap;
+            if (top + panelRect.height > window.innerHeight - margin) {
+                const above = triggerRect.top - gap - panelRect.height;
+                top = above >= margin ? above : Math.max(margin, window.innerHeight - margin - panelRect.height);
+            }
+            this.rfcActionMenuStyle = {
+                top: `${Math.max(margin, top)}px`,
+                left: `${left}px`,
+            };
+        },
+        closeRfcActionMenu(restoreFocus = false) {
+            if (this.openRfcActionMenu === null) return;
+            const trigger = this.rfcActionMenuTrigger;
+            this.openRfcActionMenu = null;
+            this.rfcActionMenuTrigger = null;
+            this.rfcActionMenuStyle = { top: '-9999px', left: '-9999px' };
+            if (restoreFocus && trigger?.isConnected) {
+                this.$nextTick(() => trigger.focus({ preventScroll: true }));
+            }
+        },
+        rfcMenuItems() {
+            const panel = document.getElementById(`rfc-action-menu-${this.openRfcActionMenu}`);
+            if (!panel) return [];
+            return Array.from(panel.querySelectorAll('[role=menuitem]:not([disabled])'));
+        },
+        focusRfcMenuItem(direction) {
+            const items = this.rfcMenuItems();
+            if (!items.length) return;
+            let index = items.indexOf(document.activeElement) + direction;
+            if (index < 0) index = items.length - 1;
+            if (index >= items.length) index = 0;
+            items[index]?.focus({ preventScroll: true });
+        },
+        focusRfcMenuEdge(last = false) {
+            const items = this.rfcMenuItems();
+            if (!items.length) return;
+            items[last ? items.length - 1 : 0]?.focus({ preventScroll: true });
+        },
+    }"
+    x-on:click.window="if (openRfcActionMenu !== null && ! ($event.target instanceof Element && $event.target.closest('[data-rfc-action-trigger], [data-rfc-action-menu]'))) closeRfcActionMenu(false)"
+    x-on:keydown.escape.window="if (openRfcActionMenu !== null) { $event.preventDefault(); closeRfcActionMenu(true); }"
+    x-on:livewire:navigating.window="closeRfcActionMenu(false)"
+    x-on:resize.window="closeRfcActionMenu(false)"
+    x-on:scroll.window.capture="if (! ($event.target instanceof Element && $event.target.closest('[data-rfc-action-menu]'))) closeRfcActionMenu(false)">
+    <div class="space-y-5 sm:space-y-6">
     @php
         $roleLabels = [
             'pemohon' => 'Pemohon',
@@ -708,7 +794,7 @@
         </x-slot:icon>
 
         <x-slot:actions>
-            <div class="flex flex-wrap items-center justify-center gap-2">
+            <div class="flex flex-nowrap items-center justify-center gap-2">
                 <div class="relative">
                     <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
@@ -954,6 +1040,13 @@
                                 ->take(2)
                                 ->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))
                                 ->implode('');
+                            $canUpdateRfc = $roleView === 'pemohon'
+                                && (bool) auth()->user()?->can('update', $rfc);
+                            $canDeleteRfc = $roleView === 'pemohon'
+                                && (bool) auth()->user()?->can('delete', $rfc);
+                            $hasRfcActionMenu = $roleView === 'pemohon'
+                                && (($statusVal === \App\Enums\RfcStatus::DRAFT && ($canUpdateRfc || $canDeleteRfc))
+                                    || ($statusVal === \App\Enums\RfcStatus::NEEDS_REVISION && $canUpdateRfc));
                         @endphp
                         <tr wire:key="rfc-row-{{ $rfc->id }}"
                             class="group transition-colors duration-200 hover:bg-blue-50/40">
@@ -1022,22 +1115,26 @@
                                 @endif
                             </td>
                             <td data-label="Aksi" class="whitespace-nowrap px-5 py-4 align-top text-left">
-                                <div class="flex flex-wrap items-center justify-start gap-2">
+                                <div class="flex flex-nowrap items-center justify-start gap-2 whitespace-nowrap">
                                     <a href="{{ route('change-requests.show', $rfc) }}"
                                         class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-blue-300 hover:text-blue-700">
                                         Detail
                                     </a>
 
-                                    @if ($roleView === 'pemohon' && auth()->user()?->can('update', $rfc))
-                                        <a href="{{ route('change-requests.edit', $rfc) }}"
-                                            class="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-600">
-                                            {{ $statusVal === \App\Enums\RfcStatus::NEEDS_REVISION ? 'Revisi' : 'Edit' }}
-                                        </a>
-                                    @endif
-
-                                    @if ($roleView === 'pemohon' && $statusVal === \App\Enums\RfcStatus::DRAFT)
-                                        <livewire:change-requests.delete-rfc :rfc="$rfc" variant="button"
-                                            :key="'delete-rfc-' . $rfc->id" />
+                                    @if ($hasRfcActionMenu)
+                                        <button type="button"
+                                            id="rfc-action-trigger-{{ $rfc->id }}"
+                                            data-rfc-action-trigger
+                                            x-on:click="toggleRfcActionMenu({{ $rfc->id }}, $el)"
+                                            x-on:keydown.arrow-down.prevent="openRfcActionMenuWithFocus({{ $rfc->id }}, $el)"
+                                            x-on:keydown.arrow-up.prevent="openRfcActionMenuWithFocus({{ $rfc->id }}, $el, true)"
+                                            aria-label="Aksi lainnya untuk {{ $rfc->displayIdentifier() }}"
+                                            aria-haspopup="menu"
+                                            aria-controls="rfc-action-menu-{{ $rfc->id }}"
+                                            x-bind:aria-expanded="openRfcActionMenu === {{ $rfc->id }} ? 'true' : 'false'"
+                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-base font-bold leading-none text-slate-600 shadow-sm transition hover:border-blue-300 hover:bg-slate-50 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1">
+                                            <span aria-hidden="true">&#8943;</span>
+                                        </button>
                                     @endif
 
                                     {{-- Aksi Change Manager --}}
@@ -1083,4 +1180,69 @@
             </div>
         </div>
     </x-dashboard.panel>
+    </div>
+
+    @if ($roleView === 'pemohon')
+        @foreach ($rfcs as $rfc)
+            @php
+                $statusVal = \App\Enums\RfcStatus::fromValue($rfc->status);
+                $canUpdateRfc = (bool) auth()->user()?->can('update', $rfc);
+                $canDeleteRfc = (bool) auth()->user()?->can('delete', $rfc);
+                $hasRfcActionMenu = ($statusVal === \App\Enums\RfcStatus::DRAFT && ($canUpdateRfc || $canDeleteRfc))
+                    || ($statusVal === \App\Enums\RfcStatus::NEEDS_REVISION && $canUpdateRfc);
+            @endphp
+
+            @if ($hasRfcActionMenu)
+                <div id="rfc-action-menu-{{ $rfc->id }}"
+                    wire:key="rfc-action-menu-{{ $rfc->id }}"
+                    data-rfc-action-menu
+                    x-show="openRfcActionMenu === {{ $rfc->id }}"
+                    x-cloak
+                    x-bind:style="rfcActionMenuStyle"
+                    role="menu"
+                    aria-labelledby="rfc-action-trigger-{{ $rfc->id }}"
+                    x-on:keydown.arrow-down.prevent="focusRfcMenuItem(1)"
+                    x-on:keydown.arrow-up.prevent="focusRfcMenuItem(-1)"
+                    x-on:keydown.home.prevent="focusRfcMenuEdge(false)"
+                    x-on:keydown.end.prevent="focusRfcMenuEdge(true)"
+                    x-on:keydown.tab.prevent="closeRfcActionMenu(true)"
+                    class="fixed z-[60] max-h-[calc(100dvh-1rem)] w-40 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 text-left shadow-xl shadow-slate-900/10">
+                    @if ($statusVal === \App\Enums\RfcStatus::DRAFT && $canUpdateRfc)
+                        <a href="{{ route('change-requests.edit', $rfc) }}"
+                            role="menuitem"
+                            x-on:click="closeRfcActionMenu(false)"
+                            class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 focus:bg-slate-50 focus:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500">
+                            <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                    d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+                            </svg>
+                            <span>Edit</span>
+                        </a>
+                    @elseif ($statusVal === \App\Enums\RfcStatus::NEEDS_REVISION && $canUpdateRfc)
+                        <a href="{{ route('change-requests.edit', $rfc) }}"
+                            role="menuitem"
+                            x-on:click="closeRfcActionMenu(false)"
+                            class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 focus:bg-slate-50 focus:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500">
+                            <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                    d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+                            </svg>
+                            <span>Revisi</span>
+                        </a>
+                    @endif
+
+                    @if ($statusVal === \App\Enums\RfcStatus::DRAFT && $canUpdateRfc && $canDeleteRfc)
+                        <div role="separator" class="my-1 h-px bg-slate-100"></div>
+                    @endif
+
+                    @if ($statusVal === \App\Enums\RfcStatus::DRAFT && $canDeleteRfc)
+                        <livewire:change-requests.delete-rfc :rfc="$rfc" variant="menu"
+                            :key="'delete-rfc-' . $rfc->id" />
+                    @endif
+                </div>
+            @endif
+        @endforeach
+    @endif
 </div>
