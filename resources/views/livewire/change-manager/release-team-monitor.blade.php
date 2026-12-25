@@ -1,4 +1,4 @@
-<div class="space-y-5 sm:space-y-6">
+<div class="space-y-4">
     @php
         $statusLabels = [
             'attention' => 'Perlu Perhatian',
@@ -28,22 +28,6 @@
                 'chip' => 'border-slate-200 bg-slate-50 text-slate-600',
                 'icon' => 'M8.25 12h7.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
             ],
-        ];
-
-        $taskStatusLabels = [
-            'pending' => 'Menunggu',
-            'in_progress' => 'Sedang Dikerjakan',
-            'successful' => 'Berhasil',
-            'rolled_back' => 'Rollback',
-            'cancelled' => 'Dibatalkan',
-        ];
-
-        $taskStatusClasses = [
-            'pending' => 'border-slate-200 bg-slate-50 text-slate-700',
-            'in_progress' => 'border-sky-200 bg-sky-50 text-sky-700',
-            'successful' => 'border-emerald-200 bg-emerald-50 text-emerald-700',
-            'rolled_back' => 'border-rose-200 bg-rose-50 text-rose-700',
-            'cancelled' => 'border-slate-300 bg-white text-slate-500',
         ];
 
         $formatDuration = function (?float $seconds): string {
@@ -103,27 +87,15 @@
         };
     @endphp
 
-    {{-- Kepala halaman dan pemilih periode --}}
-    <section class="dashboard-rise dashboard-rise-1 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.45)] sm:p-6"
-        aria-labelledby="judul-pantau-tim-rilis">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div class="flex min-w-0 items-start gap-3">
-                <span class="mt-0.5 h-10 w-1 shrink-0 rounded-full bg-gradient-to-b from-blue-500 via-sky-400 to-amber-300"
-                    aria-hidden="true"></span>
-                <div class="min-w-0">
-                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-600">Pemantauan Tim Rilis</p>
-                    <h1 id="judul-pantau-tim-rilis" class="mt-0.5 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-                        Pantau Tim Rilis
-                    </h1>
-                    <p class="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
-                        Kinerja anggota Tim Rilis aktif yang tertaut akun pada periode {{ $periodLabel }}.
-                        RFC yang sudah dihapus tidak dihitung.
-                    </p>
-                </div>
-            </div>
+    {{-- Tab dan pemilih periode --}}
+    <section class="dashboard-rise dashboard-rise-1" aria-label="Pemilih periode pemantauan">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <x-dashboard.monitoring-tabs
+                :active-tab="\App\Livewire\ChangeManager\ReleaseTeamMonitoring::TAB_MEMBERS"
+                :allowed-tabs="$allowedTabs" />
 
-            <div class="flex flex-wrap items-center gap-2">
-                <label for="periode-tim-rilis" class="sr-only">Pilih periode pemantauan</label>
+            <div class="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
+                <label for="periode-tim-rilis" class="text-xs font-semibold text-slate-600">Periode pemantauan</label>
                 <select id="periode-tim-rilis" wire:model.live="period"
                     class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                     <option value="7">7 Hari</option>
@@ -139,7 +111,7 @@
                         <input type="date" wire:model.live="dateFrom" max="{{ now()->format('Y-m-d') }}"
                             aria-label="Tanggal mulai periode"
                             class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
-                        <span class="text-xs text-slate-400">s.d.</span>
+                        <span class="text-xs text-slate-600">s.d.</span>
                         <input type="date" wire:model.live="dateTo" max="{{ now()->format('Y-m-d') }}"
                             aria-label="Tanggal akhir periode"
                             class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
@@ -154,8 +126,13 @@
             </div>
         </div>
 
+        <p class="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+            Kinerja anggota Tim Rilis aktif yang tertaut akun pada periode {{ $periodLabel }}.
+            RFC yang sudah dihapus tidak dihitung.
+        </p>
+
         @if (filled($periodError))
-            <p role="alert" class="mt-3 text-xs font-medium text-rose-700">
+            <p role="alert" class="mt-1.5 text-xs font-medium text-rose-700">
                 {{ $periodError }}
             </p>
         @endif
@@ -164,8 +141,8 @@
     {{-- Empat kartu ringkas --}}
     <section aria-labelledby="ringkasan-tim-rilis" class="dashboard-rise dashboard-rise-2">
         <h2 id="ringkasan-tim-rilis" class="sr-only">Ringkasan Tim Rilis</h2>
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <x-dashboard.stat-card label="Anggota aktif" :value="$summary['members']"
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <x-dashboard.stat-card compact label="Anggota aktif" :value="$summary['members']"
                 hint="Anggota aktif yang tertaut akun" tone="blue">
                 <x-slot:icon>
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -175,10 +152,11 @@
                 </x-slot:icon>
             </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card label="RFC diterima" :value="$summary['received']"
+            <x-dashboard.stat-card compact label="RFC diterima" :value="$summary['received']"
                 :hint="'Diterima pada periode '.$periodLabel" tone="sky" show-comparison
                 :change="$summary['previous']['received_change_percentage']"
-                comparison-label="dibanding periode sebelumnya" empty-comparison-text="-">
+                comparison-label="dibanding periode sebelumnya" empty-comparison-text="Belum ada pembanding"
+                empty-comparison-as-text>
                 <x-slot:icon>
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -187,10 +165,11 @@
                 </x-slot:icon>
             </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card label="RFC selesai" :value="$summary['successful']"
+            <x-dashboard.stat-card compact label="RFC selesai" :value="$summary['successful']"
                 hint="Tugas berhasil pada periode ini" tone="emerald" show-comparison
                 :change="$summary['previous']['successful_change_percentage']"
-                comparison-label="dibanding periode sebelumnya" empty-comparison-text="-">
+                comparison-label="dibanding periode sebelumnya" empty-comparison-text="Belum ada pembanding"
+                empty-comparison-as-text>
                 <x-slot:icon>
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -199,7 +178,7 @@
                 </x-slot:icon>
             </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card label="Perlu perhatian" :value="$summary['status_counts']['attention']"
+            <x-dashboard.stat-card compact label="Perlu perhatian" :value="$summary['status_counts']['attention']"
                 hint="Anggota dengan tugas terlambat atau menunggu respons. Klik untuk memfilter tabel."
                 tone="rose" :href="$attentionUrl" wire:click.prevent="filterAttention">
                 <x-slot:icon>
@@ -213,8 +192,8 @@
     </section>
 
     {{-- Tabel utama per anggota --}}
-    <x-dashboard.panel class="dashboard-rise dashboard-rise-3" title="Kinerja Anggota Tim Rilis" id="kinerja-tim-rilis"
-        description="Metrik dihitung dari tugas yang RFC-nya tidak dihapus. Kolom Saat ini mengikuti posisi terkini, bukan periode.">
+    <x-dashboard.panel compact class="dashboard-rise dashboard-rise-3" title="Kinerja Anggota Tim Rilis" id="kinerja-tim-rilis"
+        description="Metrik dari RFC yang tidak dihapus; kolom Saat ini mengikuti posisi terkini, bukan periode.">
         <x-slot:icon>
             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -223,6 +202,11 @@
         </x-slot:icon>
 
         <x-slot:actions>
+            <span class="text-[11px] font-medium text-slate-600">Diperbarui {{ $lastUpdatedAt }}</span>
+            <button type="button" wire:click="refreshData"
+                class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                Muat ulang
+            </button>
             <span
                 class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 shadow-sm">
                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
@@ -230,26 +214,15 @@
             </span>
         </x-slot:actions>
 
-        @if ($withoutTasksCount > 0)
-            <div class="border-b border-slate-100 bg-slate-50/70 px-5 py-2.5">
-                <span
-                    class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600">
-                    <span class="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true"></span>
-                    {{ $withoutTasksCount }} anggota belum menerima RFC pada periode ini
-                </span>
-            </div>
-        @endif
-
-        {{-- Filter dan ekspor --}}
-        <div class="border-b border-slate-100 px-5 py-4">
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end">
+        <x-slot:toolbar>
+            <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end">
                 <div>
                     <label for="cari-anggota" class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
                         Cari nama
                     </label>
                     <input id="cari-anggota" type="search" wire:model.live.debounce.300ms="search"
                         placeholder="Cari nama anggota..."
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+                        class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
                 </div>
 
                 <div>
@@ -257,7 +230,7 @@
                         Bagian
                     </label>
                     <select id="filter-bagian" wire:model.live="division"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                         <option value="">Semua bagian</option>
                         @foreach ($divisionOptions as $divisionOption)
                             <option value="{{ $divisionOption->value }}">{{ $divisionOption->label() }}</option>
@@ -270,23 +243,23 @@
                         Status
                     </label>
                     <select id="filter-status" wire:model.live="severity"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                         <option value="">Semua status</option>
                         <option value="attention">Perlu perhatian (terlambat/menunggu)</option>
-                        <option value="critical">Kritis — terlambat</option>
-                        <option value="warning">Peringatan — menunggu respons</option>
-                        <option value="ok">Baik — sedang bekerja</option>
-                        <option value="neutral">Netral — siaga/belum pernah</option>
+                        <option value="critical">Kritis – terlambat</option>
+                        <option value="warning">Peringatan – menunggu respons</option>
+                        <option value="ok">Baik – sedang bekerja</option>
+                        <option value="neutral">Netral – siaga/belum pernah</option>
                     </select>
                 </div>
 
                 <button type="button" wire:click="resetFilters" @disabled(! $filtersActive)
-                    class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50">
+                    class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50">
                     Atur ulang filter
                 </button>
 
                 <a href="{{ $exportUrl }}"
-                    class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                    class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
                     <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                             d="M12 3v12m0 0 4-4m-4 4-4-4M4.5 19.5h15" />
@@ -294,7 +267,17 @@
                     Ekspor CSV
                 </a>
             </div>
-        </div>
+        </x-slot:toolbar>
+
+        @if ($withoutTasksCount > 0)
+            <div class="border-b border-slate-100 bg-slate-50/70 px-5 py-2">
+                <span
+                    class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                    <span class="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true"></span>
+                    {{ $withoutTasksCount }} anggota belum menerima RFC pada periode ini
+                </span>
+            </div>
+        @endif
 
         @if (! $hasMembers)
             <div class="p-5">
@@ -314,11 +297,11 @@
         @else
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-slate-100 bg-slate-50/40 px-5 py-2.5 text-[10px] font-medium text-slate-500">
                 <span class="font-bold uppercase tracking-wide text-slate-500">Beban kerja:</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>Selesai</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-sky-500" aria-hidden="true"></span>Aktif</span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('successful') }}" aria-hidden="true"></span>{{ \App\Support\ReleaseTaskStatus::label('successful') }}</span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('in_progress') }}" aria-hidden="true"></span>Aktif</span>
                 <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true"></span>Terlambat</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true"></span>Rollback</span>
-                <span class="text-slate-400">Skala bar sama untuk semua anggota.</span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('rolled_back') }}" aria-hidden="true"></span>{{ \App\Support\ReleaseTaskStatus::label('rolled_back') }}</span>
+                <span class="text-slate-600">Skala bar sama untuk semua anggota.</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -332,7 +315,7 @@
                             <th scope="col" rowspan="2" class="px-5 py-3 align-bottom font-semibold">Status</th>
                             <th scope="colgroup" colspan="5"
                                 class="border-l border-blue-100 bg-blue-50/70 px-5 py-2.5 text-left font-bold text-blue-800"
-                                title="Diterima, selesai, rollback, ketepatan, dan respons dihitung untuk periode yang dipilih.">
+                                title="Diterima, selesai, Belum Berhasil, ketepatan, dan respons dihitung untuk periode yang dipilih.">
                                 Pada periode ini
                                 <span class="ml-1 font-normal normal-case tracking-normal text-blue-600">({{ $periodLabel }})</span>
                             </th>
@@ -340,7 +323,7 @@
                                 class="border-l border-slate-200 bg-slate-100/80 px-5 py-2.5 text-left font-bold text-slate-700"
                                 title="Aktif, terlambat, dan aktivitas terakhir mengikuti posisi terkini, bukan periode.">
                                 Saat ini
-                                <span class="ml-1 font-normal normal-case tracking-normal text-slate-500">(posisi terkini)</span>
+                                <span class="ml-1 font-normal normal-case tracking-normal text-slate-600">(posisi terkini)</span>
                             </th>
                         </tr>
                         <tr class="border-b border-slate-100 bg-slate-50/80 text-[10px] uppercase tracking-wide text-slate-500">
@@ -374,12 +357,13 @@
                                     @endif
                                 </button>
                             </th>
-                            <th scope="col" class="bg-blue-50/40 px-5 py-3 font-semibold">Rollback</th>
+                            <th scope="col" class="bg-blue-50/40 px-5 py-3 font-semibold"
+                                title="dikembalikan (rollback)">{{ \App\Support\ReleaseTaskStatus::label('rolled_back') }}</th>
                             <th scope="col" class="bg-blue-50/40 px-5 py-3 font-semibold">Ketepatan</th>
                             <th scope="col" class="bg-blue-50/40 px-5 py-3 font-semibold">Respons rata-rata</th>
-                            <th scope="col" class="border-l border-slate-200 bg-slate-100/60 px-5 py-3 font-semibold">Aktif</th>
-                            <th scope="col" class="bg-slate-100/60 px-5 py-3 font-semibold">Terlambat</th>
-                            <th scope="col" class="bg-slate-100/60 px-5 py-3 font-semibold">
+                            <th scope="col" class="border-l border-slate-200 bg-slate-100/60 px-5 py-3 font-semibold text-slate-600">Aktif</th>
+                            <th scope="col" class="bg-slate-100/60 px-5 py-3 font-semibold text-slate-600">Terlambat</th>
+                            <th scope="col" class="bg-slate-100/60 px-5 py-3 font-semibold text-slate-600">
                                 <button type="button" wire:click="sort('last_activity')"
                                     aria-label="Urutkan berdasarkan aktivitas terakhir"
                                     class="inline-flex items-center gap-1 font-semibold uppercase tracking-wide transition hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
@@ -402,13 +386,13 @@
                                 $meta = $severityMeta[$member['severity']] ?? $severityMeta['neutral'];
                                 $activeNonLate = max(0, (int) $member['active'] - (int) $member['late']);
                                 $workloadSegments = [
-                                    ['value' => (int) $member['successful'], 'class' => 'bg-emerald-500'],
-                                    ['value' => $activeNonLate, 'class' => 'bg-sky-500'],
+                                    ['value' => (int) $member['successful'], 'class' => \App\Support\ReleaseTaskStatus::accent('successful')],
+                                    ['value' => $activeNonLate, 'class' => \App\Support\ReleaseTaskStatus::accent('in_progress')],
                                     ['value' => (int) $member['late'], 'class' => 'bg-rose-500'],
-                                    ['value' => (int) $member['rolled_back'], 'class' => 'bg-amber-400'],
+                                    ['value' => (int) $member['rolled_back'], 'class' => \App\Support\ReleaseTaskStatus::accent('rolled_back')],
                                 ];
                                 $workloadTotal = array_sum(array_column($workloadSegments, 'value'));
-                                $workloadLabel = "Beban kerja {$member['name']}: {$member['successful']} selesai, {$member['active']} aktif, {$member['late']} terlambat, {$member['rolled_back']} rollback";
+                                $workloadLabel = "Beban kerja {$member['name']}: {$member['successful']} selesai, {$member['active']} aktif, {$member['late']} terlambat, {$member['rolled_back']} ".\App\Support\ReleaseTaskStatus::label('rolled_back');
                                 $inactivityDays = $member['active'] > 0 && $member['last_activity'] instanceof \Illuminate\Support\Carbon
                                     ? (int) floor(max(0, now()->getTimestamp() - $member['last_activity']->getTimestamp()) / 86400)
                                     : 0;
@@ -420,7 +404,7 @@
                                         class="text-left text-xs font-bold text-blue-700 underline-offset-2 transition hover:text-blue-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                                         {{ $member['name'] }}
                                     </button>
-                                    <p class="mt-0.5 text-[11px] text-slate-400">{{ $member['division'] !== '' ? $member['division'] : '-' }}</p>
+                                    <p class="mt-0.5 text-[11px] text-slate-600">{{ $member['division'] !== '' ? $member['division'] : '-' }}</p>
                                     <div class="mt-2 w-32 max-w-full" role="img" aria-label="{{ $workloadLabel }}">
                                         <div class="flex h-1.5 overflow-hidden rounded-full bg-slate-100">
                                             @if ($workloadTotal > 0 && $workloadScale > 0)
@@ -465,20 +449,20 @@
                                 <td data-label="Pada periode ini · Selesai" class="whitespace-nowrap bg-blue-50/20 px-5 py-4 font-semibold tabular-nums text-slate-800">
                                     {{ $member['successful'] }}
                                 </td>
-                                <td data-label="Pada periode ini · Rollback" class="whitespace-nowrap bg-blue-50/20 px-5 py-4 tabular-nums text-slate-700">
+                                <td data-label="Pada periode ini · {{ \App\Support\ReleaseTaskStatus::label('rolled_back') }}" class="whitespace-nowrap bg-blue-50/20 px-5 py-4 tabular-nums text-slate-700">
                                     {{ $member['rolled_back'] }}
                                 </td>
                                 <td data-label="Pada periode ini · Ketepatan" class="whitespace-nowrap bg-blue-50/20 px-5 py-4 tabular-nums text-slate-700">
                                     @if ($member['on_time_percentage'] !== null)
-                                        <div @class(['inline-flex flex-col', 'opacity-60' => $member['on_time_total'] < 3])>
+                                        <div class="inline-flex flex-col">
                                             <span class="font-semibold text-slate-800">
                                                 {{ number_format($member['on_time_percentage'], 1, ',', '.') }}%
                                             </span>
-                                            <span class="text-[10px] text-slate-400">
+                                            <span class="text-[10px] text-slate-600">
                                                 {{ $member['on_time_count'] }} dari {{ $member['on_time_total'] }} tugas
                                             </span>
                                             @if ($member['on_time_total'] < 3)
-                                                <span class="mt-0.5 inline-flex w-fit items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">
+                                                <span class="mt-0.5 inline-flex w-fit items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600">
                                                     data sedikit
                                                 </span>
                                             @endif
@@ -528,9 +512,9 @@
 
             @if ($followUpTotal > 0)
                 <x-slot:actions>
-                    <a href="{{ $attentionUrl }}" wire:click.prevent="filterAttention"
+                    <a href="{{ $problematicTasksUrl }}" wire:navigate
                         class="text-xs font-semibold text-blue-700 underline-offset-2 transition hover:text-blue-900 hover:underline">
-                        Lihat semua
+                        Lihat semua tugas bermasalah
                     </a>
                 </x-slot:actions>
             @endif
@@ -557,7 +541,7 @@
                                             {{ $task['rfc_number'] }}
                                         </a>
                                         @if ($task['title'] !== '')
-                                            <span class="text-slate-400"> · {{ \Illuminate\Support\Str::limit($task['title'], 60) }}</span>
+                                            <span class="text-slate-600"> · {{ \Illuminate\Support\Str::limit($task['title'], 60) }}</span>
                                         @endif
                                     </p>
                                 </div>
@@ -609,12 +593,12 @@
                                         class="truncate text-left text-xs font-semibold text-blue-700 underline-offset-2 transition hover:text-blue-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
                                         {{ $member['name'] }}
                                     </button>
-                                    <p class="truncate text-[11px] text-slate-400">{{ $member['division'] !== '' ? $member['division'] : '-' }}</p>
+                                    <p class="truncate text-[11px] text-slate-600">{{ $member['division'] !== '' ? $member['division'] : '-' }}</p>
                                 </div>
                             </div>
                             <div class="shrink-0 text-right">
                                 <p class="text-xs font-bold tabular-nums text-slate-800">{{ $member['successful'] }} selesai</p>
-                                <p class="text-[10px] tabular-nums text-slate-400">{{ $member['received'] }} diterima</p>
+                                <p class="text-[10px] tabular-nums text-slate-600">{{ $member['received'] }} diterima</p>
                             </div>
                         </li>
                     @endforeach
@@ -644,10 +628,15 @@
                             {{ $detailMember->role_title }} &middot; maksimal 20 tugas terbaru berdasarkan tanggal diterima
                         </p>
                     </div>
-                    <button type="button" wire:click="closeMember"
-                        class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                        Tutup
-                    </button>
+                    <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                        <x-ui.button :href="$detailMemberUrl" navigate variant="secondary" size="sm">
+                            Lihat semua tugasnya
+                        </x-ui.button>
+                        <button type="button" wire:click="closeMember"
+                            class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                            Tutup
+                        </button>
+                    </div>
                 </div>
 
                 @if ($memberTasks === [])
@@ -684,8 +673,8 @@
                                         </td>
                                         <td data-label="Status Tugas" class="whitespace-nowrap px-5 py-3 align-top">
                                             <span
-                                                class="inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold {{ $taskStatusClasses[$task['status']] ?? $taskStatusClasses['pending'] }}">
-                                                {{ $taskStatusLabels[$task['status']] ?? $task['status'] }}
+                                                class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold {{ \App\Support\ReleaseTaskStatus::classes($task['status']) }}">
+                                                {{ \App\Support\ReleaseTaskStatus::label($task['status']) }}
                                             </span>
                                         </td>
                                         <td data-label="Diterima" class="whitespace-nowrap px-5 py-3 align-top tabular-nums text-slate-700">
@@ -705,7 +694,7 @@
                                                     Terlambat
                                                 </span>
                                             @else
-                                                <span class="text-slate-400">-</span>
+                                                <span class="text-slate-600">-</span>
                                             @endif
                                         </td>
                                     </tr>

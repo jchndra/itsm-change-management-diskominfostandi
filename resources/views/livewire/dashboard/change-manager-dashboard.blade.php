@@ -587,7 +587,7 @@
                     Data aktif
                 </span>
 
-                <a href="{{ route('change-manager.release-team') }}" wire:navigate
+                <a href="{{ route('change-manager.monitoring', ['tab' => 'anggota']) }}" wire:navigate
                     class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-blue-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200">
                     Lihat detail Tim Rilis
                     <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

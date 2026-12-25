@@ -83,7 +83,7 @@ class Assign extends Component
             "RFC {$this->rfc->displayIdentifier()} berhasil didisposisikan ke Tim Rilis."
         );
 
-        $this->redirect(route('disposition.index'), navigate: true);
+        $this->redirect(route('change-manager.monitoring', ['tab' => 'rfc']), navigate: true);
     }
 
     public function render(ReleaseTeamMonitoringService $monitoringService): View

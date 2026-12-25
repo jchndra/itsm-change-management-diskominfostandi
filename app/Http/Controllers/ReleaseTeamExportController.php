@@ -122,7 +122,7 @@ class ReleaseTeamExportController extends Controller
             'Tingkat',
             'Diterima',
             'Selesai',
-            'Rollback',
+            'Belum Berhasil',
             'Aktif',
             'Terlambat',
             'Menunggu Respons',

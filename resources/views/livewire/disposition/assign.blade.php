@@ -1,4 +1,4 @@
-<x-rfc.action-page :back-href="route('disposition.index')" back-label="Kembali ke daftar disposisi"
+<x-rfc.action-page :back-href="route('change-manager.monitoring', ['tab' => 'rfc'])" back-label="Kembali ke daftar disposisi"
     eyebrow="Disposisi ke Tim Rilis" title="Disposisi RFC"
     :description="$rfc->displayIdentifier().' · '.$rfc->title" width="5xl">
     @php
@@ -256,7 +256,7 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 p-6">
-            <a href="{{ route('disposition.index') }}" wire:navigate
+            <a href="{{ route('change-manager.monitoring', ['tab' => 'rfc']) }}" wire:navigate
                 class="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-200">
                 Batal
             </a>

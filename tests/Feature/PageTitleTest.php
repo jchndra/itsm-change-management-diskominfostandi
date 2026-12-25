@@ -152,9 +152,9 @@ function pageTitleUrls(string $role, array $fixtures): array
         ],
         'Change Manager' => [
             route('change-manager.dashboard'),
-            route('change-manager.release-team'),
+            route('change-manager.monitoring', ['tab' => 'anggota']),
             route('release-calendar.index'),
-            route('disposition.index'),
+            route('change-manager.monitoring', ['tab' => 'rfc']),
             route('disposition.assign', $fixtures['approved']),
             route('dashboard-banners.index'),
             route('profile.show'),
@@ -228,6 +228,18 @@ it('menampilkan judul tab yang tepat untuk dashboard dan daftar RFC Tim Rilis', 
     'dashboard Tim Rilis' => ['Tim Rilis', 'release-team.dashboard', 'Dashboard'],
     'daftar RFC Tim Rilis' => ['Tim Rilis', 'change-requests.index', 'Tugas Saya'],
     'dashboard Super Admin' => ['Super Admin', 'super-admin.dashboard', 'Ringkasan Akun'],
+]);
+
+it('menampilkan judul tab Pemantauan Tim Rilis pada kedua tab', function (string $tab) {
+    $fixtures = pageTitleFixtures();
+
+    $this->actingAs($fixtures['users']['Change Manager'])
+        ->get(route('change-manager.monitoring', ['tab' => $tab]))
+        ->assertOk()
+        ->assertSeeHtml('<title>Pemantauan Tim Rilis</title>');
+})->with([
+    'tab anggota' => ['anggota'],
+    'tab rfc' => ['rfc'],
 ]);
 
 it('menampilkan judul tab Profil Saya pada halaman profil', function () {

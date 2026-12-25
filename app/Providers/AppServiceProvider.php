@@ -45,6 +45,10 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('viewDisposition', [ChangeRequestPolicy::class, 'viewDisposition']);
 
+        Gate::define('viewReleaseTeamMonitoring', function (User $user): bool {
+            return $user->can('viewChangeManagerDashboard') || $user->can('viewDisposition');
+        });
+
         // Policy role berada di namespace aplikasi, bukan namespace paket Spatie,
         // sehingga harus didaftarkan secara eksplisit.
         Gate::policy(Role::class, RolePolicy::class);

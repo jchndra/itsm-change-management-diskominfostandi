@@ -83,7 +83,7 @@ enum RfcStatus: string
             self::CLOSED => 'bg-slate-200 text-slate-700',
             self::FAILED => 'bg-amber-100 text-amber-800',
             self::REJECTED => 'bg-rose-100 text-rose-700',
-            self::CANCELLED => 'bg-slate-100 text-slate-500',
+            self::CANCELLED => 'bg-slate-100 text-slate-600',
         };
     }
 

@@ -11,6 +11,9 @@
     'href' => null,
     'comparisonLabel' => null,
     'emptyComparisonText' => 'Belum ada data pembanding',
+    'emptyComparisonAsText' => false,
+    'note' => null,
+    'compact' => false,
 ])
 
 @php
@@ -58,9 +61,10 @@
     ];
     $palette = $tones[$tone] ?? $tones['blue'];
     $isCloud = $variant === 'cloud';
+    $isCompact = (bool) $compact;
     $cardClass = $isCloud
         ? 'group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-sky-100/90 bg-white p-5 shadow-[0_1px_0_rgba(255,255,255,0.95)_inset,0_24px_55px_-38px_rgba(2,132,199,0.55)] transition duration-300 hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-[0_2px_0_rgba(255,255,255,0.95)_inset,0_28px_60px_-36px_rgba(2,132,199,0.65)]'
-        : 'group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.45)] transition duration-300 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-[0_2px_4px_rgba(15,23,42,0.04),0_24px_50px_-30px_rgba(15,23,42,0.45)]';
+        : 'group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white '.($isCompact ? 'p-4' : 'p-5').' shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.45)] transition duration-300 hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-[0_2px_4px_rgba(15,23,42,0.04),0_24px_50px_-30px_rgba(15,23,42,0.45)]';
     $isInteractive = filled($href);
     $cardClass .= $isInteractive ? ' cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2' : '';
 
@@ -110,9 +114,10 @@
             </p>
 
             <p @class([
-                'mt-3 font-bold leading-none tabular-nums tracking-[-0.04em] text-slate-900',
-                'text-[36px]' => ! $isCloud,
-                'text-[32px]' => $isCloud,
+                'font-bold leading-none tabular-nums tracking-[-0.04em] text-slate-900',
+                'mt-2 text-[28px]' => $isCompact,
+                'mt-3 text-[36px]' => ! $isCompact && ! $isCloud,
+                'mt-3 text-[32px]' => ! $isCompact && $isCloud,
             ])>
                 {{ number_format((int) $value, 0, ',', '.') }}
             </p>
@@ -120,7 +125,9 @@
 
         @isset($icon)
             <span @class([
-                'grid h-11 w-11 shrink-0 place-items-center rounded-2xl ring-1',
+                'grid shrink-0 place-items-center ring-1',
+                'h-9 w-9 rounded-xl' => $isCompact,
+                'h-11 w-11 rounded-2xl' => ! $isCompact,
                 'bg-sky-50 text-sky-600 ring-sky-100 shadow-none' => $isCloud,
                 'bg-gradient-to-br text-white shadow-lg ring-white/20 '.$palette['icon'] => ! $isCloud,
             ])>
@@ -130,7 +137,19 @@
     </div>
 
     @if (filled($hint))
-        <p class="relative mt-2.5 text-xs leading-relaxed text-slate-500">{{ $hint }}</p>
+        <p @class([
+            'relative text-xs leading-relaxed text-slate-500',
+            'mt-1.5' => $isCompact,
+            'mt-2.5' => ! $isCompact,
+        ])>{{ $hint }}</p>
+    @endif
+
+    @if (filled($note))
+        <p @class([
+            'relative text-[11px] font-medium leading-relaxed text-slate-600',
+            'mt-0.5' => $isCompact,
+            'mt-1' => ! $isCompact,
+        ])>{{ $note }}</p>
     @endif
 
     @if ($percentValue !== null)
@@ -140,15 +159,25 @@
     @endif
 
     @if ($showComparison)
-        <div class="relative mt-auto pt-4">
+        <div @class([
+            'relative mt-auto',
+            'pt-2.5' => $isCompact,
+            'pt-4' => ! $isCompact,
+        ])>
             @if ($changeValue === null)
-                <span
-                    class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200/80">
-                    <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 12h14" />
-                    </svg>
-                    {{ $emptyComparisonText }}
-                </span>
+                @if ($emptyComparisonAsText)
+                    @if (filled($emptyComparisonText))
+                        <p class="text-[11px] leading-relaxed text-slate-600">{{ $emptyComparisonText }}</p>
+                    @endif
+                @else
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200/80">
+                        <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 12h14" />
+                        </svg>
+                        {{ $emptyComparisonText }}
+                    </span>
+                @endif
             @else
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                     <span
@@ -178,7 +207,7 @@
                             {{ $isStable ? 'stabil' : ($isIncrease ? 'naik' : 'turun') }}
                         </span>
                     </span>
-                    <span class="text-[10px] leading-relaxed text-slate-400">{{ $comparisonLabel ?? 'dibanding 30 hari sebelumnya' }}</span>
+                    <span class="text-[10px] leading-relaxed text-slate-600">{{ $comparisonLabel ?? 'dibanding 30 hari sebelumnya' }}</span>
                 </div>
             @endif
         </div>

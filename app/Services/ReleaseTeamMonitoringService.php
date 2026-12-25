@@ -443,6 +443,113 @@ class ReleaseTeamMonitoringService
     }
 
     /**
+     * Batasi query tugas menjadi tugas bermasalah: terlambat atau menunggu
+     * respons pada atau melewati ambang tanpa update respons.
+     *
+     * @param  Builder<ReleaseTask>  $query
+     */
+    public function applyProblematicFilter(Builder $query, ?Carbon $now = null): Builder
+    {
+        $timezone = config('app.timezone');
+        $now = ($now ?? now())->copy()->timezone($timezone);
+
+        return $query->where(function (Builder $problematic) use ($now): void {
+            $problematic
+                ->where(function (Builder $late) use ($now): void {
+                    $late->where('release_tasks.execution_status', self::OVERDUE_STATUS)
+                        ->whereNotNull('release_tasks.scheduled_end')
+                        ->where('release_tasks.scheduled_end', '<', $now);
+                })
+                ->orWhere(function (Builder $waiting) use ($now): void {
+                    $this->applyWaitingResponseFilter($waiting, $now);
+                });
+        });
+    }
+
+    /**
+     * Ringkasan tugas bermasalah untuk lencana header halaman dalam satu query agregat.
+     *
+     * @return array{count: int, has_overdue: bool}
+     */
+    public function problematicTaskSummary(?Carbon $now = null): array
+    {
+        $timezone = config('app.timezone');
+        $now = ($now ?? now())->copy()->timezone($timezone);
+
+        $row = $this->applyProblematicFilter(
+            ReleaseTask::query()
+                ->join('change_requests', 'change_requests.id', '=', 'release_tasks.change_request_id')
+                ->whereNull('change_requests.deleted_at'),
+            $now,
+        )
+            ->selectRaw('COUNT(*) as total_count')
+            ->selectRaw(
+                'SUM(CASE WHEN release_tasks.execution_status = ? AND release_tasks.scheduled_end IS NOT NULL AND release_tasks.scheduled_end < ? THEN 1 ELSE 0 END) as overdue_count',
+                [self::OVERDUE_STATUS, $now],
+            )
+            ->first();
+
+        return [
+            'count' => (int) ($row->total_count ?? 0),
+            'has_overdue' => (int) ($row->overdue_count ?? 0) > 0,
+        ];
+    }
+
+    /**
+     * Batasi query ke tugas pending yang mencapai ambang tanpa update respons.
+     *
+     * @param  Builder<ReleaseTask>  $query
+     */
+    public function applyWaitingResponseFilter(Builder $query, ?Carbon $now = null): Builder
+    {
+        $timezone = config('app.timezone');
+        $now = ($now ?? now())->copy()->timezone($timezone);
+        $waitingCutoff = $now->copy()->subDays(self::WAITING_THRESHOLD_DAYS);
+
+        return $query->where('release_tasks.execution_status', 'pending')
+            ->whereNotNull('release_tasks.created_at')
+            ->where('release_tasks.created_at', '<=', $waitingCutoff)
+            ->whereDoesntHave('updates', function (Builder $updates): void {
+                $updates->whereIn('type', self::RESPONSE_UPDATE_TYPES);
+            });
+    }
+
+    /**
+     * Tambahkan penanda keberadaan update respons pada query tugas.
+     *
+     * @param  Builder<ReleaseTask>  $query
+     */
+    public function withResponseUpdateFlag(Builder $query): Builder
+    {
+        return $query->withExists([
+            'updates as has_response_update' => function (Builder $updates): void {
+                $updates->whereIn('type', self::RESPONSE_UPDATE_TYPES);
+            },
+        ]);
+    }
+
+    /**
+     * Tentukan warna penanda tugas pending: warning bila mencapai ambang tanpa
+     * respons, selain itu netral.
+     */
+    public function waitingResponseTone(ReleaseTask $task, ?Carbon $now = null): string
+    {
+        if ($task->execution_status !== 'pending' || $task->created_at === null) {
+            return 'neutral';
+        }
+
+        $timezone = config('app.timezone');
+        $now = ($now ?? now())->copy()->timezone($timezone);
+        $createdAt = $task->created_at->copy()->timezone($timezone);
+        $waitingCutoff = $now->copy()->subDays(self::WAITING_THRESHOLD_DAYS);
+        $hasResponseUpdate = (bool) ($task->getAttribute('has_response_update') ?? false);
+
+        return $createdAt->lte($waitingCutoff) && ! $hasResponseUpdate
+            ? 'warning'
+            : 'neutral';
+    }
+
+    /**
      * Urutkan anggota dari beban aktif paling ringan lalu nama, serta tentukan
      * satu anggota disarankan yang beban aktifnya paling sedikit dan tanpa tugas terlambat.
      *
