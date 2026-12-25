@@ -24,59 +24,96 @@
             </span>
         </div>
 
-        <div class="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <a href="{{ route('super-admin.users.index') }}"
-                class="block h-full rounded-[1.35rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">
-                <x-dashboard.stat-card variant="cloud" tone="sky" class="h-full holo-shine" label="Total Akun"
-                    :value="$overview['total_users']"
-                    :hint="number_format($overview['new_users'], 0, ',', '.') . ' akun baru dalam 30 hari'">
-                    <x-slot:icon>
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
-                        </svg>
-                    </x-slot:icon>
-                </x-dashboard.stat-card>
-            </a>
+        @php
+            $accountCards = [
+                [
+                    'label' => 'Total Akun',
+                    'value' => $overview['total_users'],
+                    'hint' => number_format($overview['new_users'], 0, ',', '.') . ' akun baru dalam 30 hari',
+                    'url' => route('super-admin.users.index'),
+                    'wrapper' => 'border-blue-200/90 bg-gradient-to-br from-white via-blue-50 to-sky-100/70 hover:border-blue-300',
+                    'accent' => 'from-blue-500 via-sky-400 to-cyan-400',
+                    'blob' => 'bg-sky-200/60',
+                    'icon' => 'bg-gradient-to-br from-blue-600 to-sky-500 text-white shadow-blue-500/35 ring-white/50',
+                    'path' => 'M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z',
+                    'valueColor' => 'text-blue-950',
+                    'chevron' => 'text-blue-400 group-hover:text-blue-700',
+                ],
+                [
+                    'label' => 'Akun Aktif',
+                    'value' => $overview['active_users'],
+                    'hint' => 'Dapat login ke sistem',
+                    'url' => route('super-admin.users.index', ['status' => 'active']),
+                    'wrapper' => 'border-emerald-200/90 bg-gradient-to-br from-white via-emerald-50 to-teal-100/70 hover:border-emerald-300',
+                    'accent' => 'from-emerald-500 via-teal-400 to-green-400',
+                    'blob' => 'bg-emerald-200/60',
+                    'icon' => 'bg-gradient-to-br from-emerald-600 to-teal-500 text-white shadow-emerald-500/35 ring-white/50',
+                    'path' => 'M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+                    'valueColor' => 'text-emerald-950',
+                    'chevron' => 'text-emerald-400 group-hover:text-emerald-700',
+                ],
+                [
+                    'label' => 'Akun Nonaktif',
+                    'value' => $overview['inactive_users'],
+                    'hint' => 'Dinonaktifkan sementara',
+                    'url' => route('super-admin.users.index', ['status' => 'inactive']),
+                    'wrapper' => 'border-amber-200/90 bg-gradient-to-br from-white via-amber-50 to-orange-100/70 hover:border-amber-300',
+                    'accent' => 'from-amber-400 via-orange-400 to-yellow-400',
+                    'blob' => 'bg-amber-200/60',
+                    'icon' => 'bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-amber-500/35 ring-white/50',
+                    'path' => 'M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636',
+                    'valueColor' => 'text-amber-950',
+                    'chevron' => 'text-amber-400 group-hover:text-amber-700',
+                ],
+                [
+                    'label' => 'Akun Terhapus',
+                    'value' => $overview['deleted_users'],
+                    'hint' => 'Soft delete, bisa dipulihkan',
+                    'url' => route('super-admin.users.index', ['status' => 'deleted']),
+                    'wrapper' => 'border-rose-200/90 bg-gradient-to-br from-white via-rose-50 to-red-100/70 hover:border-rose-300',
+                    'accent' => 'from-rose-500 via-red-400 to-pink-400',
+                    'blob' => 'bg-rose-200/60',
+                    'icon' => 'bg-gradient-to-br from-rose-600 to-red-500 text-white shadow-rose-500/35 ring-white/50',
+                    'path' => 'm14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0',
+                    'valueColor' => 'text-rose-950',
+                    'chevron' => 'text-rose-400 group-hover:text-rose-700',
+                ],
+            ];
+        @endphp
 
-            <a href="{{ route('super-admin.users.index', ['status' => 'active']) }}"
-                class="block h-full rounded-[1.35rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">
-                <x-dashboard.stat-card variant="cloud" tone="sky" class="h-full holo-shine" label="Akun Aktif"
-                    :value="$overview['active_users']" hint="Dapat login ke sistem">
-                    <x-slot:icon>
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                        </svg>
-                    </x-slot:icon>
-                </x-dashboard.stat-card>
-            </a>
+        <div class="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            @foreach ($accountCards as $card)
+                <a href="{{ $card['url'] }}"
+                    class="group relative flex h-[118px] min-w-0 items-center gap-4 overflow-hidden rounded-2xl border p-5 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.35)] transition-[border-color,box-shadow] duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 holo-shine {{ $card['wrapper'] }}">
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r {{ $card['accent'] }}"></span>
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute -right-5 -top-5 h-24 w-24 rounded-full blur-2xl {{ $card['blob'] }}"></span>
 
-            <a href="{{ route('super-admin.users.index', ['status' => 'inactive']) }}"
-                class="block h-full rounded-[1.35rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">
-                <x-dashboard.stat-card variant="cloud" tone="sky" class="h-full holo-shine" label="Akun Nonaktif"
-                    :value="$overview['inactive_users']" hint="Dinonaktifkan sementara">
-                    <x-slot:icon>
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <span
+                        class="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl shadow-lg ring-1 {{ $card['icon'] }}">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
+                                d="{{ $card['path'] }}" />
                         </svg>
-                    </x-slot:icon>
-                </x-dashboard.stat-card>
-            </a>
+                    </span>
 
-            <a href="{{ route('super-admin.users.index', ['status' => 'deleted']) }}"
-                class="block h-full rounded-[1.35rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2">
-                <x-dashboard.stat-card variant="cloud" tone="sky" class="h-full holo-shine" label="Akun Terhapus"
-                    :value="$overview['deleted_users']" hint="Soft delete, bisa dipulihkan">
-                    <x-slot:icon>
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                    <div class="relative min-w-0 flex-1">
+                        <p class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                            {{ $card['label'] }}</p>
+                        <p class="mt-1 text-[30px] font-extrabold leading-none tracking-tight {{ $card['valueColor'] }}">
+                            {{ number_format((int) $card['value'], 0, ',', '.') }}</p>
+                        <p class="mt-2 truncate text-[11px] font-medium text-slate-500">{{ $card['hint'] }}</p>
+                    </div>
+
+                    <span
+                        class="relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/80 shadow-sm ring-1 ring-slate-200/80 transition duration-200 group-hover:translate-x-0.5 {{ $card['chevron'] }}">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
                         </svg>
-                    </x-slot:icon>
-                </x-dashboard.stat-card>
-            </a>
+                    </span>
+                </a>
+            @endforeach
         </div>
     </section>
 

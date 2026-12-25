@@ -45,18 +45,33 @@
 
             {{-- Menunggu dimulai --}}
             <div class="group/status-card relative z-0 min-w-0 hover:z-20 focus-within:z-20">
-                <div class="flex min-h-[88px] w-full min-w-0 items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50/70 px-5 py-3 shadow-sm">
-    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-500">
-        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <div
+                    class="relative flex h-[118px] w-full min-w-0 items-center gap-4 overflow-hidden rounded-2xl border border-blue-200/90 bg-gradient-to-br from-white via-blue-50 to-sky-100/70 p-5 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.35)] transition-[border-color,box-shadow] duration-300 hover:border-blue-300 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.28)]">
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 via-sky-400 to-cyan-400"></span>
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute -right-5 -top-5 h-24 w-24 rounded-full bg-sky-200/60 blur-2xl"></span>
+                    <span
+                        class="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white shadow-lg shadow-blue-500/35 ring-1 ring-white/50">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                 d="M12 6v6l4 2m5-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                         </svg>
-    </span>
-    <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu dimulai</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['pending'] }}</p>
-    </div>
-</div>
+                    </span>
+                    <div class="relative min-w-0 flex-1">
+                        <p class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                            Menunggu dimulai</p>
+                        <p class="mt-1 text-[30px] font-extrabold leading-none tracking-tight text-blue-950">
+                            {{ $overview['counts']['pending'] }}</p>
+                        <p class="mt-2 truncate text-[11px] font-medium text-slate-500">Belum mulai dikerjakan</p>
+                    </div>
+                    <span
+                        class="relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/80 shadow-sm ring-1 ring-slate-200/80 transition duration-200 group-hover/status-card:translate-x-0.5 group-hover/status-card:text-blue-700 text-blue-400">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+                        </svg>
+                    </span>
+                </div>
 
                 <x-dashboard.release-task-popup
                     :tasks="$statusPopupTasks['pending']"
@@ -67,18 +82,33 @@
 
             {{-- Sedang dikerjakan --}}
             <div class="group/status-card relative z-0 min-w-0 hover:z-20 focus-within:z-20">
-                <div class="flex min-h-[88px] w-full min-w-0 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-5 py-3 shadow-sm">
-    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-500">
-        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <div
+                    class="relative flex h-[118px] w-full min-w-0 items-center gap-4 overflow-hidden rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-white via-indigo-50 to-violet-100/70 p-5 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.35)] transition-[border-color,box-shadow] duration-300 hover:border-indigo-300 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.28)]">
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-400 to-sky-400"></span>
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute -right-5 -top-5 h-24 w-24 rounded-full bg-indigo-200/60 blur-2xl"></span>
+                    <span
+                        class="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 text-white shadow-lg shadow-indigo-500/35 ring-1 ring-white/50">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                 d="M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z" />
                         </svg>
-    </span>
-    <div class="min-w-0 flex-1">
-        <p class="text-sm font-semibold text-slate-700">Sedang dikerjakan</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['doing'] }}</p>
-    </div>
-</div>
+                    </span>
+                    <div class="relative min-w-0 flex-1">
+                        <p class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                            Sedang dikerjakan</p>
+                        <p class="mt-1 text-[30px] font-extrabold leading-none tracking-tight text-indigo-950">
+                            {{ $overview['counts']['doing'] }}</p>
+                        <p class="mt-2 truncate text-[11px] font-medium text-slate-500">Implementasi sedang berjalan</p>
+                    </div>
+                    <span
+                        class="relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/80 shadow-sm ring-1 ring-slate-200/80 transition duration-200 text-indigo-400 group-hover/status-card:translate-x-0.5 group-hover/status-card:text-indigo-700">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+                        </svg>
+                    </span>
+                </div>
 
                 <div class="invisible pointer-events-none absolute left-0 top-full z-50 w-full min-w-0 max-w-full pt-2 opacity-0 transition-opacity duration-150 group-hover/status-card:visible group-hover/status-card:pointer-events-auto group-hover/status-card:opacity-100 group-focus-within/status-card:visible group-focus-within/status-card:pointer-events-auto group-focus-within/status-card:opacity-100">
                     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
@@ -103,19 +133,33 @@
 
             {{-- Melewati estimasi --}}
             <div class="group/status-card relative z-0 min-w-0 hover:z-20 focus-within:z-20">
-                <div class="flex min-h-[88px] w-full min-w-0 items-center gap-4 rounded-2xl border px-5 py-3 shadow-sm {{ $overview['counts']['late'] > 0 ? 'border-rose-200 bg-rose-50/70' : 'border-slate-200 bg-slate-50/70' }}">
-    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl {{ $overview['counts']['late'] > 0 ? 'bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-500' }}">
-        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <div
+                    class="relative flex h-[118px] w-full min-w-0 items-center gap-4 overflow-hidden rounded-2xl border p-5 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.35)] transition-[border-color,box-shadow] duration-300 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.28)] {{ $overview['counts']['late'] > 0 ? 'border-rose-200/90 bg-gradient-to-br from-white via-rose-50 to-red-100/70 hover:border-rose-300' : 'border-slate-200/90 bg-gradient-to-br from-white via-slate-50 to-slate-100/80 hover:border-slate-300' }}">
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r {{ $overview['counts']['late'] > 0 ? 'from-rose-500 via-red-400 to-pink-400' : 'from-slate-400 via-slate-300 to-blue-300' }}"></span>
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute -right-5 -top-5 h-24 w-24 rounded-full blur-2xl {{ $overview['counts']['late'] > 0 ? 'bg-rose-200/60' : 'bg-slate-200/60' }}"></span>
+                    <span
+                        class="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white shadow-lg ring-1 ring-white/50 {{ $overview['counts']['late'] > 0 ? 'bg-gradient-to-br from-rose-600 to-red-500 shadow-rose-500/35' : 'bg-gradient-to-br from-slate-600 to-slate-500 shadow-slate-500/30' }}">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                 d="M12 9v4m0 4h.01M10.29 3.86 2.82 17a1.5 1.5 0 0 0 1.3 2.25h15.76a1.5 1.5 0 0 0 1.3-2.25L13.71 3.86a1.5 1.5 0 0 0-2.42 0Z" />
                         </svg>
-    </span>
-    <div class="min-w-0 flex-1">
-        <p class="text-sm font-semibold text-slate-700">Melewati estimasi</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['late'] }}</p>
-    </div>
-
-</div>
+                    </span>
+                    <div class="relative min-w-0 flex-1">
+                        <p class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                            Melewati estimasi</p>
+                        <p class="mt-1 text-[30px] font-extrabold leading-none tracking-tight {{ $overview['counts']['late'] > 0 ? 'text-rose-950' : 'text-slate-900' }}">
+                            {{ $overview['counts']['late'] }}</p>
+                        <p class="mt-2 truncate text-[11px] font-medium text-slate-500">Perlu tindak lanjut segera</p>
+                    </div>
+                    <span
+                        class="relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/80 shadow-sm ring-1 ring-slate-200/80 transition duration-200 {{ $overview['counts']['late'] > 0 ? 'text-rose-400 group-hover/status-card:text-rose-700' : 'text-slate-400 group-hover/status-card:text-slate-700' }} group-hover/status-card:translate-x-0.5">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+                        </svg>
+                    </span>
+                </div>
 
                 <div class="invisible pointer-events-none absolute left-0 top-full z-50 w-full min-w-0 max-w-full pt-2 opacity-0 transition-opacity duration-150 group-hover/status-card:visible group-hover/status-card:pointer-events-auto group-hover/status-card:opacity-100 group-focus-within/status-card:visible group-focus-within/status-card:pointer-events-auto group-focus-within/status-card:opacity-100">
                     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
@@ -140,18 +184,33 @@
 
             {{-- Tugas selesai --}}
             <div class="group/status-card relative z-0 min-w-0 hover:z-20 focus-within:z-20">
-                <div class="flex min-h-[88px] w-full min-w-0 items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-5 py-3 shadow-sm">
-    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600">
-        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <div
+                    class="relative flex h-[118px] w-full min-w-0 items-center gap-4 overflow-hidden rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-white via-emerald-50 to-teal-100/70 p-5 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.35)] transition-[border-color,box-shadow] duration-300 hover:border-emerald-300 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.28)]">
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-green-400"></span>
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute -right-5 -top-5 h-24 w-24 rounded-full bg-emerald-200/60 blur-2xl"></span>
+                    <span
+                        class="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-500/35 ring-1 ring-white/50">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                 d="m9 12.75 2.25 2.25L15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                         </svg>
-    </span>
-    <div class="min-w-0 flex-1">
-        <p class="text-sm font-semibold text-slate-700">Tugas selesai</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['counts']['done_total'] }}</p>
-    </div>
-</div>
+                    </span>
+                    <div class="relative min-w-0 flex-1">
+                        <p class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                            Tugas selesai</p>
+                        <p class="mt-1 text-[30px] font-extrabold leading-none tracking-tight text-emerald-950">
+                            {{ $overview['counts']['done_total'] }}</p>
+                        <p class="mt-2 truncate text-[11px] font-medium text-slate-500">Tugas yang telah ditutup</p>
+                    </div>
+                    <span
+                        class="relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/80 shadow-sm ring-1 ring-slate-200/80 transition duration-200 text-emerald-400 group-hover/status-card:translate-x-0.5 group-hover/status-card:text-emerald-700">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+                        </svg>
+                    </span>
+                </div>
 
                 <div class="invisible pointer-events-none absolute left-0 top-full z-50 w-full min-w-0 max-w-full pt-2 opacity-0 transition-opacity duration-150 group-hover/status-card:visible group-hover/status-card:pointer-events-auto group-hover/status-card:opacity-100 group-focus-within/status-card:visible group-focus-within/status-card:pointer-events-auto group-focus-within/status-card:opacity-100">
                     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
