@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\RfcDocumentService;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class RfcDocumentController extends Controller
@@ -18,7 +19,7 @@ class RfcDocumentController extends Controller
         return $this->pdfResponse($path, 'Panduan_Pengisian_Analisis_Resiko.pdf', true);
     }
 
-    public function __invoke(string $document, ?string $download = null): BinaryFileResponse
+    public function __invoke(Request $request, string $document, ?string $download = null): BinaryFileResponse
     {
         $downloadData = $this->documents->findDownload($document, $download);
 
@@ -28,7 +29,7 @@ class RfcDocumentController extends Controller
 
         abort_unless(is_file($path), 404);
 
-        return $this->pdfResponse($path, $downloadData['download_name'], false);
+        return $this->pdfResponse($path, $downloadData['download_name'], $request->boolean('preview'));
     }
 
     /**

@@ -3,69 +3,16 @@
         $taskStatusOptions = \App\Support\ReleaseTaskStatus::options();
     @endphp
 
-    <section aria-labelledby="ringkasan-disposisi-heading" class="space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="ringkasan-disposisi-heading" class="text-sm font-bold text-slate-800">Ringkasan Disposisi</h2>
-            <p class="text-xs font-medium text-slate-500">Periode: {{ $periodLabel }}</p>
-        </div>
+    <section aria-labelledby="ringkasan-disposisi-heading">
+        <h2 id="ringkasan-disposisi-heading" class="sr-only">Ringkasan Disposisi</h2>
 
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <x-dashboard.stat-card compact label="Total didisposisikan" :value="$summary['total']"
-                :hint="'Periode '.$periodLabel" tone="blue">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9 5.25h6M9 5.25V3.75h6v1.5M9 5.25H6.75A1.5 1.5 0 0 0 5.25 6.75v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V6.75a1.5 1.5 0 0 0-1.5-1.5H15" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+        <div class="rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.45)]">
+            <x-dashboard.distribution-bar title="Status tugas" :meta="'Periode: '.$periodLabel"
+                :items="$distributionItems" action="toggleStatus" :active-key="$resolvedStatus" />
 
-            <x-dashboard.stat-card compact label="Menunggu dikerjakan" :value="$summary['pending']"
-                hint="Klik untuk memfilter tabel" tone="amber"
-                :href="route('change-manager.monitoring', ['tab' => 'rfc', 'rfc_status' => 'pending'])"
-                wire:click.prevent="filterByStatus('pending')">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M12 6v6l3.75 2.25M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
-
-            <x-dashboard.stat-card compact label="Sedang dikerjakan" :value="$summary['in_progress']"
-                hint="Klik untuk memfilter tabel" tone="sky"
-                :href="route('change-manager.monitoring', ['tab' => 'rfc', 'rfc_status' => 'in_progress'])"
-                wire:click.prevent="filterByStatus('in_progress')">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M11.42 6.6a4.5 4.5 0 1 0 3.98 3.98m-3.98-3.98 6.72 6.72m-6.72-6.72L9.1 8.92m8.3 8.3-2.38-2.38" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
-
-            <x-dashboard.stat-card compact label="Selesai berhasil" :value="$summary['successful']"
-                hint="Tugas berhasil pada periode ini"
-                :note="$summary['rolled_back'] > 0
-                    ? '+ '.$summary['rolled_back'].' belum berhasil (rollback)'
-                    : null"
-                tone="emerald">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-slate-600">
-            <p>Total = menunggu + dikerjakan + selesai + belum berhasil + dibatalkan.</p>
-            @if ($summary['cancelled'] > 0)
-                <p class="font-semibold text-slate-700">
-                    {{ $summary['cancelled'] }} tugas dibatalkan pada periode ini.
-                </p>
-            @endif
+            <p class="mt-2.5 text-[11px] leading-relaxed text-slate-600">
+                Total = menunggu + dikerjakan + selesai + belum berhasil + dibatalkan.
+            </p>
         </div>
     </section>
 

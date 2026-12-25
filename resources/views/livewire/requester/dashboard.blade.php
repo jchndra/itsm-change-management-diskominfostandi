@@ -25,11 +25,28 @@
             <span
                 class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-700 shadow-sm">
                 <span class="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
-                {{ count($rfcDocuments) }} dokumen PDF
+                {{ collect($rfcDocuments)->sum(fn (array $document): int => count($document['downloads'])) }} dokumen PDF
             </span>
         </x-slot:actions>
 
-        <div class="p-5">
+        <div class="p-5"
+            x-data="{
+                previewOpen: false,
+                previewUrl: '',
+                previewTitle: '',
+                previewDownloadUrl: '',
+                openPreview(url, title, downloadUrl) {
+                    this.previewUrl = url;
+                    this.previewTitle = title;
+                    this.previewDownloadUrl = downloadUrl;
+                    this.previewOpen = true;
+                },
+                closePreview() {
+                    this.previewOpen = false;
+                },
+            }"
+            x-on:keydown.escape.window="closePreview()"
+            x-effect="document.body.style.overflow = previewOpen ? 'hidden' : ''">
             <div class="grid gap-4 md:grid-cols-2">
                 @foreach ($rfcDocuments as $document)
                     @php
@@ -80,16 +97,51 @@
                         <div class="mt-4 space-y-2">
                             @foreach ($document['downloads'] as $download)
                                 @if ($download['available'])
-                                    <a href="{{ $download['download_url'] }}"
-                                        class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-blue-700 to-blue-500 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:from-blue-800 hover:to-blue-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2"
-                                        aria-label="{{ $download['label'] }} - {{ $document['title'] }}">
-                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                            aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" />
-                                        </svg>
-                                        {{ $download['label'] }}
-                                    </a>
+                                    <div class="flex items-stretch gap-2">
+                                        <button type="button"
+                                            x-on:click="openPreview($el.dataset.previewUrl, $el.dataset.previewTitle, $el.dataset.downloadUrl)"
+                                            data-preview-url="{{ $download['preview_url'] }}"
+                                            data-preview-title="{{ $document['title'] }}"
+                                            data-download-url="{{ $download['download_url'] }}"
+                                            aria-label="Lihat {{ $download['download_name'] }}"
+                                            class="group relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-br from-blue-700 via-blue-600 to-sky-700 px-3.5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/40 ring-1 ring-inset ring-white/25 transition duration-200 hover:-translate-y-0.5 hover:from-blue-800 hover:via-blue-700 hover:to-sky-800 hover:shadow-lg hover:shadow-blue-600/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 active:translate-y-0">
+                                            <span class="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
+                                                aria-hidden="true">
+                                                <span
+                                                    class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full motion-reduce:transition-none"></span>
+                                            </span>
+                                            <span
+                                                class="relative grid h-5 w-5 shrink-0 place-items-center rounded-md bg-white/20 shadow-inner shadow-black/10">
+                                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor"
+                                                    viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                        d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                        d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                                </svg>
+                                            </span>
+                                            <span class="relative">Lihat</span>
+                                        </button>
+
+                                        <a href="{{ $download['download_url'] }}"
+                                            class="group relative inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-br from-blue-700 via-blue-600 to-sky-700 px-4 py-2.5 text-center text-xs font-bold text-white shadow-md shadow-blue-600/40 ring-1 ring-inset ring-white/25 transition duration-200 hover:-translate-y-0.5 hover:from-blue-800 hover:via-blue-700 hover:to-sky-800 hover:shadow-lg hover:shadow-blue-600/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 active:translate-y-0"
+                                            aria-label="{{ $download['label'] }} - {{ $document['title'] }}">
+                                            <span class="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
+                                                aria-hidden="true">
+                                                <span
+                                                    class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full motion-reduce:transition-none"></span>
+                                            </span>
+                                            <span
+                                                class="relative grid h-5 w-5 shrink-0 place-items-center rounded-md bg-white/20 shadow-inner shadow-black/10">
+                                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor"
+                                                    viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                        d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" />
+                                                </svg>
+                                            </span>
+                                            {{ $download['label'] }}
+                                        </a>
+                                    </div>
                                 @else
                                     <button type="button" disabled
                                         class="inline-flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-400"
@@ -107,6 +159,63 @@
                     </article>
                 @endforeach
             </div>
+
+            {{-- Pratinjau dokumen PDF --}}
+            <template x-teleport="body">
+                <div x-show="previewOpen" x-cloak x-transition.opacity.duration.150ms
+                    class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm sm:p-4"
+                    role="dialog" aria-modal="true" aria-labelledby="rfc-document-preview-title"
+                    x-on:click.self="closePreview()">
+                    <div
+                        class="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-5xl sm:rounded-2xl">
+                        <div class="flex items-start gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
+                            <span
+                                class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-rose-100">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
+                                        d="M14 3v4a1 1 0 0 0 1 1h4M6 3h8l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"
+                                        d="M9 13h6M9 17h4" />
+                                </svg>
+                            </span>
+
+                            <div class="min-w-0 flex-1">
+                                <p id="rfc-document-preview-title" class="truncate text-sm font-semibold text-slate-800"
+                                    x-text="previewTitle"></p>
+                                <p class="text-[11px] text-slate-400">Pratinjau dokumen PDF</p>
+                            </div>
+
+                            <div class="flex shrink-0 items-center gap-2">
+                                <a :href="previewUrl" target="_blank" rel="noopener"
+                                    class="hidden rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:inline-flex">
+                                    Buka di tab baru
+                                </a>
+                                <a :href="previewDownloadUrl"
+                                    class="inline-flex rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700">
+                                    Unduh
+                                </a>
+                                <button type="button" x-on:click="closePreview()"
+                                    aria-label="Tutup pratinjau dokumen"
+                                    class="grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                        aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                            d="M6 18 18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="min-h-0 flex-1 bg-slate-100 sm:flex-none">
+                            <template x-if="previewOpen">
+                                <iframe :src="previewUrl" :title="'Pratinjau ' + previewTitle"
+                                    class="h-[calc(100dvh-4.25rem)] w-full sm:h-[75vh]"></iframe>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </template>
         </div>
     </x-dashboard.panel>
 

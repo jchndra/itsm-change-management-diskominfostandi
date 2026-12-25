@@ -958,7 +958,7 @@ it('menghitung kartu ringkasan sesuai periode dan mengabaikan periode tidak vali
         ])
         ->set('period', '7')
         ->assertSee('Periode: 7 hari terakhir')
-        ->assertSee('Tugas berhasil pada periode ini')
+        ->assertSee('Selesai berhasil')
         ->assertViewHas('summary', fn (array $summary): bool => $summary === [
             'total' => 2,
             'pending' => 1,
@@ -969,7 +969,7 @@ it('menghitung kartu ringkasan sesuai periode dan mengabaikan periode tidak vali
         ])
         ->set('period', '30')
         ->assertSee('Periode: 30 hari terakhir')
-        ->assertSee('+ 1 belum berhasil (rollback)')
+        ->assertSee('Belum berhasil')
         ->assertDontSee('Termasuk 1 tugas Belum Berhasil pada periode ini')
         ->assertViewHas('summary', fn (array $summary): bool => $summary === [
             'total' => 5,
@@ -1022,8 +1022,8 @@ it('menampilkan jumlah tugas dibatalkan agar total ringkasan tetap konsisten', f
 
     Livewire::test(Index::class)
         ->assertSee('Total = menunggu + dikerjakan + selesai + belum berhasil + dibatalkan.')
-        ->assertSee('1 tugas dibatalkan pada periode ini.')
-        ->assertSee('+ 1 belum berhasil (rollback)')
+        ->assertSee('Dibatalkan')
+        ->assertSeeHtml('data-distribution-chip="cancelled" data-count="1"')
         ->assertDontSee('Termasuk')
         ->assertViewHas('summary', fn (array $summary): bool => $summary === [
             'total' => 5,
@@ -1033,6 +1033,153 @@ it('menampilkan jumlah tugas dibatalkan agar total ringkasan tetap konsisten', f
             'rolled_back' => 1,
             'cancelled' => 1,
         ]);
+});
+
+it('menampilkan garis distribusi status dengan jumlah, label aksesibel, dan arsir yang konsisten', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    foreach (['pending', 'pending', 'in_progress', 'successful', 'successful', 'rolled_back', 'cancelled'] as $status) {
+        dispositionTask($manager, $requester, $member, [
+            'execution_status' => $status,
+            'created_at' => Carbon::parse('2026-12-20 08:00:00'),
+            'updated_at' => Carbon::parse('2026-12-20 08:00:00'),
+        ]);
+    }
+
+    $this->actingAs($manager);
+
+    $component = Livewire::test(Index::class)
+        ->assertSee('Status tugas')
+        ->assertSee('TOTAL 7')
+        ->assertSee('Selesai berhasil');
+
+    $document = new DOMDocument;
+    @$document->loadHTML($component->html());
+    $xpath = new DOMXPath($document);
+
+    $bar = $xpath->query('//*[@data-distribution-bar]')->item(0);
+    $segments = $xpath->query('.//*[@data-distribution-segment]', $bar);
+    $chips = $xpath->query('//*[@data-distribution-chip]');
+
+    expect($bar->getAttribute('role'))->toBe('img')
+        ->and($bar->getAttribute('aria-label'))->toBe('Status tugas: total 7. Menunggu 2, Dikerjakan 1, Selesai berhasil 2, Belum berhasil 1, Dibatalkan 1.')
+        ->and($segments->length)->toBe(5)
+        ->and($chips->length)->toBe(5);
+
+    $segmentCounts = [];
+
+    foreach ($segments as $segment) {
+        $segmentCounts[$segment->getAttribute('data-distribution-segment')] = (int) $segment->getAttribute('data-count');
+    }
+
+    expect($segmentCounts)->toBe([
+        'pending' => 2,
+        'in_progress' => 1,
+        'successful' => 2,
+        'rolled_back' => 1,
+        'cancelled' => 1,
+    ])->and(array_sum($segmentCounts))->toBe(7);
+
+    $successfulChip = $xpath->query('//*[@data-distribution-chip="successful"]')->item(0);
+    $cancelledChip = $xpath->query('//*[@data-distribution-chip="cancelled"]')->item(0);
+    $cancelledSegment = $xpath->query('//*[@data-distribution-segment="cancelled"]')->item(0);
+
+    expect($successfulChip->nodeName)->toBe('button')
+        ->and($successfulChip->getAttribute('wire:click'))->toBe("toggleStatus('successful')")
+        ->and($successfulChip->getAttribute('aria-pressed'))->toBe('false')
+        ->and($cancelledChip->nodeName)->toBe('button')
+        ->and($cancelledChip->getAttribute('class'))->toContain('distribution-hatch')
+        ->and($cancelledSegment->getAttribute('class'))->toContain('distribution-hatch')
+        ->and(preg_replace('/\s+/u', ' ', trim($cancelledChip->textContent)))->toContain('Dibatalkan · 1');
+});
+
+it('menyembunyikan segmen nol dan menoggle filter status lewat aksi garis', function () {
+    $this->travelTo(Carbon::parse('2026-12-22 10:00:00'));
+
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+    $member = dispositionMember(dispositionUser(['Tim Rilis']));
+
+    $pending = dispositionRfc($requester, ['title' => 'RFC Garis Pending']);
+    $successful = dispositionRfc($requester, ['title' => 'RFC Garis Sukses']);
+    $cancelled = dispositionRfc($requester, ['title' => 'RFC Garis Batal']);
+
+    foreach ([
+        [$pending, 'pending'],
+        [$successful, 'successful'],
+        [$cancelled, 'cancelled'],
+    ] as [$rfc, $status]) {
+        ReleaseTask::factory()->forRfc($rfc)->assignedTo($member)->create([
+            'assigned_by_id' => $manager->id,
+            'execution_status' => $status,
+            'created_at' => Carbon::parse('2026-12-20 08:00:00'),
+            'updated_at' => Carbon::parse('2026-12-20 08:00:00'),
+        ]);
+    }
+
+    $this->actingAs($manager);
+
+    $component = Livewire::test(Index::class);
+    $document = new DOMDocument;
+    @$document->loadHTML($component->html());
+    $xpath = new DOMXPath($document);
+
+    $bar = $xpath->query('//*[@data-distribution-bar]')->item(0);
+    $zeroChip = $xpath->query('//*[@data-distribution-chip="rolled_back"]')->item(0);
+
+    expect($xpath->query('.//*[@data-distribution-segment]', $bar)->length)->toBe(3)
+        ->and($xpath->query('//*[@data-distribution-segment="rolled_back"]')->length)->toBe(0)
+        ->and($zeroChip)->not->toBeNull()
+        ->and($zeroChip->getAttribute('data-count'))->toBe('0')
+        ->and($bar->getAttribute('aria-label'))->toBe('Status tugas: total 3. Menunggu 1, Dikerjakan 0, Selesai berhasil 1, Belum berhasil 0, Dibatalkan 1.');
+
+    $visibleTaskIds = fn (): array => collect($component->viewData('tasks')->items())
+        ->pluck('change_request_id')
+        ->sort()
+        ->values()
+        ->all();
+
+    $component->call('toggleStatus', 'successful')
+        ->assertSet('status', 'successful');
+
+    expect($visibleTaskIds())->toBe([$successful->id]);
+
+    $document = new DOMDocument;
+    @$document->loadHTML($component->html());
+    $xpath = new DOMXPath($document);
+
+    expect($xpath->query('//*[@data-distribution-chip="successful"]')->item(0)->getAttribute('aria-pressed'))->toBe('true')
+        ->and($xpath->query('//*[@data-distribution-chip="pending"]')->item(0)->getAttribute('aria-pressed'))->toBe('false');
+
+    $component->call('toggleStatus', 'successful')
+        ->assertSet('status', '');
+
+    expect($visibleTaskIds())->toBe(collect([$pending->id, $successful->id, $cancelled->id])->sort()->values()->all());
+
+    $component->call('toggleStatus', 'cancelled')
+        ->assertSet('status', 'cancelled');
+
+    expect($visibleTaskIds())->toBe([$cancelled->id]);
+
+    $component->call('toggleStatus', 'cancelled')
+        ->assertSet('status', '');
+
+    expect($visibleTaskIds())->toHaveCount(3);
+});
+
+it('menolak toggle status tanpa hak disposisi', function () {
+    $manager = dispositionUser(['Change Manager']);
+    $requester = dispositionUser(['Pemohon']);
+
+    $this->actingAs($manager);
+    $index = Livewire::test(Index::class)->assertOk();
+
+    $this->actingAs($requester);
+    $index->call('toggleStatus', 'pending')->assertForbidden();
 });
 
 it('memfilter tabel berdasarkan status, penerima, periode, urutan, dan pencarian', function () {

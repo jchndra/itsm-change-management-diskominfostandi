@@ -22,6 +22,7 @@ it('menampilkan dokumen rfc resmi pada dashboard pemohon', function () {
         ->get(route('requester.dashboard'))
         ->assertOk()
         ->assertSee('Form RFC & Pedoman Manajemen Risiko')
+        ->assertSee('3 dokumen PDF')
         ->assertSee('Panduan Mengisi Formulir RFC')
         ->assertSee('Panduan Manajemen Risiko')
         ->assertSee('Resmi')
@@ -32,6 +33,10 @@ it('menampilkan dokumen rfc resmi pada dashboard pemohon', function () {
         ->assertSee(route('rfc-documents.download', 'panduan-manajemen-risiko'), false)
         ->assertSee('Download Template Diskominfostandi')
         ->assertSee('Download Template Form Kosong')
+        ->assertSee('Lihat')
+        ->assertSee(route('rfc-documents.download', ['document' => 'analisis-dampak-teknis', 'download' => 'template-diskominfostandi', 'preview' => 1]), false)
+        ->assertSee(route('rfc-documents.download', ['document' => 'analisis-dampak-teknis', 'download' => 'form-kosong', 'preview' => 1]), false)
+        ->assertSee(route('rfc-documents.download', ['document' => 'panduan-manajemen-risiko', 'preview' => 1]), false)
         ->assertDontSee('Dokumen belum tersedia')
         ->assertDontSee('deployment/server');
 
@@ -55,6 +60,73 @@ it('menayangkan panduan pengisian analisis risiko sebagai pratinjau pdf inline',
         ->assertHeader('content-type', 'application/pdf')
         ->assertHeader('content-disposition', 'inline; filename="Panduan_Pengisian_Analisis_Resiko.pdf"')
         ->assertHeader('cache-control', 'max-age=0, no-store, private');
+});
+
+it('menayangkan dokumen rfc sebagai pratinjau pdf inline saat parameter preview aktif', function () {
+    $this->actingAs($this->pemohon)
+        ->get(route('rfc-documents.download', [
+            'document' => 'analisis-dampak-teknis',
+            'download' => 'template-diskominfostandi',
+            'preview' => 1,
+        ]))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf')
+        ->assertHeader('content-disposition', 'inline; filename="Template_Form_RFC-Diskominfostandi.pdf"')
+        ->assertHeader('cache-control', 'max-age=0, no-store, private');
+
+    $this->actingAs($this->pemohon)
+        ->get(route('rfc-documents.download', ['document' => 'panduan-manajemen-risiko', 'preview' => 1]))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf')
+        ->assertHeader('content-disposition', 'inline; filename="Buku_Panduan_Manajemen_Risiko.pdf"')
+        ->assertHeader('cache-control', 'max-age=0, no-store, private');
+});
+
+it('menyediakan tombol lihat dan unduh yang berfungsi untuk setiap dokumen rfc', function () {
+    $response = $this->actingAs($this->pemohon)
+        ->get(route('requester.dashboard'))
+        ->assertOk()
+        ->assertSee('Buka di tab baru')
+        ->assertSee('Tutup pratinjau dokumen');
+
+    expect(substr_count($response->getContent(), 'aria-label="Lihat '))->toBe(3);
+
+    $documents = [
+        [
+            'preview_url' => route('rfc-documents.download', ['document' => 'analisis-dampak-teknis', 'download' => 'template-diskominfostandi', 'preview' => 1]),
+            'download_url' => route('rfc-documents.download', ['document' => 'analisis-dampak-teknis', 'download' => 'template-diskominfostandi']),
+            'download_name' => 'Template_Form_RFC-Diskominfostandi.pdf',
+        ],
+        [
+            'preview_url' => route('rfc-documents.download', ['document' => 'analisis-dampak-teknis', 'download' => 'form-kosong', 'preview' => 1]),
+            'download_url' => route('rfc-documents.download', ['document' => 'analisis-dampak-teknis', 'download' => 'form-kosong']),
+            'download_name' => 'Form_RFC.pdf',
+        ],
+        [
+            'preview_url' => route('rfc-documents.download', ['document' => 'panduan-manajemen-risiko', 'preview' => 1]),
+            'download_url' => route('rfc-documents.download', 'panduan-manajemen-risiko'),
+            'download_name' => 'Buku_Panduan_Manajemen_Risiko.pdf',
+        ],
+    ];
+
+    foreach ($documents as $document) {
+        $response
+            ->assertSee('data-preview-url="'.$document['preview_url'].'"', false)
+            ->assertSee('data-download-url="'.$document['download_url'].'"', false)
+            ->assertSee('href="'.$document['download_url'].'"', false);
+
+        $this->actingAs($this->pemohon)
+            ->get($document['preview_url'])
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'inline; filename="'.$document['download_name'].'"');
+
+        $this->actingAs($this->pemohon)
+            ->get($document['download_url'])
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'attachment; filename="'.$document['download_name'].'"');
+    }
 });
 
 it('mengizinkan pengguna terautentikasi mengunduh semua dokumen rfc', function () {
@@ -154,9 +226,18 @@ it('menampilkan status belum tersedia jika file dokumen tidak ada', function () 
         ->get(route('requester.dashboard'))
         ->assertOk()
         ->assertSee('Dokumen belum tersedia')
-        ->assertDontSee(route('rfc-documents.download', ['document' => 'analisis-dampak-teknis', 'download' => 'template-diskominfostandi']), false);
+        ->assertDontSee(route('rfc-documents.download', ['document' => 'analisis-dampak-teknis', 'download' => 'template-diskominfostandi']), false)
+        ->assertDontSee(route('rfc-documents.download', ['document' => 'analisis-dampak-teknis', 'download' => 'template-diskominfostandi', 'preview' => 1]), false);
 
     $this->actingAs($this->pemohon)
         ->get(route('rfc-documents.download', 'analisis-dampak-teknis'))
+        ->assertNotFound();
+
+    $this->actingAs($this->pemohon)
+        ->get(route('rfc-documents.download', [
+            'document' => 'analisis-dampak-teknis',
+            'download' => 'template-diskominfostandi',
+            'preview' => 1,
+        ]))
         ->assertNotFound();
 });
