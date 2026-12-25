@@ -284,7 +284,7 @@
                                 @elseif ($isSelf)
                                     <span class="inline-flex h-8 items-center text-[11px] font-medium text-slate-400">Akun Anda</span>
                                 @else
-                                    <div class="flex flex-wrap items-center justify-start gap-1.5">
+                                    <div class="flex flex-nowrap items-center justify-start gap-1.5 whitespace-nowrap">
                                         <a href="{{ route('super-admin.users.show', $user->id) }}"
                                             class="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1">
                                             Detail

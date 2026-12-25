@@ -206,7 +206,7 @@
 
         @if ($deletedRfcs->hasPages())
             <div class="border-t border-slate-100 px-5 py-4">
-                {{ $deletedRfcs->links() }}
+                {{ $deletedRfcs->links(data: ['showSummary' => false]) }}
             </div>
         @endif
     </x-dashboard.panel>
