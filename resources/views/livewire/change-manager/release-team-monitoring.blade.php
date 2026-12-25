@@ -1,6 +1,6 @@
 <div class="space-y-4">
     <x-ui.page-header eyebrow="Manajemen Perubahan" title="Pemantauan Tim Rilis"
-        description="Pantau kinerja anggota Tim Rilis dan disposisi RFC dalam satu halaman."
+        description="Pilih tampilan: per anggota Tim Rilis atau per RFC."
         icon-tone="navy">
         <x-slot:icon>
             <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

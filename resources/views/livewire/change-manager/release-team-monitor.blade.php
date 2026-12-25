@@ -89,42 +89,42 @@
 
     {{-- Tab dan pemilih periode --}}
     <section class="dashboard-rise dashboard-rise-1" aria-label="Pemilih periode pemantauan">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <x-dashboard.monitoring-tabs
-                :active-tab="\App\Livewire\ChangeManager\ReleaseTeamMonitoring::TAB_MEMBERS"
-                :allowed-tabs="$allowedTabs" />
+        <x-dashboard.monitoring-tabs
+            :active-tab="\App\Livewire\ChangeManager\ReleaseTeamMonitoring::TAB_MEMBERS"
+            :allowed-tabs="$allowedTabs">
+            <x-slot:aside>
+                <div class="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
+                    <label for="periode-tim-rilis" class="text-xs font-semibold text-slate-600">Periode pemantauan</label>
+                    <select id="periode-tim-rilis" wire:model.live="period"
+                        class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        <option value="7">7 Hari</option>
+                        <option value="30">30 Hari</option>
+                        <option value="90">90 Hari</option>
+                        <option value="this_month">Bulan Ini</option>
+                        <option value="last_month">Bulan Lalu</option>
+                        <option value="custom">Kustom</option>
+                    </select>
 
-            <div class="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
-                <label for="periode-tim-rilis" class="text-xs font-semibold text-slate-600">Periode pemantauan</label>
-                <select id="periode-tim-rilis" wire:model.live="period"
-                    class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                    <option value="7">7 Hari</option>
-                    <option value="30">30 Hari</option>
-                    <option value="90">90 Hari</option>
-                    <option value="this_month">Bulan Ini</option>
-                    <option value="last_month">Bulan Lalu</option>
-                    <option value="custom">Kustom</option>
-                </select>
+                    @if ($period === 'custom')
+                        <div class="flex flex-wrap items-center gap-1">
+                            <input type="date" wire:model.live="dateFrom" max="{{ now()->format('Y-m-d') }}"
+                                aria-label="Tanggal mulai periode"
+                                class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+                            <span class="text-xs text-slate-600">s.d.</span>
+                            <input type="date" wire:model.live="dateTo" max="{{ now()->format('Y-m-d') }}"
+                                aria-label="Tanggal akhir periode"
+                                class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+                        </div>
+                    @endif
 
-                @if ($period === 'custom')
-                    <div class="flex flex-wrap items-center gap-1">
-                        <input type="date" wire:model.live="dateFrom" max="{{ now()->format('Y-m-d') }}"
-                            aria-label="Tanggal mulai periode"
-                            class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
-                        <span class="text-xs text-slate-600">s.d.</span>
-                        <input type="date" wire:model.live="dateTo" max="{{ now()->format('Y-m-d') }}"
-                            aria-label="Tanggal akhir periode"
-                            class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
-                    </div>
-                @endif
-
-                <span
-                    class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 shadow-sm">
-                    <span class="h-1.5 w-1.5 rounded-full bg-blue-500" aria-hidden="true"></span>
-                    {{ $periodLabel }}
-                </span>
-            </div>
-        </div>
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 shadow-sm">
+                        <span class="h-1.5 w-1.5 rounded-full bg-blue-500" aria-hidden="true"></span>
+                        {{ $periodLabel }}
+                    </span>
+                </div>
+            </x-slot:aside>
+        </x-dashboard.monitoring-tabs>
 
         <p class="mt-1.5 text-[11px] leading-relaxed text-slate-500">
             Kinerja anggota Tim Rilis aktif yang tertaut akun pada periode {{ $periodLabel }}.
