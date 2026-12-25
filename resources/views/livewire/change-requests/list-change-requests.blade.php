@@ -1085,8 +1085,8 @@
                 @endif
             </p>
 
-            <div>
-                {{ $rfcs->links() }}
+            <div class="min-w-0 max-w-full">
+                {{ $rfcs->links(data: ['showSummary' => false]) }}
             </div>
         </div>
     </x-dashboard.panel>

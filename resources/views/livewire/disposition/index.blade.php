@@ -251,10 +251,7 @@
         </div>
 
         @if ($tasks->hasPages())
-            <div class="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <p class="text-[11px] font-medium text-slate-500">
-                    {{ $tasks->total() }} RFC sudah didisposisikan
-                </p>
+            <div class="border-t border-slate-100 px-5 py-4">
                 {{ $tasks->links() }}
             </div>
         @endif
