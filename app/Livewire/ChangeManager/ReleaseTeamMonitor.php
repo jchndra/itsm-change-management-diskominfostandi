@@ -106,6 +106,16 @@ class ReleaseTeamMonitor extends Component
         $this->selectedMember = '';
     }
 
+    public function toggleSeverity(string $severity): void
+    {
+        if (! in_array($severity, self::SEVERITY_FILTERS, true)) {
+            return;
+        }
+
+        $this->severity = $this->severity === $severity ? '' : $severity;
+        $this->selectedMember = '';
+    }
+
     public function render(): View
     {
         [$start, $end, $periodLabel] = $this->resolvePeriod();
@@ -147,6 +157,7 @@ class ReleaseTeamMonitor extends Component
         return view('livewire.change-manager.release-team-monitor', [
             'allowedTabs' => $allowedTabs,
             'summary' => $overview['summary'],
+            'conditionItems' => $this->memberConditionItems($overview['summary']),
             'members' => $this->sortedMembers($filteredMembers),
             'hasMembers' => $overview['members'] !== [],
             'ranking' => $ranking,
@@ -162,7 +173,6 @@ class ReleaseTeamMonitor extends Component
             'memberTasks' => $selectedMember === null ? [] : $service->memberDetail($selectedMember),
             'divisionOptions' => ReleaseTeamDivision::cases(),
             'filtersActive' => $this->filtersAreActive(),
-            'attentionUrl' => $this->filterUrl(['status' => 'attention']),
             'problematicTasksUrl' => route('change-manager.monitoring', [
                 'tab' => 'rfc',
                 'rfc_status' => 'bermasalah',
@@ -191,14 +201,53 @@ class ReleaseTeamMonitor extends Component
     }
 
     /**
-     * @param  array<string, string>  $overrides
+     * @param  array{condition_counts: array{late: int, waiting: int, working: int, standby: int, never: int}}  $summary
+     * @return array<int, array{
+     *     key: string,
+     *     label: string,
+     *     count: int,
+     *     color: string,
+     *     interactive?: bool,
+     *     pattern?: bool
+     * }>
      */
-    private function filterUrl(array $overrides = []): string
+    private function memberConditionItems(array $summary): array
     {
-        return route('change-manager.monitoring', array_merge(
-            ['tab' => 'anggota'],
-            $this->urlQuery($overrides),
-        ));
+        return [
+            [
+                'key' => 'critical',
+                'label' => 'Terlambat',
+                'count' => $summary['condition_counts']['late'],
+                'color' => 'bg-rose-500',
+            ],
+            [
+                'key' => 'warning',
+                'label' => 'Menunggu respons',
+                'count' => $summary['condition_counts']['waiting'],
+                'color' => 'bg-amber-400',
+            ],
+            [
+                'key' => 'ok',
+                'label' => 'Sedang bekerja',
+                'count' => $summary['condition_counts']['working'],
+                'color' => 'bg-blue-500',
+            ],
+            [
+                'key' => 'standby',
+                'label' => 'Siaga',
+                'count' => $summary['condition_counts']['standby'],
+                'color' => 'bg-slate-400',
+                'interactive' => false,
+            ],
+            [
+                'key' => 'never',
+                'label' => 'Belum pernah menerima RFC',
+                'count' => $summary['condition_counts']['never'],
+                'color' => 'bg-slate-300',
+                'interactive' => false,
+                'pattern' => true,
+            ],
+        ];
     }
 
     private function memberDetailUrl(ReleaseTeamMember $member): string

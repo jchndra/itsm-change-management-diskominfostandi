@@ -138,56 +138,68 @@
         @endif
     </section>
 
-    {{-- Empat kartu ringkas --}}
+    {{-- Ringkasan kondisi dan statistik utama --}}
     <section aria-labelledby="ringkasan-tim-rilis" class="dashboard-rise dashboard-rise-2">
         <h2 id="ringkasan-tim-rilis" class="sr-only">Ringkasan Tim Rilis</h2>
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <x-dashboard.stat-card compact label="Anggota aktif" :value="$summary['members']"
-                hint="Anggota aktif yang tertaut akun" tone="blue">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M15 19.5v-1.5a3 3 0 0 0-3-3H6.75a3 3 0 0 0-3 3v1.5M9.375 9.75a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.875 9.75v-1.5a3 3 0 0 0-2.25-2.9M14.625 4.02a3 3 0 0 1 0 5.46" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
 
-            <x-dashboard.stat-card compact label="RFC diterima" :value="$summary['received']"
-                :hint="'Diterima pada periode '.$periodLabel" tone="sky" show-comparison
-                :change="$summary['previous']['received_change_percentage']"
-                comparison-label="dibanding periode sebelumnya" empty-comparison-text="Belum ada pembanding"
-                empty-comparison-as-text>
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9 5.25h6M9 5.25V3.75h6v1.5M9 5.25H6.75A1.5 1.5 0 0 0 5.25 6.75v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V6.75a1.5 1.5 0 0 0-1.5-1.5H15M8.25 12l2.25 2.25 5.25-5.25" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+        <div class="grid gap-3 2xl:grid-cols-[minmax(0,1fr)_560px]">
+            <div class="min-w-0 rounded-2xl border border-slate-200/80 bg-white px-5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.45)]">
+                <x-dashboard.distribution-bar title="Kondisi anggota" :meta="'Periode: '.$periodLabel"
+                    :items="$conditionItems" action="toggleSeverity" :active-key="$severity" />
 
-            <x-dashboard.stat-card compact label="RFC selesai" :value="$summary['successful']"
-                hint="Tugas berhasil pada periode ini" tone="emerald" show-comparison
-                :change="$summary['previous']['successful_change_percentage']"
-                comparison-label="dibanding periode sebelumnya" empty-comparison-text="Belum ada pembanding"
-                empty-comparison-as-text>
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+                <div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                    <p class="text-[11px] leading-relaxed text-slate-600">
+                        Setiap anggota dihitung sekali menurut kondisi terburuknya.
+                    </p>
 
-            <x-dashboard.stat-card compact label="Perlu perhatian" :value="$summary['status_counts']['attention']"
-                hint="Anggota dengan tugas terlambat atau menunggu respons. Klik untuk memfilter tabel."
-                tone="rose" :href="$attentionUrl" wire:click.prevent="filterAttention">
-                <x-slot:icon>
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M12 9v3.75m0 3.75h.008M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                    </svg>
-                </x-slot:icon>
-            </x-dashboard.stat-card>
+                    <button type="button" wire:click="toggleSeverity('attention')" data-attention-filter
+                        aria-pressed="{{ $severity === 'attention' ? 'true' : 'false' }}"
+                        class="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 {{ $severity === 'attention' ? 'border-rose-700 bg-rose-50 font-bold text-rose-800 ring-2 ring-rose-600 ring-offset-1' : 'border-rose-200 bg-white font-semibold text-rose-700 hover:border-rose-300 hover:bg-rose-50' }}">
+                        @if ($severity === 'attention')
+                            <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                            </svg>
+                        @else
+                            <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 9v3.75m0 3.75h.008M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                            </svg>
+                        @endif
+                        Perlu perhatian &middot; {{ $summary['status_counts']['attention'] }} anggota
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+                <x-dashboard.stat-card compact label="RFC diterima" :value="$summary['received']"
+                    :hint="'Diterima pada periode '.$periodLabel" tone="sky" show-comparison
+                    :change="$summary['previous']['received_change_percentage']"
+                    comparison-label="dibanding periode sebelumnya" empty-comparison-text="Belum ada pembanding"
+                    empty-comparison-as-text>
+                    <x-slot:icon>
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M9 5.25h6M9 5.25V3.75h6v1.5M9 5.25H6.75A1.5 1.5 0 0 0 5.25 6.75v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V6.75a1.5 1.5 0 0 0-1.5-1.5H15M8.25 12l2.25 2.25 5.25-5.25" />
+                        </svg>
+                    </x-slot:icon>
+                </x-dashboard.stat-card>
+
+                <x-dashboard.stat-card compact label="RFC selesai" :value="$summary['successful']"
+                    hint="Tugas berhasil pada periode ini" tone="emerald" show-comparison
+                    :change="$summary['previous']['successful_change_percentage']"
+                    comparison-label="dibanding periode sebelumnya" empty-comparison-text="Belum ada pembanding"
+                    empty-comparison-as-text>
+                    <x-slot:icon>
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        </svg>
+                    </x-slot:icon>
+                </x-dashboard.stat-card>
+            </div>
         </div>
     </section>
 
