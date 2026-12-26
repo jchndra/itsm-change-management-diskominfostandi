@@ -197,7 +197,11 @@ it('tidak mengizinkan RFC yang sudah dibatalkan diedit, dihapus, atau dibatalkan
 
     Livewire::test(ListChangeRequests::class)
         ->assertSee($rfc->rfc_number)
-        ->assertDontSee('Hapus RFC');
+        ->assertSee('Detail')
+        ->assertDontSee('Hapus RFC')
+        ->assertDontSeeHtml('id="rfc-action-trigger-'.$rfc->id.'"')
+        ->assertDontSeeHtml('id="rfc-action-menu-'.$rfc->id.'"')
+        ->assertDontSeeHtml('wire:click="openModal"');
 
     Livewire::test(Dashboard::class)
         ->assertSee($rfc->rfc_number)
