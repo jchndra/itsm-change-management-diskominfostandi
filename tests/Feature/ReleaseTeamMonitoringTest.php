@@ -8,6 +8,7 @@ use App\Models\ReleaseTaskUpdate;
 use App\Models\ReleaseTeamMember;
 use App\Models\User;
 use App\Services\ReleaseTeamMonitoringService;
+use App\Support\ReleaseTaskStatus;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -683,6 +684,59 @@ it('menentukan severity tanpa mengubah status anggota', function () {
         ->and($neverRow['status'])->toBe('never');
 });
 
+it('menghitung kondisi anggota sekali menurut kondisi terburuk', function () {
+    $critical = rtmMember('Anggota Kritis Sekali');
+    rtmTask($critical, [
+        'execution_status' => 'in_progress',
+        'created_at' => rtmAt('2026-10-20 09:00'),
+        'scheduled_end' => rtmAt('2026-10-25 09:00'),
+    ]);
+    rtmTask($critical, [
+        'execution_status' => 'pending',
+        'created_at' => rtmAt('2026-10-22 09:00'),
+        'scheduled_end' => null,
+    ]);
+
+    $warning = rtmMember('Anggota Menunggu');
+    rtmTask($warning, [
+        'execution_status' => 'pending',
+        'created_at' => rtmAt('2026-10-22 09:00'),
+        'scheduled_end' => null,
+    ]);
+
+    $working = rtmMember('Anggota Bekerja');
+    rtmTask($working, [
+        'execution_status' => 'in_progress',
+        'created_at' => rtmAt('2026-10-25 09:00'),
+        'scheduled_end' => rtmAt('2026-10-28 09:00'),
+    ]);
+
+    $standby = rtmMember('Anggota Siaga');
+    rtmTask($standby, [
+        'execution_status' => 'successful',
+        'created_at' => rtmAt('2026-08-01 09:00'),
+        'executed_at' => rtmAt('2026-08-02 09:00'),
+        'scheduled_end' => rtmAt('2026-08-03 09:00'),
+    ]);
+
+    rtmMember('Anggota Belum Pernah');
+
+    $summary = rtmOverview(rtmAt('2026-09-27'), rtmAt('2026-10-26'))['summary'];
+
+    expect($summary['condition_counts'])->toBe([
+        'late' => 1,
+        'waiting' => 1,
+        'working' => 1,
+        'standby' => 1,
+        'never' => 1,
+    ])->and($summary['status_counts'])->toBe([
+        'attention' => 2,
+        'working' => 1,
+        'idle' => 1,
+        'never' => 1,
+    ])->and(array_sum($summary['condition_counts']))->toBe($summary['members']);
+});
+
 it('membandingkan ringkasan dengan periode sebelumnya yang sama panjang', function () {
     $member = rtmMember('Anggota Pembanding');
 
@@ -948,6 +1002,171 @@ it('menampilkan kelompok header bar beban kerja penanda aktivitas dan format res
         ->assertSee('< 1 menit')
         ->assertSee('1 anggota belum menerima RFC pada periode ini')
         ->assertDontSee('Belum ada data pembanding');
+});
+
+it('menampilkan garis kondisi anggota dengan chip interaktif dan noninteraktif yang benar', function () {
+    $manager = rtmUser(['Change Manager']);
+
+    $critical = rtmMember('Anggota Garis Kritis');
+    rtmTask($critical, [
+        'execution_status' => 'in_progress',
+        'created_at' => rtmAt('2026-10-20 09:00'),
+        'scheduled_end' => rtmAt('2026-10-25 09:00'),
+    ]);
+    rtmTask($critical, [
+        'execution_status' => 'pending',
+        'created_at' => rtmAt('2026-10-22 09:00'),
+        'scheduled_end' => null,
+    ]);
+
+    $warning = rtmMember('Anggota Garis Menunggu');
+    rtmTask($warning, [
+        'execution_status' => 'pending',
+        'created_at' => rtmAt('2026-10-22 09:00'),
+        'scheduled_end' => null,
+    ]);
+
+    $working = rtmMember('Anggota Garis Bekerja');
+    rtmTask($working, [
+        'execution_status' => 'in_progress',
+        'created_at' => rtmAt('2026-10-25 09:00'),
+        'scheduled_end' => rtmAt('2026-10-28 09:00'),
+    ]);
+
+    $standby = rtmMember('Anggota Garis Siaga');
+    rtmTask($standby, [
+        'execution_status' => 'successful',
+        'created_at' => rtmAt('2026-08-01 09:00'),
+        'executed_at' => rtmAt('2026-08-02 09:00'),
+        'scheduled_end' => rtmAt('2026-08-03 09:00'),
+    ]);
+
+    $never = rtmMember('Anggota Garis Belum Pernah');
+
+    $this->actingAs($manager);
+
+    $component = Livewire::test(ReleaseTeamMonitor::class)
+        ->assertSee('Kondisi anggota')
+        ->assertSee('Setiap anggota dihitung sekali menurut kondisi terburuknya.')
+        ->assertSee('RFC diterima')
+        ->assertSee('RFC selesai')
+        ->assertSee('Belum ada pembanding');
+
+    $parse = function (string $html): DOMXPath {
+        $document = new DOMDocument;
+        @$document->loadHTML($html);
+
+        return new DOMXPath($document);
+    };
+
+    $xpath = $parse($component->html());
+    $bar = $xpath->query('//*[@data-distribution-bar]')->item(0);
+    $segments = $xpath->query('.//*[@data-distribution-segment]', $bar);
+    $segmentCounts = [];
+
+    foreach ($segments as $segment) {
+        $segmentCounts[$segment->getAttribute('data-distribution-segment')] = (int) $segment->getAttribute('data-count');
+    }
+
+    expect($bar->getAttribute('role'))->toBe('img')
+        ->and($bar->getAttribute('aria-label'))->toBe('Kondisi anggota: total 5. Terlambat 1, Menunggu respons 1, Sedang bekerja 1, Siaga 1, Belum pernah menerima RFC 1.')
+        ->and($segmentCounts)->toBe([
+            'critical' => 1,
+            'warning' => 1,
+            'ok' => 1,
+            'standby' => 1,
+            'never' => 1,
+        ]);
+
+    foreach (['critical', 'warning', 'ok'] as $key) {
+        $chip = $xpath->query('//*[@data-distribution-chip="'.$key.'"]')->item(0);
+
+        expect($chip->nodeName)->toBe('button')
+            ->and($chip->getAttribute('wire:click'))->toBe("toggleSeverity('{$key}')")
+            ->and($chip->getAttribute('aria-pressed'))->toBe('false')
+            ->and($chip->getAttribute('class'))->toContain('hover:bg-slate-50');
+    }
+
+    foreach (['standby', 'never'] as $key) {
+        $chip = $xpath->query('//*[@data-distribution-chip="'.$key.'"]')->item(0);
+
+        expect($chip->nodeName)->toBe('span')
+            ->and($chip->hasAttribute('wire:click'))->toBeFalse()
+            ->and($chip->hasAttribute('aria-pressed'))->toBeFalse()
+            ->and($chip->getAttribute('class'))->not->toContain('hover:');
+    }
+
+    $criticalSegment = $xpath->query('//*[@data-distribution-segment="critical"]')->item(0);
+    $standbySegment = $xpath->query('//*[@data-distribution-segment="standby"]')->item(0);
+    $neverSegment = $xpath->query('//*[@data-distribution-segment="never"]')->item(0);
+    $neverChip = $xpath->query('//*[@data-distribution-chip="never"]')->item(0);
+    $standbyChip = $xpath->query('//*[@data-distribution-chip="standby"]')->item(0);
+    $attentionButton = $xpath->query('//*[@data-attention-filter]')->item(0);
+
+    expect($criticalSegment->getAttribute('wire:click'))->toBe("toggleSeverity('critical')")
+        ->and($standbySegment->hasAttribute('wire:click'))->toBeFalse()
+        ->and($neverSegment->getAttribute('class'))->toContain('distribution-hatch')
+        ->and($neverChip->getAttribute('class'))->toContain('distribution-hatch')
+        ->and($standbyChip->getAttribute('class'))->not->toContain('distribution-hatch')
+        ->and($attentionButton->nodeName)->toBe('button')
+        ->and($attentionButton->getAttribute('wire:click'))->toBe("toggleSeverity('attention')")
+        ->and($attentionButton->getAttribute('aria-pressed'))->toBe('false')
+        ->and($attentionButton->getAttribute('class'))->not->toContain('ring-offset-1')
+        ->and(preg_replace('/\s+/u', ' ', trim($attentionButton->textContent)))->toContain('Perlu perhatian · 2 anggota');
+
+    $visibleMemberIds = fn (): array => collect($component->viewData('members'))
+        ->pluck('id')
+        ->sort()
+        ->values()
+        ->all();
+    $allMemberIds = $visibleMemberIds();
+
+    expect($allMemberIds)->toHaveCount(5);
+
+    $component->call('toggleSeverity', 'critical')->assertSet('severity', 'critical');
+    expect($visibleMemberIds())->toBe([$critical->id]);
+
+    $xpath = $parse($component->html());
+    expect($xpath->query('//*[@data-distribution-chip="critical"]')->item(0)->getAttribute('aria-pressed'))->toBe('true')
+        ->and($xpath->query('//*[@data-distribution-chip="warning"]')->item(0)->getAttribute('aria-pressed'))->toBe('false')
+        ->and($xpath->query('//*[@data-attention-filter]')->item(0)->getAttribute('aria-pressed'))->toBe('false');
+
+    $component->call('toggleSeverity', 'critical')->assertSet('severity', '');
+    expect($visibleMemberIds())->toBe($allMemberIds);
+
+    $component->call('toggleSeverity', 'warning')->assertSet('severity', 'warning');
+    expect($visibleMemberIds())->toBe([$warning->id]);
+
+    $component->call('toggleSeverity', 'warning')->assertSet('severity', '');
+    expect($visibleMemberIds())->toBe($allMemberIds);
+
+    $component->call('toggleSeverity', 'ok')->assertSet('severity', 'ok');
+    expect($visibleMemberIds())->toBe([$working->id]);
+
+    $component->call('toggleSeverity', 'ok')->assertSet('severity', '');
+    expect($visibleMemberIds())->toBe($allMemberIds);
+
+    $component->call('toggleSeverity', 'attention')->assertSet('severity', 'attention');
+    expect($visibleMemberIds())->toBe(collect([$critical->id, $warning->id])->sort()->values()->all());
+
+    $xpath = $parse($component->html());
+    $activeAttentionButton = $xpath->query('//*[@data-attention-filter]')->item(0);
+
+    expect($activeAttentionButton->getAttribute('aria-pressed'))->toBe('true')
+        ->and($activeAttentionButton->getAttribute('class'))->toContain('ring-offset-1')
+        ->and($activeAttentionButton->getAttribute('class'))->toContain('font-bold')
+        ->and($activeAttentionButton->getElementsByTagName('path')->item(0)->getAttribute('d'))
+        ->toContain('M9 12.75 11.25 15 15 9.75')
+        ->and($xpath->query('//*[@data-distribution-chip="critical"]')->item(0)->getAttribute('aria-pressed'))->toBe('false')
+        ->and($xpath->query('//*[@data-distribution-chip="warning"]')->item(0)->getAttribute('aria-pressed'))->toBe('false');
+
+    $component->call('toggleSeverity', 'attention')->assertSet('severity', '');
+    expect($visibleMemberIds())->toBe($allMemberIds);
+});
+
+it('memakai aksen oranye untuk belum berhasil tanpa mengubah kelas badge', function () {
+    expect(ReleaseTaskStatus::accent('rolled_back'))->toBe('bg-orange-300')
+        ->and(ReleaseTaskStatus::classes('rolled_back'))->toBe('bg-amber-100 text-amber-800');
 });
 
 it('memfilter tabel berdasarkan nama bagian dan status tanpa mengubah ringkasan', function () {

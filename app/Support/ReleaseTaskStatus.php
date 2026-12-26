@@ -37,7 +37,7 @@ class ReleaseTaskStatus
         'pending' => 'bg-amber-400',
         'in_progress' => 'bg-blue-500',
         'successful' => 'bg-emerald-500',
-        'rolled_back' => 'bg-amber-400',
+        'rolled_back' => 'bg-orange-300',
         'cancelled' => 'bg-slate-400',
     ];
 

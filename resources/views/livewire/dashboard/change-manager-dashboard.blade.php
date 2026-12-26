@@ -16,8 +16,7 @@
                 <span class="mt-0.5 h-10 w-1 rounded-full bg-gradient-to-b from-blue-500 via-sky-400 to-amber-300"
                     aria-hidden="true"></span>
                 <div>
-                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-600">Ikhtisar Dashboard</p>
-                    <div class="mt-0.5 flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <h2 id="metrik-change-manager" class="text-lg font-bold tracking-tight text-slate-900">
                             Ringkasan Layanan
                         </h2>
@@ -36,7 +35,7 @@
                             </span>
                         @endif
                     </div>
-                    <p class="mt-1 text-xs text-slate-500">Posisi RFC yang menjadi tanggung jawab Change Manager.</p>
+                    <p class="mt-1 text-xs text-slate-500">Pilih status untuk melihat daftar RFC</p>
                 </div>
             </div>
         </div>
@@ -306,162 +305,152 @@
         x-on:focusin="paused = true"
         x-on:focusout="$nextTick(() => { if (!$el.contains(document.activeElement)) paused = false })"
     >
-        <div
-            x-ref="track"
+        <div x-ref="track"
             class="flex w-max items-center will-change-transform"
         >
+            @php
+                $serviceCards = [
+                    [
+                        'label' => 'Menunggu Review',
+                        'value' => $overview['pending_review'],
+                        'hint' => 'Menunggu peninjauan RFC',
+                        'url' => route('change-requests.index', ['status' => 'ticket_created']) . '#daftar-rfc',
+                        'wrapper' => 'border-blue-200/90 bg-gradient-to-br from-white via-blue-50 to-sky-100/70 hover:border-blue-300',
+                        'accent' => 'from-blue-500 via-sky-400 to-cyan-400',
+                        'blob' => 'bg-sky-200/60',
+                        'icon' => 'bg-gradient-to-br from-blue-600 to-sky-500 text-white shadow-blue-500/35 ring-white/50',
+                        'path' => 'M9 5.25h6M9 5.25V3.75h6v1.5M9 5.25H6.75A1.5 1.5 0 0 0 5.25 6.75v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V6.75a1.5 1.5 0 0 0-1.5-1.5H15M8.25 12l2.25 2.25 5.25-5.25',
+                        'valueColor' => 'text-blue-950',
+                        'chevron' => 'text-blue-400 group-hover:text-blue-700',
+                    ],
+                    [
+                        'label' => 'Disetujui',
+                        'value' => $overview['approved'],
+                        'hint' => 'Siap memulai implementasi',
+                        'url' => route('change-requests.index', ['status' => 'approved']) . '#daftar-rfc',
+                        'wrapper' => 'border-emerald-200/90 bg-gradient-to-br from-white via-emerald-50 to-teal-100/70 hover:border-emerald-300',
+                        'accent' => 'from-emerald-500 via-teal-400 to-green-400',
+                        'blob' => 'bg-emerald-200/60',
+                        'icon' => 'bg-gradient-to-br from-emerald-600 to-teal-500 text-white shadow-emerald-500/35 ring-white/50',
+                        'path' => 'M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+                        'valueColor' => 'text-emerald-950',
+                        'chevron' => 'text-emerald-400 group-hover:text-emerald-700',
+                    ],
+                    [
+                        'label' => 'Sedang Dikerjakan',
+                        'value' => $overview['in_progress'],
+                        'hint' => 'Implementasi sedang berjalan',
+                        'url' => route('change-requests.index', ['status' => 'in_progress']) . '#daftar-rfc',
+                        'wrapper' => 'border-indigo-200/90 bg-gradient-to-br from-white via-indigo-50 to-violet-100/70 hover:border-indigo-300',
+                        'accent' => 'from-indigo-500 via-violet-400 to-sky-400',
+                        'blob' => 'bg-indigo-200/60',
+                        'icon' => 'bg-gradient-to-br from-indigo-600 to-violet-500 text-white shadow-indigo-500/35 ring-white/50',
+                        'path' => 'M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z',
+                        'valueColor' => 'text-indigo-950',
+                        'chevron' => 'text-indigo-400 group-hover:text-indigo-700',
+                    ],
+                    [
+                        'label' => 'Menunggu Evaluasi',
+                        'value' => $overview['waiting_evaluation'],
+                        'hint' => 'Perlu evaluasi dan penutupan',
+                        'url' => route('change-requests.index', ['statuses' => 'implemented,failed']) . '#daftar-rfc',
+                        'wrapper' => 'border-amber-200/90 bg-gradient-to-br from-white via-amber-50 to-orange-100/70 hover:border-amber-300',
+                        'accent' => 'from-amber-400 via-orange-400 to-yellow-400',
+                        'blob' => 'bg-amber-200/60',
+                        'icon' => 'bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-amber-500/35 ring-white/50',
+                        'path' => 'M12 8.25v3.75l2.25 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+                        'valueColor' => 'text-amber-950',
+                        'chevron' => 'text-amber-400 group-hover:text-amber-700',
+                    ],
+                    [
+                        'label' => 'Ditutup',
+                        'value' => $overview['closed'],
+                        'hint' => 'RFC telah ditutup',
+                        'url' => route('change-requests.index', ['status' => 'closed']) . '#daftar-rfc',
+                        'wrapper' => 'border-slate-200/90 bg-gradient-to-br from-white via-slate-50 to-slate-100/80 hover:border-slate-300',
+                        'accent' => 'from-slate-400 via-slate-300 to-blue-300',
+                        'blob' => 'bg-slate-200/60',
+                        'icon' => 'bg-gradient-to-br from-slate-600 to-slate-500 text-white shadow-slate-500/30 ring-white/50',
+                        'path' => 'M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 0h10.5A2.25 2.25 0 0 1 19.5 12.75v6A2.25 2.25 0 0 1 17.25 21H6.75a2.25 2.25 0 0 1-2.25-2.25v-6a2.25 2.25 0 0 1 2.25-2.25Z',
+                        'valueColor' => 'text-slate-900',
+                        'chevron' => 'text-slate-400 group-hover:text-slate-700',
+                    ],
+                    [
+                        'label' => 'Ditolak',
+                        'value' => $overview['rejected'],
+                        'hint' => 'RFC ditolak',
+                        'url' => route('change-requests.index', ['status' => 'rejected']) . '#daftar-rfc',
+                        'wrapper' => 'border-rose-200/90 bg-gradient-to-br from-white via-rose-50 to-red-100/70 hover:border-rose-300',
+                        'accent' => 'from-rose-500 via-red-400 to-pink-400',
+                        'blob' => 'bg-rose-200/60',
+                        'icon' => 'bg-gradient-to-br from-rose-600 to-red-500 text-white shadow-rose-500/35 ring-white/50',
+                        'path' => 'M9.75 9.75l4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+                        'valueColor' => 'text-rose-950',
+                        'chevron' => 'text-rose-400 group-hover:text-rose-700',
+                    ],
+                ];
+            @endphp
             @foreach ([0, 1] as $copy)
                 <div x-ref="{{ $copy === 0 ? 'firstGroup' : 'secondGroup' }}"
                     class="flex shrink-0 items-center gap-12 pr-12"
                     @if ($copy === 1) aria-hidden="true" @endif>
-            <a href="{{ route('change-requests.index', ['status' => 'ticket_created']) }}#daftar-rfc"
-    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm transition-colors hover:border-blue-300 will-change-transform">
-    <span aria-hidden="true"
-        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
-    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-600">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                d="M9 5.25h6M9 5.25V3.75h6v1.5M9 5.25H6.75A1.5 1.5 0 0 0 5.25 6.75v13.5a1.5 1.5 0 0 0 1.5 1.5h10.5a1.5 1.5 0 0 0 1.5-1.5V6.75a1.5 1.5 0 0 0-1.5-1.5H15M8.25 12l2.25 2.25 5.25-5.25" />
-        </svg>
-    </span>
-    <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu Review</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['pending_review'] }}</p>
-        <p class="mt-1.5 truncate text-[11px] text-slate-500">Menunggu peninjauan RFC</p>
-    </div>
-    <svg class="h-4 w-4 shrink-0 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
-    </svg>
-</a>
+                    @foreach ($serviceCards as $card)
+                        <a href="{{ $card['url'] }}" wire:navigate data-focus-card
+                            @if ($copy === 1) tabindex="-1" @endif
+                            class="group relative flex h-[118px] w-auto shrink-0 items-center gap-4 overflow-hidden rounded-2xl border p-5 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.35)] transition-[border-color,box-shadow] duration-300 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.28)] will-change-transform {{ $card['wrapper'] }}">
+                            <span aria-hidden="true"
+                                class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r {{ $card['accent'] }}"></span>
+                            <span aria-hidden="true"
+                                class="pointer-events-none absolute -right-5 -top-5 h-24 w-24 rounded-full blur-2xl {{ $card['blob'] }}"></span>
+                            <span aria-hidden="true"
+                                class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
 
-<a href="{{ route('change-requests.index', ['status' => 'approved']) }}#daftar-rfc"
-    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm transition-colors hover:border-emerald-300 will-change-transform">
-    <span aria-hidden="true"
-        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
-    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-600">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-        </svg>
-    </span>
-    <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Disetujui</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['approved'] }}</p>
-        <p class="mt-1.5 truncate text-[11px] text-slate-500">Siap memulai implementasi</p>
-    </div>
-    <svg class="h-4 w-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
-    </svg>
-</a>
+                            <span
+                                class="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl shadow-lg ring-1 {{ $card['icon'] }}">
+                                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                        d="{{ $card['path'] }}" />
+                                </svg>
+                            </span>
 
-<a href="{{ route('change-requests.index', ['status' => 'in_progress']) }}#daftar-rfc"
-    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 shadow-sm transition-colors hover:border-indigo-300 will-change-transform">
-    <span aria-hidden="true"
-        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
-    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-600">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                d="M11.42 6.42a4.5 4.5 0 0 0 6.16 6.16l3.17 3.17a2.25 2.25 0 0 1-3.18 3.18l-3.17-3.17a4.5 4.5 0 0 1-6.16-6.16l2.12 2.12 3.18-3.18-2.12-2.12Z" />
-        </svg>
-    </span>
-    <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Sedang Dikerjakan</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['in_progress'] }}</p>
-        <p class="mt-1.5 truncate text-[11px] text-slate-500">Implementasi sedang berjalan</p>
-    </div>
-    <svg class="h-4 w-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
-    </svg>
-</a>
+                            <div class="relative min-w-0 flex-1">
+                                <p class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                                    {{ $card['label'] }}</p>
+                                <p class="mt-1 text-[30px] font-extrabold leading-none tracking-tight {{ $card['valueColor'] }}">
+                                    {{ $card['value'] }}</p>
+                                <p class="mt-2 truncate text-[11px] font-medium text-slate-500">{{ $card['hint'] }}</p>
+                            </div>
 
-<a href="{{ route('change-requests.index', ['statuses' => 'implemented,failed']) }}#daftar-rfc"
-    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm transition-colors hover:border-amber-300 will-change-transform">
-    <span aria-hidden="true"
-        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
-    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-600">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                d="M12 8.25v3.75l2.25 1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-        </svg>
-    </span>
-    <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Menunggu Evaluasi</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['waiting_evaluation'] }}</p>
-        <p class="mt-1.5 truncate text-[11px] text-slate-500">Perlu evaluasi dan penutupan</p>
-    </div>
-    <svg class="h-4 w-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
-    </svg>
-</a>
-
-<a href="{{ route('change-requests.index', ['status' => 'closed']) }}#daftar-rfc"
-    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm transition-colors hover:border-slate-300 will-change-transform">
-    <span aria-hidden="true"
-        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
-    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-600">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 0h10.5A2.25 2.25 0 0 1 19.5 12.75v6A2.25 2.25 0 0 1 17.25 21H6.75a2.25 2.25 0 0 1-2.25-2.25v-6a2.25 2.25 0 0 1 2.25-2.25Z" />
-        </svg>
-    </span>
-    <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Ditutup</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['closed'] }}</p>
-        <p class="mt-1.5 truncate text-[11px] text-slate-500">RFC telah ditutup</p>
-    </div>
-    <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
-    </svg>
-</a>
-
-<a href="{{ route('change-requests.index', ['status' => 'rejected']) }}#daftar-rfc"
-    wire:navigate data-focus-card @if ($copy === 1) tabindex="-1" @endif
-    class="group relative flex h-[112px] w-auto shrink-0 items-center gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm transition-colors hover:border-rose-300 will-change-transform">
-    <span aria-hidden="true"
-        class="pointer-events-none absolute inset-0 rounded-2xl opacity-[var(--glow,0)] shadow-2xl shadow-slate-900/20"></span>
-    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                d="M9.75 9.75l4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-        </svg>
-    </span>
-    <div class="min-w-0 flex-1">
-        <p class="whitespace-nowrap text-sm font-semibold text-slate-700">Ditolak</p>
-        <p class="mt-0.5 text-[26px] font-bold leading-none text-slate-800">{{ $overview['rejected'] }}</p>
-        <p class="mt-1.5 truncate text-[11px] text-slate-500">RFC ditolak</p>
-    </div>
-    <svg class="h-4 w-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
-    </svg>
-</a>
-
+                            <span
+                                class="relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/80 shadow-sm ring-1 ring-slate-200/80 transition duration-200 group-hover:translate-x-0.5 {{ $card['chevron'] }}">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m9 5 7 7-7 7" />
+                                </svg>
+                            </span>
+                        </a>
+                    @endforeach
                 </div>
             @endforeach
-                </div>
+        </div>
     </div>
 
-            <div class="mt-1 space-y-3 px-1">
+        <div class="mt-1 space-y-3 px-1">
             <div class="flex items-center justify-between gap-3">
-                <p class="text-xs text-slate-500">
+                <p class="text-xs font-medium text-slate-500">
                     Posisi kartu:
-                    <span x-text="currentPosition">1</span>
+                    <span class="font-semibold text-slate-700" x-text="currentPosition">1</span>
                     dari
-                    <span x-text="totalCards">6</span>
+                    <span class="font-semibold text-slate-700" x-text="totalCards">6</span>
                 </p>
 
-                <p class="text-base font-semibold tabular-nums text-slate-800"
+                <p class="inline-flex items-center rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-bold tabular-nums text-blue-700"
                     x-text="currentPosition + ' / ' + totalCards">
                     1 / 6
                 </p>
             </div>
 
-            <div class="h-1.5 overflow-hidden rounded-full bg-slate-100">
-                <div class="h-full rounded-full bg-blue-500 transition-[width] duration-150"
+            <div class="h-2 overflow-hidden rounded-full bg-slate-100 ring-1 ring-inset ring-slate-200/70">
+                <div class="h-full rounded-full bg-gradient-to-r from-blue-600 to-sky-400 shadow-[0_0_10px_rgba(59,130,246,0.45)] transition-[width] duration-200"
                     :style="'width: ' + ((currentPosition / totalCards) * 100) + '%'">
                 </div>
             </div>
@@ -469,32 +458,32 @@
             <div class="flex items-center justify-between gap-3">
                 <button type="button" x-on:click.stop="scroll(-1)"
                     aria-label="Geser ke kiri"
-                    class="relative z-20 grid h-12 w-12 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5"
-                        viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                        aria-hidden="true">
-                        <path d="m15 18-6-6 6-6" />
+                    class="group relative z-20 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-white text-blue-600 shadow-sm shadow-blue-600/10 transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-600 hover:text-white hover:shadow-md hover:shadow-blue-600/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 active:translate-y-0">
+                    <svg class="h-5 w-5 transition group-hover:-translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 18-6-6 6-6" />
                     </svg>
                 </button>
 
-                <p class="text-center text-xs text-slate-500">
+                <p class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-[11px] font-semibold text-slate-600 shadow-sm">
+                    <span class="grid h-5 w-5 place-items-center rounded-full bg-blue-50 text-blue-600" aria-hidden="true">
+                        <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M7 16l-4-4m0 0 4-4m-4 4h18m-4 4 4-4m0 0-4-4" />
+                        </svg>
+                    </span>
                     Geser untuk menjelajahi status
                 </p>
 
                 <button type="button" x-on:click.stop="scroll(1)"
                     aria-label="Geser ke kanan"
-                    class="relative z-20 grid h-12 w-12 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5"
-                        viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                        aria-hidden="true">
-                        <path d="m9 18 6-6-6-6" />
+                    class="group relative z-20 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-white text-blue-600 shadow-sm shadow-blue-600/10 transition duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-600 hover:text-white hover:shadow-md hover:shadow-blue-600/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 active:translate-y-0">
+                    <svg class="h-5 w-5 transition group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18 6-6-6-6" />
                     </svg>
                 </button>
             </div>
         </div>
-</div>
+    </div>
     </section>
 
     {{-- Grafik --}}

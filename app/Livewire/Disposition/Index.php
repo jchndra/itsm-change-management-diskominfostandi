@@ -56,6 +56,18 @@ class Index extends Component
         $this->resetPage();
     }
 
+    public function toggleStatus(string $status): void
+    {
+        $this->authorize('viewDisposition');
+
+        if (! in_array($status, DispositionTaskQuery::FILTER_STATUSES, true)) {
+            return;
+        }
+
+        $this->status = $this->status === $status ? '' : $status;
+        $this->resetPage();
+    }
+
     public function resetFilters(): void
     {
         $this->authorize('viewDisposition');
@@ -150,6 +162,7 @@ class Index extends Component
         return view('livewire.disposition.index', [
             'tasks' => $tasks,
             'summary' => $summary,
+            'distributionItems' => $this->statusDistributionItems($summary),
             'members' => $members,
             'periodLabel' => $this->periodLabel($resolvedPeriod),
             'filtersActive' => $searchTerm !== ''
@@ -188,6 +201,47 @@ class Index extends Component
             'this_month' => 'Bulan ini',
             default => 'Semua waktu',
         };
+    }
+
+    /**
+     * @param  array{total: int, pending: int, in_progress: int, successful: int, rolled_back: int, cancelled: int}  $summary
+     * @return array<int, array{key: string, label: string, count: int, color: string, pattern?: bool}>
+     */
+    private function statusDistributionItems(array $summary): array
+    {
+        return [
+            [
+                'key' => 'pending',
+                'label' => 'Menunggu',
+                'count' => $summary['pending'],
+                'color' => 'bg-amber-300',
+            ],
+            [
+                'key' => 'in_progress',
+                'label' => 'Dikerjakan',
+                'count' => $summary['in_progress'],
+                'color' => 'bg-blue-500',
+            ],
+            [
+                'key' => 'successful',
+                'label' => 'Selesai berhasil',
+                'count' => $summary['successful'],
+                'color' => 'bg-emerald-500',
+            ],
+            [
+                'key' => 'rolled_back',
+                'label' => 'Belum berhasil',
+                'count' => $summary['rolled_back'],
+                'color' => 'bg-orange-700',
+            ],
+            [
+                'key' => 'cancelled',
+                'label' => 'Dibatalkan',
+                'count' => $summary['cancelled'],
+                'color' => 'bg-slate-300',
+                'pattern' => true,
+            ],
+        ];
     }
 
     /**

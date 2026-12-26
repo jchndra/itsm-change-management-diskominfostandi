@@ -168,6 +168,52 @@ it('membatasi akses halaman pemantauan dan tab sesuai gate masing-masing', funct
         ->assertSee('1 RFC disetujui tetapi belum didisposisikan');
 });
 
+it('menampilkan tab yang dapat difokus dengan semantik dan keterangan yang benar', function () {
+    $manager = monitoringPageUser(['Change Manager']);
+
+    $this->actingAs($manager);
+
+    foreach (['anggota', 'rfc'] as $activeTab) {
+        $response = $this->get(route('change-manager.monitoring', ['tab' => $activeTab]))
+            ->assertOk()
+            ->assertSee('Pilih tampilan: per anggota Tim Rilis atau per RFC.')
+            ->assertSee('kinerja tiap orang')
+            ->assertSee('daftar tugas per RFC');
+
+        $html = $response->getContent();
+        $document = new DOMDocument;
+        @$document->loadHTML($html);
+        $xpath = new DOMXPath($document);
+
+        $tablist = $xpath->query('//*[@role="tablist"]');
+        $tabs = $xpath->query('.//*[@role="tab"]', $tablist->item(0));
+
+        expect($tablist->length)->toBe(1)
+            ->and($tabs->length)->toBe(2)
+            ->and($xpath->query('.//*[@aria-current]', $tablist->item(0))->length)->toBe(0)
+            ->and(substr_count($html, 'aria-current="page"'))->toBe(1);
+
+        $selectedTabs = [];
+
+        foreach ($tabs as $tab) {
+            $tabId = $tab->getAttribute('id');
+            $controls = $tab->getAttribute('aria-controls');
+
+            expect($tab->hasAttribute('tabindex'))->toBeFalse()
+                ->and($tab->hasAttribute('aria-current'))->toBeFalse()
+                ->and($tab->hasAttribute('wire:navigate'))->toBeTrue()
+                ->and($controls)->toBe('panel-'.($tabId === 'tab-anggota' ? 'anggota' : 'rfc'));
+
+            if ($tab->getAttribute('aria-selected') === 'true') {
+                $selectedTabs[] = $tabId;
+            }
+        }
+
+        expect($selectedTabs)->toBe(['tab-'.$activeTab])
+            ->and($xpath->query('//*[@id="panel-'.$activeTab.'" and @role="tabpanel" and @aria-labelledby="tab-'.$activeTab.'"]')->length)->toBe(1);
+    }
+});
+
 it('hanya merender dan menjalankan query tab yang aktif', function () {
     $manager = monitoringPageUser(['Change Manager']);
     $member = monitoringPageMember('Anggota Aktif Query');

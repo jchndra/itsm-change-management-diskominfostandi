@@ -1,4 +1,11 @@
-@props(['title', 'description' => null, 'id' => null, 'titleLive' => false, 'compact' => false])
+@props([
+    'title',
+    'description' => null,
+    'descriptionTooltip' => null,
+    'id' => null,
+    'titleLive' => false,
+    'compact' => false,
+])
 
 @php
     $headingId = $id ?: 'panel-' . md5($title);
@@ -25,9 +32,23 @@
                 @endisset
 
                 <div class="min-w-0">
-                    <h2 id="{{ $headingId }}" @if ($titleLive) aria-live="polite" @endif
-                        class="text-[15px] font-bold tracking-tight text-slate-900">{{ $title }}
-                    </h2>
+                    <div class="flex min-w-0 items-center gap-1.5">
+                        <h2 id="{{ $headingId }}" @if ($titleLive) aria-live="polite" @endif
+                            class="min-w-0 text-[15px] font-bold tracking-tight text-slate-900">{{ $title }}
+                        </h2>
+                        @if (filled($descriptionTooltip))
+                            <span
+                                class="inline-flex h-5 w-5 shrink-0 cursor-help items-center justify-center rounded-full text-slate-400 transition hover:text-slate-600 focus:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                title="{{ $descriptionTooltip }}" tabindex="0" role="img"
+                                aria-label="Informasi metrik: {{ $descriptionTooltip }}">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M12 8.25h.008M11.25 11.25h.75v4.5m-.75 0h1.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                </svg>
+                            </span>
+                        @endif
+                    </div>
                     @if (filled($description))
                         <p class="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">{{ $description }}</p>
                     @endif

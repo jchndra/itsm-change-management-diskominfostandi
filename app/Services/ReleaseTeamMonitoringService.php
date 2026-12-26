@@ -66,6 +66,9 @@ class ReleaseTeamMonitoringService
      *
      * Status per anggota (urutan prioritas): attention, working, idle, never.
      * Severity ditambahkan tanpa mengubah status: critical, warning, ok, neutral.
+     * Kondisi anggota menghitung tiap anggota sekali menurut kondisi terburuk:
+     * late (critical), waiting (warning), working (ok), standby (idle),
+     * atau never.
      *
      * @return array{
      *     summary: array{
@@ -73,6 +76,7 @@ class ReleaseTeamMonitoringService
      *         received: int,
      *         successful: int,
      *         status_counts: array{attention: int, working: int, idle: int, never: int},
+     *         condition_counts: array{late: int, waiting: int, working: int, standby: int, never: int},
      *         previous: array{
      *             received: int,
      *             successful: int,
@@ -343,9 +347,26 @@ class ReleaseTeamMonitoringService
             'idle' => 0,
             'never' => 0,
         ];
+        $conditionCounts = [
+            'late' => 0,
+            'waiting' => 0,
+            'working' => 0,
+            'standby' => 0,
+            'never' => 0,
+        ];
 
         foreach ($rows as $row) {
             $statusCounts[$row['status']]++;
+
+            $condition = match (true) {
+                $row['severity'] === 'critical' => 'late',
+                $row['severity'] === 'warning' => 'waiting',
+                $row['severity'] === 'ok' => 'working',
+                $row['status'] === 'idle' => 'standby',
+                default => 'never',
+            };
+
+            $conditionCounts[$condition]++;
         }
 
         $receivedTotal = (int) $rows->sum('received');
@@ -359,6 +380,7 @@ class ReleaseTeamMonitoringService
                 'received' => $receivedTotal,
                 'successful' => $successfulTotal,
                 'status_counts' => $statusCounts,
+                'condition_counts' => $conditionCounts,
                 'previous' => [
                     'received' => $previousReceived,
                     'successful' => $previousSuccessful,
@@ -928,6 +950,7 @@ class ReleaseTeamMonitoringService
      *         received: int,
      *         successful: int,
      *         status_counts: array{attention: int, working: int, idle: int, never: int},
+     *         condition_counts: array{late: int, waiting: int, working: int, standby: int, never: int},
      *         previous: array{
      *             received: int,
      *             successful: int,
@@ -952,6 +975,13 @@ class ReleaseTeamMonitoringService
                     'attention' => 0,
                     'working' => 0,
                     'idle' => 0,
+                    'never' => 0,
+                ],
+                'condition_counts' => [
+                    'late' => 0,
+                    'waiting' => 0,
+                    'working' => 0,
+                    'standby' => 0,
                     'never' => 0,
                 ],
                 'previous' => [

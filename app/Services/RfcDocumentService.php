@@ -28,7 +28,8 @@ class RfcDocumentService
      *         format: string,
      *         available: bool,
      *         size: int|null,
-     *         download_url: string|null
+     *         download_url: string|null,
+     *         preview_url: string|null
      *     }>
      * }>
      */
@@ -62,7 +63,8 @@ class RfcDocumentService
      *         format: string,
      *         available: bool,
      *         size: int|null,
-     *         download_url: string|null
+     *         download_url: string|null,
+     *         preview_url: string|null
      *     }>
      * }|null
      */
@@ -88,7 +90,8 @@ class RfcDocumentService
      *     format: string,
      *     available: bool,
      *     size: int|null,
-     *     download_url: string|null
+     *     download_url: string|null,
+     *     preview_url: string|null
      * }|null
      */
     public function findDownload(string $key, ?string $download = null): ?array
@@ -146,7 +149,8 @@ class RfcDocumentService
      *         format: string,
      *         available: bool,
      *         size: int|null,
-     *         download_url: string|null
+     *         download_url: string|null,
+     *         preview_url: string|null
      *     }>
      * }
      */
@@ -186,7 +190,8 @@ class RfcDocumentService
      *     format: string,
      *     available: bool,
      *     size: int|null,
-     *     download_url: string|null
+     *     download_url: string|null,
+     *     preview_url: string|null
      * }
      */
     private function hydrateDownload(string $documentKey, array $download, ?string $downloadKey): array
@@ -195,6 +200,9 @@ class RfcDocumentService
         $available = $disk->exists($download['file']);
 
         $routeKey = $downloadKey ?? $documentKey;
+        $routeParameters = $downloadKey === null
+            ? ['document' => $documentKey]
+            : ['document' => $documentKey, 'download' => $routeKey];
 
         return [
             'key' => $routeKey,
@@ -205,9 +213,10 @@ class RfcDocumentService
             'available' => $available,
             'size' => $available ? $disk->size($download['file']) : null,
             'download_url' => $available
-                ? route('rfc-documents.download', $downloadKey === null
-                    ? $documentKey
-                    : ['document' => $documentKey, 'download' => $routeKey])
+                ? route('rfc-documents.download', $routeParameters)
+                : null,
+            'preview_url' => $available
+                ? route('rfc-documents.download', [...$routeParameters, 'preview' => 1])
                 : null,
         ];
     }
