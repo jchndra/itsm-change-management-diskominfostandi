@@ -142,7 +142,7 @@
     <section aria-labelledby="ringkasan-tim-rilis" class="dashboard-rise dashboard-rise-2">
         <h2 id="ringkasan-tim-rilis" class="sr-only">Ringkasan Tim Rilis</h2>
 
-        <div class="grid gap-3 2xl:grid-cols-[minmax(0,1fr)_560px]">
+        <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)] 2xl:grid-cols-[minmax(0,1fr)_560px]">
             <div class="min-w-0 rounded-2xl border border-slate-200/80 bg-white px-5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_18px_40px_-32px_rgba(15,23,42,0.45)]">
                 <x-dashboard.distribution-bar title="Kondisi anggota" :meta="'Periode: '.$periodLabel"
                     :items="$conditionItems" action="toggleSeverity" :active-key="$severity" />
@@ -173,7 +173,7 @@
                 </div>
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-2">
+            <div class="grid grid-cols-2 gap-2 sm:gap-3">
                 <x-dashboard.stat-card compact label="RFC diterima" :value="$summary['received']"
                     :hint="'Diterima pada periode '.$periodLabel" tone="sky" show-comparison
                     :change="$summary['previous']['received_change_percentage']"
@@ -205,7 +205,7 @@
 
     {{-- Tabel utama per anggota --}}
     <x-dashboard.panel compact class="dashboard-rise dashboard-rise-3" title="Kinerja Anggota Tim Rilis" id="kinerja-tim-rilis"
-        description="Metrik dari RFC yang tidak dihapus; kolom Saat ini mengikuti posisi terkini, bukan periode.">
+        description-tooltip="Metrik dari RFC yang tidak dihapus; kolom Saat ini mengikuti posisi terkini, bukan periode.">
         <x-slot:icon>
             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
@@ -227,57 +227,72 @@
         </x-slot:actions>
 
         <x-slot:toolbar>
-            <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end">
-                <div>
-                    <label for="cari-anggota" class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                        Cari nama
-                    </label>
-                    <input id="cari-anggota" type="search" wire:model.live.debounce.300ms="search"
-                        placeholder="Cari nama anggota..."
-                        class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+            <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
+                <div data-filter-row
+                    class="grid min-w-0 flex-1 basis-[720px] gap-2.5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-end">
+                    <div>
+                        <label for="cari-anggota" class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Cari nama
+                        </label>
+                        <input id="cari-anggota" type="search" wire:model.live.debounce.300ms="search"
+                            placeholder="Cari nama anggota..."
+                            class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-600 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+                    </div>
+
+                    <div>
+                        <label for="filter-bagian" class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Bagian
+                        </label>
+                        <select id="filter-bagian" wire:model.live="division"
+                            class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                            <option value="">Semua bagian</option>
+                            @foreach ($divisionOptions as $divisionOption)
+                                <option value="{{ $divisionOption->value }}">{{ $divisionOption->label() }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="filter-status" class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Status
+                        </label>
+                        <select id="filter-status" wire:model.live="severity"
+                            class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                            <option value="">Semua status</option>
+                            <option value="attention">Perlu perhatian (terlambat/menunggu)</option>
+                            <option value="critical">Kritis – terlambat</option>
+                            <option value="warning">Peringatan – menunggu respons</option>
+                            <option value="ok">Baik – sedang bekerja</option>
+                            <option value="neutral">Netral – siaga/belum pernah</option>
+                        </select>
+                    </div>
+
+                    <button type="button" wire:click="resetFilters" @disabled(! $filtersActive)
+                        class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50">
+                        Atur ulang filter
+                    </button>
+
+                    <a href="{{ $exportUrl }}"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M12 3v12m0 0 4-4m-4 4-4-4M4.5 19.5h15" />
+                        </svg>
+                        Ekspor CSV
+                    </a>
                 </div>
 
-                <div>
-                    <label for="filter-bagian" class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                        Bagian
-                    </label>
-                    <select id="filter-bagian" wire:model.live="division"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        <option value="">Semua bagian</option>
-                        @foreach ($divisionOptions as $divisionOption)
-                            <option value="{{ $divisionOption->value }}">{{ $divisionOption->label() }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label for="filter-status" class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                        Status
-                    </label>
-                    <select id="filter-status" wire:model.live="severity"
-                        class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                        <option value="">Semua status</option>
-                        <option value="attention">Perlu perhatian (terlambat/menunggu)</option>
-                        <option value="critical">Kritis – terlambat</option>
-                        <option value="warning">Peringatan – menunggu respons</option>
-                        <option value="ok">Baik – sedang bekerja</option>
-                        <option value="neutral">Netral – siaga/belum pernah</option>
-                    </select>
-                </div>
-
-                <button type="button" wire:click="resetFilters" @disabled(! $filtersActive)
-                    class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50">
-                    Atur ulang filter
-                </button>
-
-                <a href="{{ $exportUrl }}"
-                    class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
-                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                            d="M12 3v12m0 0 4-4m-4 4-4-4M4.5 19.5h15" />
-                    </svg>
-                    Ekspor CSV
-                </a>
+                @if ($hasMembers && $members !== [])
+                    <div data-workload-legend
+                        class="flex min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-1 pb-1.5 text-[10px] font-medium text-slate-500">
+                        <span class="font-bold uppercase tracking-wide text-slate-500">Beban kerja:</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('successful') }}" aria-hidden="true"></span>{{ \App\Support\ReleaseTaskStatus::label('successful') }}</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('in_progress') }}" aria-hidden="true"></span>Aktif</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-rose-700" aria-hidden="true"></span>Terlambat</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('rolled_back') }}" aria-hidden="true"></span>{{ \App\Support\ReleaseTaskStatus::label('rolled_back') }}</span>
+                        <span class="text-slate-600">Skala bar sama untuk semua anggota.</span>
+                    </div>
+                @endif
             </div>
         </x-slot:toolbar>
 
@@ -307,15 +322,6 @@
                 </x-dashboard.empty-state>
             </div>
         @else
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-slate-100 bg-slate-50/40 px-5 py-2.5 text-[10px] font-medium text-slate-500">
-                <span class="font-bold uppercase tracking-wide text-slate-500">Beban kerja:</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('successful') }}" aria-hidden="true"></span>{{ \App\Support\ReleaseTaskStatus::label('successful') }}</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('in_progress') }}" aria-hidden="true"></span>Aktif</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true"></span>Terlambat</span>
-                <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {{ \App\Support\ReleaseTaskStatus::accent('rolled_back') }}" aria-hidden="true"></span>{{ \App\Support\ReleaseTaskStatus::label('rolled_back') }}</span>
-                <span class="text-slate-600">Skala bar sama untuk semua anggota.</span>
-            </div>
-
             <div class="overflow-x-auto">
                 <table class="rfc-responsive-table w-full min-w-[1320px] text-left text-xs text-slate-600">
                     <caption class="sr-only">
@@ -400,7 +406,7 @@
                                 $workloadSegments = [
                                     ['value' => (int) $member['successful'], 'class' => \App\Support\ReleaseTaskStatus::accent('successful')],
                                     ['value' => $activeNonLate, 'class' => \App\Support\ReleaseTaskStatus::accent('in_progress')],
-                                    ['value' => (int) $member['late'], 'class' => 'bg-rose-500'],
+                                    ['value' => (int) $member['late'], 'class' => 'bg-rose-700'],
                                     ['value' => (int) $member['rolled_back'], 'class' => \App\Support\ReleaseTaskStatus::accent('rolled_back')],
                                 ];
                                 $workloadTotal = array_sum(array_column($workloadSegments, 'value'));

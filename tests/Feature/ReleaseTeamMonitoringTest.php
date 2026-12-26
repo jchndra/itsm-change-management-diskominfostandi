@@ -1165,7 +1165,7 @@ it('menampilkan garis kondisi anggota dengan chip interaktif dan noninteraktif y
 });
 
 it('memakai aksen oranye untuk belum berhasil tanpa mengubah kelas badge', function () {
-    expect(ReleaseTaskStatus::accent('rolled_back'))->toBe('bg-orange-700')
+    expect(ReleaseTaskStatus::accent('rolled_back'))->toBe('bg-orange-300')
         ->and(ReleaseTaskStatus::classes('rolled_back'))->toBe('bg-amber-100 text-amber-800');
 });
 

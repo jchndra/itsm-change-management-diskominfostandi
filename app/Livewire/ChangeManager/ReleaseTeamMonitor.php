@@ -218,7 +218,7 @@ class ReleaseTeamMonitor extends Component
                 'key' => 'critical',
                 'label' => 'Terlambat',
                 'count' => $summary['condition_counts']['late'],
-                'color' => 'bg-rose-500',
+                'color' => 'bg-rose-700',
             ],
             [
                 'key' => 'warning',
